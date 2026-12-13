@@ -1,4 +1,5 @@
-//! Build-only tools for trusted authors. Never called by parse/check/eval or IDE APIs.
+//! Build-only tools for trusted authors. Never called by parse/check/eval; the editor runs the
+//! CLI only when its user enabled `aotCompilerDiagnostics` (issue #265).
 //! This is not a sandbox: permitted source can use the permissions of the compiler/runner.
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

@@ -454,6 +454,16 @@ jobs:
           name: playground-dist
           path: playground/dist
 
+      # tinyexpression #265: the LSP/DAP protocol tests of the AOT editor and debugger support
+      # also run the real tinyexpression-aot with the real rustc when this variable is set.
+      - name: Set up Rust 1.85 for the AOT editor and debugger tests
+        run: bash .github/scripts/setup-rust.sh 1.85.0
+
+      - name: Build tinyexpression-aot for the AOT editor and debugger tests
+        run: |
+          cargo build --release --locked --manifest-path rust/Cargo.toml -p tinyexpression-aot
+          echo "TINYEXPRESSION_AOT_COMMAND=$GITHUB_WORKSPACE/rust/target/release/tinyexpression-aot" >> "$GITHUB_ENV"
+
       - name: Build and verify tools/tinyexpression-p4-lsp-vscode
         run: mvn -B verify -Dgpg.skip=true -Dmaven.repo.local="$MAVEN_REPO"
         working-directory: tools/tinyexpression-p4-lsp-vscode

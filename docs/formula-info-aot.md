@@ -171,5 +171,5 @@ cargo test --locked --manifest-path rust/Cargo.toml -p tinyexpression-rs --test 
 ## 含まないもの
 
 - Rust の code block を文書の実行ファイルに組み込むこと（` ```rust: ``` ` を持つ式は `FI001` で断る。単一の式なら #229 の `build`）。
-- AOT の結果を LSP・DAP で見ること（#265）。
+- AOT の結果を LSP・DAP で見ること（#265）。`docs/aot-editor-and-debugger.md` にある。
 - Java の本文から Rust への翻訳（#264）。

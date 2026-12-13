@@ -504,7 +504,12 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<Void> terminate(org.eclipse.lsp4j.debug.TerminateArguments args) {
     AotProgramSession session = aotSession;
-    if (session == null) return unsupportedInAot("terminate");
+    if (session == null) {
+      return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
+          new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(
+              org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InvalidRequest,
+              "terminate is supported only for an AOT program session", null)));
+    }
     session.kill();
     aotSession = null;
     if (client != null) client.terminated(new org.eclipse.lsp4j.debug.TerminatedEventArguments());

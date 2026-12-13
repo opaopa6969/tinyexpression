@@ -1,7 +1,9 @@
 # tinyexpression-aot — 明示許可付き Rust 本文のネイティブビルド
 
 信頼された作者の `rustcodeblock` をコンパイルし、TinyExpression の `external` から呼ぶ
-実行ファイルを作る。通常の parser / evaluator / IDE からは呼ばれない。
+実行ファイルを作る。通常の parser / evaluator からは呼ばれない。IDE（Java の LSP）は、
+ユーザーが `aotCompilerDiagnostics` を明示に有効にしたときだけ `build` を起動する（#265、
+[`docs/aot-editor-and-debugger.md`](../../docs/aot-editor-and-debugger.md)）。
 
 **Rust 本文は任意コードであり sandbox ではない。作者をアプリケーション開発者と同等に
 信頼できる場合だけ `--allow-rust-code` を指定すること。** ビルド時のファイル読み取りや
@@ -36,6 +38,17 @@ CI / release の CLI archive には `greeting.tiny` も同梱する。
 | `tinyexpression eval-context` | 汎用の typed-AST runtime。未リンクの Rust 本文は `CB005` で拒否 |
 | `tinyexpression-aot build` | 明示許可を検査してから Rust 本文と runtime を compile/link |
 | 生成された `program` | 固定ソースとネイティブ本文を持つ実行物。DSL は既存 typed-AST 評価器で実行 |
+
+## runtime の再利用（`--runtime-cache`、#265）
+
+`build`・`build-document` は毎回 runtime（`tinyexpression_rs` の rlib）をコンパイルする。`--runtime-cache DIR`
+を付けると、コンパイルした runtime を DIR に置き、次の build で再利用する。別のプロセスの build でも再利用できる。
+
+- 鍵は runtime のソース・`rustc` の版・target・最適化の設定から作る。どれかが違えば別の項目になる。
+- 使うのは、記録した SHA-256 と中身が一致するときだけ。壊れた項目や書きかけの項目は使わず、コンパイルし直して置き換える。
+- 式の実行ファイルは cache しない。
+
+editor の診断（#265）は、session ごとの一時ディレクトリをこの cache にしている。
 
 ## FormulaInfo 文書（#263）
 
