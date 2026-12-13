@@ -50,6 +50,19 @@ CI / release の CLI archive には `greeting.tiny` も同梱する。
 
 editor の診断（#265）は、session ごとの一時ディレクトリをこの cache にしている。
 
+## Java の本文の翻訳（`--translate-java`、#264）
+
+`build --allow-rust-code --translate-java` は、` ```java:Class``` ` の本文を Rust へ翻訳し、Rust の本文と同じように
+compile して link する。翻訳するのは [決めた範囲](../../docs/java-to-rust-translation.md)（式・代入・`if`・
+`? :`・`return`・`throw`、基本型・`String`・`Object`・`CalculationContext`・`Optional` と、一覧に載せた呼び出し）
+だけで、その外は Java 本文の位置付きの `TJ001`〜`TJ003` で断る。翻訳した Rust の compile エラーは、元の Java の
+位置へ戻す（`translatedFrom: "java"`）。Java の本文の parse には、Unlaxer の Java の言語 profile から派生させた
+`grammar/java-body.ubnf` を ubnfc で生成した parser（`src/generated/java_body/`、vendor）を使う。
+
+```sh
+rust/target/release/tinyexpression-aot build --allow-rust-code --translate-java --out /tmp/java-build formula.tiny
+```
+
 ## FormulaInfo 文書（#263）
 
 FormulaInfo の文書（複数の式と `dependsOn`）を一つの実行ファイルにする。各式は Rust のコードへ

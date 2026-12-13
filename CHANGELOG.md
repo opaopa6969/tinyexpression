@@ -6,6 +6,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- `tinyexpression-aot build --allow-rust-code --translate-java`: the body of a ```` ```java:Class ```` code block
+  translated to Rust and compiled like a Rust block (#264). Only a fixed range is translated
+  (`docs/java-to-rust-translation.md`: public methods of the class named by the block, literal-initialised
+  fields, locals, assignment and compound assignment, `++`/`--`, `if`/`else`, `?:`, `return`,
+  `throw new <listed exception>`, Java's numeric promotion, wrapping, division and cast rules, string
+  conversion, text blocks, and the listed `String`, `chars()`, `CalculationContext`, `Optional`, `Number`
+  and `Object` calls); everything else is refused before any compiler runs with a `TJ001`–`TJ003`
+  diagnostic at its position in the Java body. Compiler errors of the translation are mapped back to the
+  Java node (`translatedFrom: "java"`). The Java body is parsed with a parser ubnfc generates from
+  `grammar/java-body.ubnf` (derived from Unlaxer's Java language profile), vendored in
+  `rust/tinyexpression-aot/src/generated/java_body/` and checked by `rust/check-generated.sh`; no new
+  third-party dependency. `LinkedCode::new` links a Java block to the registration code compiled from
+  exactly its body. Java (`NativeBindingConformanceTest`) and the translated Rust
+  (`tests/java_translation.rs`) agree on `native-bindings/cases.json` and on the new
+  `native-bindings/translation/cases.json`.
 - `tinyexpression-aot build-document --allow-compiler` / `check-document`: a FormulaInfo document (every
   formula and its `dependsOn`) built into one native program (#263). Every formula is translated to Rust
   (`tinyexpression-rs` `runtime::codegen`, one generated function per closure of the closure compiler,

@@ -717,7 +717,6 @@ impl Translator {
         let mut signature = String::new();
         let mut prologue = String::new();
         let mut host_types = vec![];
-        let mut host_args = vec![];
         for p in &m.g_parameters {
             let Ast::g_JavaBodyAST_2e_Parameter(param) = p else {
                 continue;
@@ -735,11 +734,9 @@ impl Translator {
                     prologue.push_str(
                         &self.mark(p, format!("    let {rust}: &dyn Variables = vars;\n")),
                     );
-                    host_args.push("vars".to_owned());
                 }
                 Boolean | Byte | Short | Int | Long | Float | Double | Str | Object => {
                     signature.push_str(&self.mark(p, format!(", mut {rust}: {}", ty.rust())));
-                    host_args.push(format!("a{}", host_types.len()));
                     host_types.push(ty.rust());
                 }
                 _ => {
@@ -795,11 +792,7 @@ impl Translator {
                 returns.rust(),
                 m.g_name,
                 tuple(&names),
-                host_args
-                    .iter()
-                    .filter(|a| *a != "vars")
-                    .map(|a| format!(", {a}"))
-                    .collect::<String>()
+                names.iter().fold(String::new(), |all, a| all + ", " + a)
             ),
         );
         Ok((function, bind))

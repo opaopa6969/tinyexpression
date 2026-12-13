@@ -234,3 +234,48 @@ fn all_source_bindings_are_verified_before_any_hook_and_normal_eval_stays_denied
         })
     ));
 }
+
+/// Issue #264: a Java block links to the registration code translated from exactly its body.
+#[test]
+fn java_blocks_link_to_their_translation_of_the_exact_body() {
+    fn register(c: &mut ClassBindings) -> Result<(), BindingError> {
+        c.bind::<(), f32, _>("answer", |_, ()| Ok(42.0))
+    }
+    let body = "public class Demo { public float answer() { return 42f; } }\n";
+    let source =
+        format!("```java:Demo\n{body}```\nimport Demo#answer as answer; external returning as number answer()");
+    let mut linked = LinkedCode::new(
+        &source,
+        &[CompiledBlock {
+            identifier: "Demo",
+            body,
+            register,
+        }],
+    )
+    .unwrap();
+    assert!(linked.evaluate_request("{}").json.contains("\"42.0\""));
+    assert!(matches!(
+        LinkedCode::new(
+            &source,
+            &[CompiledBlock {
+                identifier: "Demo",
+                body: "public class Demo { }\n",
+                register,
+            }],
+        ),
+        Err(BindingError { code: "CB007", .. })
+    ));
+    // Other preflight failures still apply to Java blocks.
+    let unknown = source.replace("java:Demo", "python:Demo");
+    assert!(matches!(
+        LinkedCode::new(
+            &unknown,
+            &[CompiledBlock {
+                identifier: "Demo",
+                body,
+                register,
+            }],
+        ),
+        Err(BindingError { code: "CB001", .. })
+    ));
+}

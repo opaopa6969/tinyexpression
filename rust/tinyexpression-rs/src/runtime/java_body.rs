@@ -303,7 +303,7 @@ mod tests {
     #[test]
     fn numbers_narrow_as_java() {
         assert_eq!(number_int(&Value::Number(3.9e10)).unwrap(), i32::MAX);
-        assert_eq!(number_int(&Value::Long(1 << 32 | 5)).unwrap(), 5);
+        assert_eq!(number_int(&Value::Long((1 << 32) | 5)).unwrap(), 5);
         assert_eq!(number_byte(&Value::Int(300)).unwrap(), 44);
         assert_eq!(
             number_float(&Value::Long(9_007_199_254_740_993)).unwrap(),

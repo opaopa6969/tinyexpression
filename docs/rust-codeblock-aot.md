@@ -138,5 +138,7 @@ Rust ブロックを拒否する（[#234](https://github.com/opaopa6969/tinyexpr
 AOT binary の DAP / LSP 統合は含まない。この `build` は DSL の式を変換しない。FormulaInfo 文書全体を、
 式を Rust のコードへ変換して一つの実行ファイルにする build（#263）は
 [FormulaInfo 文書の AOT](formula-info-aot.md) を参照。
+` ```java:Class``` ` の本文も、決めた範囲なら `--translate-java` で Rust へ翻訳して同じように build できる
+（#264、[Java の本文を Rust へ翻訳する範囲](java-to-rust-translation.md)）。
 通常の Java API・C ABI・wasm API へ compiler 起動を足さない。
 build tool の crates.io 公開は行わず、当面は workspace / CI / release binary として配布する。
