@@ -47,7 +47,8 @@ VS Code 拡張では、`tinyExpressionP4Lsp.aotCompilerDiagnostics.enabled`・`.
 - 1 回の build は `tinyexpression-aot build --allow-rust-code --runtime-cache DIR --out NEW_DIR FILE` を実行する。
   - 文書と出力先は、session ごとに作る一時ディレクトリに置き、build のあとに消す。
   - runtime の rlib は、session の中で `--runtime-cache` を使って再利用する。2 回目からは本文と main だけをコンパイルする。
-  - session の一時ディレクトリは、`shutdown` のときに消す。
+  - session の一時ディレクトリは、`shutdown` のときに消す。`shutdown` なしに終了したとき（editor が落ちたときなど）も、
+    JVM の終了の hook で消す。
 
 ### 古い結果を出さない
 
@@ -135,6 +136,7 @@ editor と同じ通信で、同じプロセスの中の呼び出しはしない�
       次の編集で、その結果を捨てる。
     - 上限の時間で kill して警告を出す。
     - `shutdown` で build を止める。
+    - `shutdown` なしの終了でも、session の一時ディレクトリが残らない（どの試験も、終わりに残っていないことを確かめる）。
   - `TINYEXPRESSION_AOT_COMMAND` に build した `tinyexpression-aot` を指定したときは、本物の `rustc` でも確かめる。
     rustc の `E0308` が元の位置に出ること、直した本文の結果に診断がないことを確かめる。
 - `AotDebugProtocolTest`（DAP）

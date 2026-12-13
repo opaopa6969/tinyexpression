@@ -48,10 +48,16 @@ public final class WireClient implements AutoCloseable {
   /** Starts {@code mainClass} of the test class path; {@code environment} is added to ours. */
   public static WireClient start(String mainClass, boolean lsp, Map<String, String> environment,
       Path stderr) throws IOException {
+    return start(mainClass, lsp, environment, stderr, List.of());
+  }
+
+  public static WireClient start(String mainClass, boolean lsp, Map<String, String> environment,
+      Path stderr, List<String> jvmArguments) throws IOException {
     String java = ProcessHandle.current().info().command().orElse("java");
-    ProcessBuilder builder = new ProcessBuilder(java, "--enable-preview",
-        "-cp", System.getProperty("java.class.path"), mainClass)
-        .redirectError(stderr.toFile());
+    List<String> command = new ArrayList<>(List.of(java, "--enable-preview"));
+    command.addAll(jvmArguments);
+    command.addAll(List.of("-cp", System.getProperty("java.class.path"), mainClass));
+    ProcessBuilder builder = new ProcessBuilder(command).redirectError(stderr.toFile());
     builder.environment().putAll(environment);
     return new WireClient(builder.start(), lsp);
   }
@@ -213,9 +219,13 @@ public final class WireClient implements AutoCloseable {
     }
     try {
       if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
-        process.descendants().forEach(ProcessHandle::destroyForcibly);
-        process.destroyForcibly();
-        process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
+        // As an editor that goes away: a normal termination first, so the server's exit hooks run.
+        process.destroy();
+        if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
+          process.descendants().forEach(ProcessHandle::destroyForcibly);
+          process.destroyForcibly();
+          process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
       }
     } catch (InterruptedException interrupted) {
       Thread.currentThread().interrupt();

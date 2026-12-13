@@ -57,11 +57,36 @@ public class AotCompilerDiagnosticsProtocolTest {
 
   @After
   public void tearDown() throws IOException {
-    if (client != null) client.close();
+    List<String> left = List.of();
+    if (client != null) {
+      try {
+        client.request("shutdown", null);
+        client.notify("exit", null);
+      } catch (RuntimeException | AssertionError gone) {
+        // the server was already stopped or refused initialize
+      }
+      client.close();
+      client = null;
+      left = sessionDirectories();
+    }
     if (work != null) {
       try (var walk = Files.walk(work)) {
         walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
       }
+    }
+    assertEquals("the server left its session directory", List.of(), left);
+  }
+
+  /** The server's temporary directory: its session directory (with the runtime cache) goes here. */
+  private Path serverTemp() {
+    return work.resolve("server-tmp");
+  }
+
+  private List<String> sessionDirectories() throws IOException {
+    if (!Files.isDirectory(serverTemp())) return List.of();
+    try (var entries = Files.list(serverTemp())) {
+      return entries.map(p -> p.getFileName().toString())
+          .filter(name -> name.startsWith("tinyexpression-lsp-aot-")).toList();
     }
   }
 
@@ -117,8 +142,9 @@ public class AotCompilerDiagnosticsProtocolTest {
   // ── protocol ──
 
   private JsonObject start(JsonElement aotOption) throws IOException {
+    Files.createDirectories(serverTemp());
     client = WireClient.start(TinyExpressionP4LspLauncherExt.class.getName(), true, Map.of(),
-        work.resolve("server.err"));
+        work.resolve("server.err"), List.of("-Djava.io.tmpdir=" + serverTemp()));
     JsonObject options = new JsonObject();
     if (aotOption != null) options.add(AotCompilerDiagnostics.OPTION, aotOption);
     JsonObject params = json("{\"processId\":null,\"rootUri\":null,\"capabilities\":{}}");
@@ -350,6 +376,19 @@ public class AotCompilerDiagnosticsProtocolTest {
     awaitLog("start ", 1);
     client.request("shutdown", null);
     awaitGone(startedPid(0));
+  }
+
+  @Test
+  public void anExitWithoutShutdownStillRemovesTheSessionDirectory() throws Exception {
+    Path compiler = fakeCompiler();
+    Files.writeString(work.resolve("response.json"), cb101(BROKEN, "\"x\""));
+    start(enabled(compiler, null));
+    open(BROKEN, 1);
+    awaitCompilerPublish(Duration.ofSeconds(30));
+    assertEquals(1, sessionDirectories().size());
+    client.close(); // the editor went away: stdin closed, then a normal termination
+    client = null;
+    assertEquals(List.of(), sessionDirectories());
   }
 
   /** The real tinyexpression-aot and rustc, when the build provides them. */

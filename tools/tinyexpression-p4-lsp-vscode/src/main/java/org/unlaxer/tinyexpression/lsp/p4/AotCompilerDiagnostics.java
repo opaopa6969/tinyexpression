@@ -149,6 +149,8 @@ final class AotCompilerDiagnostics implements AutoCloseable {
   private final Map<String, Build> builds = new HashMap<>();
   private final Map<String, Result> results = new HashMap<>();
   private Path workDirectory;
+  /** Removes the session directory (and its runtime cache) when the server exits without shutdown. */
+  private final Thread exitHook = new Thread(this::stopAndDelete, "tinyexpression-aot-diagnostics-exit");
   private long nextGeneration;
   private long nextBuild;
   private boolean closed;
@@ -161,6 +163,7 @@ final class AotCompilerDiagnostics implements AutoCloseable {
     this.settings = settings;
     this.owner = owner;
     this.publisher = publisher;
+    Runtime.getRuntime().addShutdownHook(exitHook);
   }
 
   Settings settings() {
@@ -212,6 +215,15 @@ final class AotCompilerDiagnostics implements AutoCloseable {
 
   @Override
   public void close() {
+    try {
+      Runtime.getRuntime().removeShutdownHook(exitHook);
+    } catch (IllegalStateException exiting) {
+      // the JVM is exiting: the hook does the same
+    }
+    stopAndDelete();
+  }
+
+  private void stopAndDelete() {
     synchronized (this) {
       closed = true;
       for (Build build : builds.values()) build.cancel();
