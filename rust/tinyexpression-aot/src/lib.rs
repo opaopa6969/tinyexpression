@@ -465,7 +465,13 @@ impl StoredRuntime {
         if let Some(dir) = self.rlib.parent() {
             fs::create_dir_all(dir)?;
         }
-        let unique = format!(".{}.tmp", std::process::id());
+        // Unique per process and per write: builders of one process may write concurrently.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let unique = format!(
+            ".{}-{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
         for (path, body) in [
             (&self.rlib, bytes.to_vec()),
             (&self.sha256, digest(bytes).into_bytes()),
