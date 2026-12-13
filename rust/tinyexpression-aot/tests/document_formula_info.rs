@@ -6,7 +6,7 @@
 //! into a real program, run without any compiler on `PATH`, and must give the Java fields and
 //! the Java evaluation (value, type or exception) of every formula.
 mod common;
-use common::{outcome, run, run_with, Temp};
+use common::{assert_generated_only, outcome, run, run_with, Temp};
 use serde_json::{json, Value};
 use std::{fs, path::Path};
 use tinyexpression_aot::{check_document, BuildOptions, Builder};
@@ -104,7 +104,8 @@ fn every_formula_info_fixture_matches_the_java_loader() {
                 .unwrap();
         assert_eq!(manifest["format"], tinyexpression_aot::DOCUMENT_FORMAT);
         assert_eq!(manifest["status"], "complete");
-        assert_eq!(manifest["evaluation"], "typed-ast-evaluator");
+        assert_eq!(manifest["evaluation"], "generated-rust");
+        assert_generated_only(&fs::read_to_string(destination.join("main.rs")).unwrap());
         assert_eq!(
             fs::read_to_string(destination.join("document.fi")).unwrap(),
             source

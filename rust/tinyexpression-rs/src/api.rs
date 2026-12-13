@@ -14,7 +14,7 @@ use crate::runtime::{
     calculator_result, java_string, Context, ContextClock, ErrorKind, EvalError, ExternalHost,
     Host, NoExternals, Options, Program, TraceRecorder, XorShiftRandom,
 };
-use crate::{evaluate, json_string, parse, EvaluationError, FrontendError};
+use crate::{evaluate, json_string, parse, EvaluationError, FrontendError, Value};
 
 /// Success.
 pub const EXIT_SUCCESS: u8 = 0;
@@ -169,12 +169,12 @@ pub fn formula_info_json(source: &str, options: &LoaderOptions, run: bool, seed:
 
 /// The `formulas` response of `load` (no evaluation) and `run` (every formula once on its own
 /// copy of `context`).
-fn all(formulas: &[LoadedFormula]) -> Vec<&LoadedFormula> {
-    formulas.iter().collect()
+fn all(formulas: &[LoadedFormula]) -> Vec<&dyn DocumentFormula> {
+    formulas.iter().map(|f| f as &dyn DocumentFormula).collect()
 }
 
 fn formulas_json(
-    formulas: &[&LoadedFormula],
+    formulas: &[&dyn DocumentFormula],
     evaluation: Option<(&Context, &mut dyn ExternalHost, u64)>,
 ) -> Response {
     let mut failed = false;
@@ -196,14 +196,11 @@ fn formulas_json(
                     format!("\"error\":{}", error.canonical_json())
                 }
             };
-            items.push(format!(
-                "{{\"info\":{},{result}}}",
-                formula.info.canonical_json()
-            ));
+            items.push(format!("{{\"info\":{},{result}}}", formula.info_json()));
         }
     } else {
         for formula in formulas {
-            items.push(format!("{{\"info\":{}}}", formula.info.canonical_json()));
+            items.push(format!("{{\"info\":{}}}", formula.info_json()));
         }
     }
     Response::failure(
@@ -410,16 +407,57 @@ pub fn formula_info_context_json(request_text: &str, options: &LoaderOptions) ->
     }
 }
 
-/// A FormulaInfo document loaded once and evaluated per request: the runtime of the program
-/// `tinyexpression-aot build-document` builds (issue #263, stage 1).
+/// One formula of a document program: the FormulaInfo fields and how to evaluate it.
+trait DocumentFormula {
+    fn calculator_name(&self) -> Option<&str>;
+    fn info_json(&self) -> String;
+    /// One evaluation as the Java calculator's `apply` (after [`calculator_result`]).
+    fn evaluate(&self, context: &mut Context, host: &mut Host<'_>) -> Result<Value, EvalError>;
+}
+
+impl DocumentFormula for LoadedFormula {
+    fn calculator_name(&self) -> Option<&str> {
+        self.info.calculator_name.as_deref()
+    }
+    fn info_json(&self) -> String {
+        self.info.canonical_json()
+    }
+    fn evaluate(&self, context: &mut Context, host: &mut Host<'_>) -> Result<Value, EvalError> {
+        LoadedFormula::evaluate(self, context, host)
+    }
+}
+
+/// A formula compiled to Rust by `tinyexpression-aot build-document` (issue #263, stage 2).
+/// The generated program holds a table of these; nothing is parsed when it runs.
+pub struct NativeFormula {
+    pub calculator_name: Option<&'static str>,
+    /// [`formula_info::FormulaInfo::canonical_json`] of the formula, computed at build time.
+    pub info_json: &'static str,
+    /// The generated evaluation (`runtime::codegen`): the raw evaluator result.
+    pub eval: fn(&mut Context, &mut Host<'_>) -> Result<Value, EvalError>,
+}
+
+impl DocumentFormula for NativeFormula {
+    fn calculator_name(&self) -> Option<&str> {
+        self.calculator_name
+    }
+    fn info_json(&self) -> String {
+        self.info_json.to_owned()
+    }
+    fn evaluate(&self, context: &mut Context, host: &mut Host<'_>) -> Result<Value, EvalError> {
+        calculator_result((self.eval)(context, host))
+    }
+}
+
+/// A FormulaInfo document loaded once and evaluated per request with the typed-AST evaluator
+/// (issue #263, stage 1). The program `tinyexpression-aot build-document` builds answers the
+/// same requests with generated code instead ([`run_native_document_program`]).
 ///
-/// The document is fixed when the program is built. Every request is a `run-context` request
-/// without `document` (a `document`, when given, must equal the built one exactly) and
-/// evaluates every formula of the document, as `run-context` does. `"calculators":[names]`
-/// restricts the evaluation to the formulas whose `calculatorName` is listed, in document
-/// order; a name the document does not define is a request error. The formulas are parsed and
-/// built once in [`DocumentProgram::load`] and evaluated with the typed-AST evaluator (stage 2
-/// of #263 replaces this with generated code).
+/// Every request is a `run-context` request without `document` (a `document`, when given, must
+/// equal the document exactly) and evaluates every formula of the document, as `run-context`
+/// does. `"calculators":[names]` restricts the evaluation to the formulas whose
+/// `calculatorName` is listed, in document order; a name the document does not define is a
+/// request error.
 pub struct DocumentProgram {
     document: String,
     formulas: Vec<LoadedFormula>,
@@ -455,68 +493,67 @@ impl DocumentProgram {
     /// Evaluates one request (see the type documentation). The response has the shape of the
     /// `run-context` response.
     pub fn evaluate_request(&self, request_text: &str) -> Response {
-        let usage = |message: String| Response::error(EXIT_USAGE, "request", &message);
-        let json = match request::parse_json(request_text) {
-            Ok(json) => json,
-            Err(e) => return usage(format!("invalid JSON: {e}")),
-        };
-        if json.get("document").is_some() && json.str_field("document") != Some(&self.document) {
-            return Response::error(
-                EXIT_MAPPING,
-                "link",
-                "request document differs from the document the program was built from",
-            );
-        }
-        let selected: Vec<&LoadedFormula> = match json.get("calculators") {
-            None | Some(request::Json::Null) => all(&self.formulas),
-            Some(request::Json::Arr(names)) => {
-                let mut wanted = Vec::with_capacity(names.len());
-                for name in names {
-                    let request::Json::Str(name) = name else {
-                        return usage("calculators must be an array of strings".to_owned());
-                    };
-                    if !self
-                        .formulas
-                        .iter()
-                        .any(|f| f.info.calculator_name.as_deref() == Some(name.as_str()))
-                    {
-                        return usage(format!("unknown calculator {name:?}"));
-                    }
-                    wanted.push(name.as_str());
-                }
-                self.formulas
-                    .iter()
-                    .filter(|f| {
-                        f.info
-                            .calculator_name
-                            .as_deref()
-                            .is_some_and(|name| wanted.contains(&name))
-                    })
-                    .collect()
-            }
-            Some(_) => return usage("calculators must be an array of strings".to_owned()),
-        };
-        let mut request = match request::read_request(&json) {
-            Ok(request) => request,
-            Err(e) => return usage(e),
-        };
-        formulas_json(
-            &selected,
-            Some((&request.context, &mut request.externals, request.seed)),
-        )
+        document_request(&self.document, &all(&self.formulas), request_text)
     }
 }
 
-/// The `main` of a program built by `tinyexpression-aot build-document` (issue #263).
-///
-/// - no argument: one request from `input` (empty input is `{}`), one response line; the exit
-///   code is the response's.
-/// - `--jsonl`: one request per non-blank input line, one response line each; the exit code is
-///   0 when every response succeeded, else the exit code of the first failing one.
-/// - `--describe`: the `load` response of the built document; `input` is not read.
-///
-/// Other arguments are a usage error (exit 2). The document is loaded once, before any input is
-/// read; a document that does not load (the builder rejects those) prints the `load` failure.
+fn document_request(
+    document: &str,
+    formulas: &[&dyn DocumentFormula],
+    request_text: &str,
+) -> Response {
+    let usage = |message: String| Response::error(EXIT_USAGE, "request", &message);
+    let json = match request::parse_json(request_text) {
+        Ok(json) => json,
+        Err(e) => return usage(format!("invalid JSON: {e}")),
+    };
+    if json.get("document").is_some() && json.str_field("document") != Some(document) {
+        return Response::error(
+            EXIT_MAPPING,
+            "link",
+            "request document differs from the document the program was built from",
+        );
+    }
+    let selected: Vec<&dyn DocumentFormula> = match json.get("calculators") {
+        None | Some(request::Json::Null) => formulas.to_vec(),
+        Some(request::Json::Arr(names)) => {
+            let mut wanted = Vec::with_capacity(names.len());
+            for name in names {
+                let request::Json::Str(name) = name else {
+                    return usage("calculators must be an array of strings".to_owned());
+                };
+                if !formulas
+                    .iter()
+                    .any(|f| f.calculator_name() == Some(name.as_str()))
+                {
+                    return usage(format!("unknown calculator {name:?}"));
+                }
+                wanted.push(name.as_str());
+            }
+            formulas
+                .iter()
+                .copied()
+                .filter(|f| {
+                    f.calculator_name()
+                        .is_some_and(|name| wanted.contains(&name))
+                })
+                .collect()
+        }
+        Some(_) => return usage("calculators must be an array of strings".to_owned()),
+    };
+    let mut request = match request::read_request(&json) {
+        Ok(request) => request,
+        Err(e) => return usage(e),
+    };
+    formulas_json(
+        &selected,
+        Some((&request.context, &mut request.externals, request.seed)),
+    )
+}
+
+/// The `main` of a stage-1 document program (typed-AST evaluator, see [`DocumentProgram`]).
+/// Arguments and input as [`run_native_document_program`]. The document is loaded once, before
+/// any input is read; a document that does not load prints the `load` failure.
 pub fn run_document_program(
     document: &str,
     options: &LoaderOptions,
@@ -524,9 +561,64 @@ pub fn run_document_program(
     input: &mut dyn std::io::BufRead,
     output: &mut dyn std::io::Write,
 ) -> u8 {
-    let mode = match arguments {
-        [] => "single",
-        [flag] if flag == "--jsonl" || flag == "--describe" => flag.as_str(),
+    let Some(mode) = mode(arguments, output) else {
+        return EXIT_USAGE;
+    };
+    let program = match DocumentProgram::load(document, options) {
+        Ok(program) => program,
+        Err(response) => {
+            let _ = writeln!(output, "{}", response.json);
+            return response.exit_code;
+        }
+    };
+    serve(
+        &program.document,
+        &all(&program.formulas),
+        mode,
+        input,
+        output,
+    )
+}
+
+/// The `main` of a program built by `tinyexpression-aot build-document` (issue #263, stage 2):
+/// `formulas` are the generated functions of the document's formulas, in document order, and
+/// `document` is the document they were generated from (only compared with a request's
+/// `document`; it is never parsed).
+///
+/// - no argument: one request from `input` (empty input is `{}`), one response line; the exit
+///   code is the response's.
+/// - `--jsonl`: one request per non-blank input line, one response line each; the exit code is
+///   0 when every response succeeded, else the exit code of the first failing one.
+/// - `--describe`: the `load` response of the document (fields only); `input` is not read.
+///
+/// Other arguments are a usage error (exit 2).
+pub fn run_native_document_program(
+    document: &str,
+    formulas: &[NativeFormula],
+    arguments: &[String],
+    input: &mut dyn std::io::BufRead,
+    output: &mut dyn std::io::Write,
+) -> u8 {
+    let Some(mode) = mode(arguments, output) else {
+        return EXIT_USAGE;
+    };
+    let formulas: Vec<&dyn DocumentFormula> =
+        formulas.iter().map(|f| f as &dyn DocumentFormula).collect();
+    serve(document, &formulas, mode, input, output)
+}
+
+#[derive(Clone, Copy)]
+enum Mode {
+    Single,
+    Lines,
+    Describe,
+}
+
+fn mode(arguments: &[String], output: &mut dyn std::io::Write) -> Option<Mode> {
+    match arguments {
+        [] => Some(Mode::Single),
+        [flag] if flag == "--jsonl" => Some(Mode::Lines),
+        [flag] if flag == "--describe" => Some(Mode::Describe),
         _ => {
             let _ = writeln!(
                 output,
@@ -538,16 +630,18 @@ pub fn run_document_program(
                 )
                 .json
             );
-            return EXIT_USAGE;
+            None
         }
-    };
-    let program = match DocumentProgram::load(document, options) {
-        Ok(program) => program,
-        Err(response) => {
-            let _ = writeln!(output, "{}", response.json);
-            return response.exit_code;
-        }
-    };
+    }
+}
+
+fn serve(
+    document: &str,
+    formulas: &[&dyn DocumentFormula],
+    mode: Mode,
+    input: &mut dyn std::io::BufRead,
+    output: &mut dyn std::io::Write,
+) -> u8 {
     let io_error = |output: &mut dyn std::io::Write, error: std::io::Error| {
         let _ = writeln!(
             output,
@@ -557,14 +651,14 @@ pub fn run_document_program(
         EXIT_IO
     };
     match mode {
-        "--describe" => {
-            let response = program.describe_json();
+        Mode::Describe => {
+            let response = formulas_json(formulas, None);
             if let Err(error) = writeln!(output, "{}", response.json) {
                 return io_error(output, error);
             }
             response.exit_code
         }
-        "--jsonl" => {
+        Mode::Lines => {
             let mut exit_code = EXIT_SUCCESS;
             let mut line = String::new();
             loop {
@@ -577,7 +671,7 @@ pub fn run_document_program(
                 if line.trim().is_empty() {
                     continue;
                 }
-                let response = program.evaluate_request(&line);
+                let response = document_request(document, formulas, &line);
                 if let Err(error) = writeln!(output, "{}", response.json) {
                     return io_error(output, error);
                 }
@@ -590,7 +684,7 @@ pub fn run_document_program(
             }
             exit_code
         }
-        _ => {
+        Mode::Single => {
             let mut text = String::new();
             if let Err(error) = input.read_to_string(&mut text) {
                 return io_error(output, error);
@@ -598,7 +692,7 @@ pub fn run_document_program(
             if text.trim().is_empty() {
                 text = "{}".to_owned();
             }
-            let response = program.evaluate_request(&text);
+            let response = document_request(document, formulas, &text);
             if let Err(error) = writeln!(output, "{}", response.json) {
                 return io_error(output, error);
             }

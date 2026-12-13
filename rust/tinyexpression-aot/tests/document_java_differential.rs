@@ -1,10 +1,10 @@
-//! The Java differential corpus (`tinyexpression-rs/tests/java-diff/golden`, issue #179) as one
-//! FormulaInfo document built into one program (issue #263, stage 1).
+//! The Java differential corpus (`tinyexpression-rs/tests/java-diff/golden`, issue #179) built
+//! into programs of generated Rust code (issue #263).
 //!
-//! Every (formula, resultType, numberType) of the corpus becomes one block of the document.
-//! A block whose formula Java cannot build (`error@create`) must be rejected by the document
-//! check with the same Java exception, before any compiler. All the other blocks form one
-//! document, built once into a real program; every corpus row is sent to it as a request
+//! Every (formula, resultType, numberType) of the corpus becomes one block of a FormulaInfo
+//! document. A block whose formula Java cannot build (`error@create`) must be rejected by the
+//! document check with the same Java exception, before any compiler. All the other blocks form
+//! one document, built once into a real program; every corpus row is sent to it as a request
 //! (`--jsonl`, `"calculators"` naming the row's block) with the row's variables, and must give
 //! the Java outcome: kind and bits for float/double, the value for other kinds, the Java
 //! exception class for errors.
@@ -14,16 +14,18 @@
 //! test classes are skipped (a stub is a constant, the Java result depends on the arguments),
 //! and `random()` rows compare the result kind only.
 //!
-//! A formula a FormulaInfo value cannot hold verbatim (the value format drops leading blank
-//! lines, `#` lines and trailing blanks, and a `key:` line starts a new entry) is not a document
-//! formula; those rows are counted and listed, and the corpus check of the single-formula
-//! evaluator (`tinyexpression-rs/tests/java_differential.rs`) still covers them.
+//! A formula a FormulaInfo value cannot hold verbatim (the value format drops trailing blanks,
+//! `#` lines and blank lines, and a `key:` line starts a new entry) is built from the loaded
+//! formula instead (`Builder::build_formulas`): the same generated code and request loop.
 mod common;
-use common::{run_with, Temp};
+use common::{assert_generated_only, run_with, Temp};
 use serde_json::{json, Value};
 use std::{collections::HashMap, fs, path::Path};
 use tinyexpression_aot::{check_document, BuildOptions, Builder};
-use tinyexpression_rs::formula_info::{parse_document, LoaderOptions};
+use tinyexpression_rs::formula_info::{
+    parse_document, ExecutionBackend, FormulaInfo, LoadedFormula, LoaderOptions,
+};
+use tinyexpression_rs::runtime::{NumberType, Options, Program, ResultType};
 
 const TEST_CLASSES: [(&str, &str, &[usize]); 9] = [
     ("org.unlaxer.tinyexpression.Fee", "calculate", &[3, 5]),
@@ -163,6 +165,72 @@ fn request(name: &str, row: &Value) -> Value {
     json!({"calculators":[name],"seed":7,"variables":variables,"externals":externals})
 }
 
+type Request<'a> = (Value, &'a Value, Outcome);
+
+/// Sends every request to the program (`--jsonl`) and compares each response with Java.
+fn compare(
+    binary: &Path,
+    requests: &[Request<'_>],
+    formulas: &[String],
+    failures: &mut Vec<String>,
+    kind_only: &mut usize,
+) {
+    let mut input = String::new();
+    for (request, _, _) in requests {
+        input.push_str(&request.to_string());
+        input.push('\n');
+    }
+    let (_, output) = run_with(binary, &["--jsonl"], &input);
+    let lines: Vec<&str> = output.lines().collect();
+    assert_eq!(lines.len(), requests.len(), "one response per request");
+    for ((_, row, java), line) in requests.iter().zip(lines) {
+        let response: Value = serde_json::from_str(line).unwrap();
+        let evaluated = response["formulas"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{line}"));
+        assert_eq!(evaluated.len(), 1, "{line}");
+        let aot = actual(&evaluated[0]);
+        let formula = &formulas[row["f"].as_u64().unwrap() as usize];
+        if &aot == java || (formula.contains("random(") && aot.0 == java.0) {
+            if &aot != java {
+                *kind_only += 1;
+            }
+            continue;
+        }
+        failures.push(format!(
+            "{} rt={} nt={} formula={:?}\n    java={java:?}\n    aot={aot:?}",
+            row["id"],
+            row["rt"],
+            row["nt"],
+            formula.chars().take(120).collect::<String>()
+        ));
+    }
+}
+
+/// FormulaInfo fields for a formula built without a document.
+fn info(name: &str, formula: &str) -> FormulaInfo {
+    FormulaInfo {
+        name: Some(name.to_owned()),
+        calculator_name: Some(name.to_owned()),
+        description: None,
+        tags: vec![],
+        period_start_inclusive: None,
+        period_end_exclusive: None,
+        multi_tenancy_id: None,
+        depends_on: None,
+        result_type: String::new(),
+        number_type: None,
+        execution_backend: ExecutionBackend::P4AstEvaluator,
+        formula_text: formula.to_owned(),
+        formula_span: tinyexpression_rs::Span { start: 0, end: 0 },
+        declared_hash: None,
+        hash: String::new(),
+        class_name: String::new(),
+        class_name_with_hash: String::new(),
+        extra: vec![],
+    }
+}
+
 #[test]
 fn java_differential_corpus_as_one_document_program() {
     let formulas: Vec<String> = golden("formulas.jsonl")
@@ -237,91 +305,85 @@ fn java_differential_corpus_as_one_document_program() {
     let artifact = builder
         .build_document(&document, &options, &temp.0.join("corpus"))
         .unwrap_or_else(|e| panic!("{e}"));
-    let mut input = String::new();
-    for (request, _, _) in &requests {
-        input.push_str(&request.to_string());
-        input.push('\n');
-    }
-    let (_, output) = run_with(&artifact.binary, &["--jsonl"], &input);
-    let lines: Vec<&str> = output.lines().collect();
-    assert_eq!(lines.len(), requests.len(), "one response per request");
-    for ((_, row, java), line) in requests.iter().zip(lines) {
-        let response: Value = serde_json::from_str(line).unwrap();
-        let evaluated = response["formulas"]
-            .as_array()
-            .unwrap_or_else(|| panic!("{line}"));
-        assert_eq!(evaluated.len(), 1, "{line}");
-        let aot = actual(&evaluated[0]);
-        let formula = &formulas[row["f"].as_u64().unwrap() as usize];
-        if &aot == java || (formula.contains("random(") && aot.0 == java.0) {
-            if &aot != java {
-                kind_only += 1;
-            }
+    assert_generated_only(&fs::read_to_string(artifact.directory.join("main.rs")).unwrap());
+    compare(
+        &artifact.binary,
+        &requests,
+        &formulas,
+        &mut failures,
+        &mut kind_only,
+    );
+    // The formulas a FormulaInfo value cannot hold verbatim: the same generated code, built
+    // from the loaded formulas directly (`Builder::build_formulas`), one block per
+    // (formula, resultType, numberType) as in the document.
+    let mut loaded = vec![];
+    let mut extra_requests = vec![];
+    let mut built: HashMap<(usize, String, String), Result<String, String>> = HashMap::new();
+    for row in &rows {
+        let f = row["f"].as_u64().unwrap() as usize;
+        if !not_representable.contains(&f) {
             continue;
         }
-        failures.push(format!(
-            "{} rt={} nt={} formula={:?}\n    java={java:?}\n    aot={aot:?}",
-            row["id"],
-            row["rt"],
-            row["nt"],
-            formula.chars().take(120).collect::<String>()
-        ));
-    }
-    // The formulas a FormulaInfo value cannot hold: the single-formula AOT program (#229), one
-    // per formula, with the result and number type in each request. A formula with a
-    // ```java:``` block cannot be built by it (CB003: only Rust bodies are compiled).
-    let (mut single_rows, mut single_programs, mut not_buildable) = (0usize, 0usize, vec![]);
-    // The same builder: its verified runtime (in the corpus directory) is reused.
-    builder.options.allow_rust_code = true;
-    for f in &not_representable {
-        let formula = &formulas[*f];
-        let artifact = match builder.build(formula, &temp.0.join(format!("single-{f}"))) {
-            Ok(artifact) => artifact,
-            Err(error) => {
-                assert_eq!(error.diagnostics[0]["code"], "CB003", "f={f}: {error}");
-                not_buildable.push(*f);
-                continue;
+        let (rt, nt) = (row["rt"].as_str().unwrap(), row["nt"].as_str().unwrap());
+        let formula = &formulas[f];
+        let combo = built
+            .entry((f, rt.to_owned(), nt.to_owned()))
+            .or_insert_with(|| {
+                let name = format!("c{f}_{rt}_{nt}");
+                let options = Options::new(ResultType::parse(rt).unwrap())
+                    .with_number_type(NumberType::parse(nt).unwrap());
+                match Program::new(formula, options) {
+                    Ok(program) => {
+                        loaded.push(LoadedFormula {
+                            info: info(&name, formula),
+                            program,
+                        });
+                        Ok(name)
+                    }
+                    Err(error) => Err(format!("{}@create", error.kind.java_name())),
+                }
+            });
+        let java = expected(&row["java"]);
+        match combo {
+            Err(create_error) => {
+                rejected_rows += 1;
+                if java.0 != "error" || &java.1 != create_error {
+                    failures.push(format!(
+                        "{} f={f}: java={java:?}, create={create_error}",
+                        row["id"]
+                    ));
+                }
             }
-        };
-        single_programs += 1;
-        for row in rows.iter().filter(|r| r["f"].as_u64() == Some(*f as u64)) {
-            if row["ext"] == true && uses_external(formula) {
-                skipped_rows += 1;
-                continue;
-            }
-            let mut request = request("", row);
-            request.as_object_mut().unwrap().remove("calculators");
-            request["resultType"] = row["rt"].clone();
-            request["numberType"] = row["nt"].clone();
-            let (_, line) = run_with(&artifact.binary, &[], &request.to_string());
-            let response: Value = serde_json::from_str(&line).unwrap();
-            let aot = match response["stage"].as_str() {
-                Some(stage @ ("create" | "apply")) => (
-                    "error".to_owned(),
-                    format!("{}@{stage}", response["error"]["kind"].as_str().unwrap()),
-                    None,
-                ),
-                _ => actual(&response),
-            };
-            single_rows += 1;
-            let java = expected(&row["java"]);
-            if aot != java && !(formula.contains("random(") && aot.0 == java.0) {
-                failures.push(format!(
-                    "{} (single-formula program) f={f}: java={java:?} aot={aot:?}",
-                    row["id"]
-                ));
+            Ok(name) => {
+                if row["ext"] == true && uses_external(formula) {
+                    skipped_rows += 1;
+                } else {
+                    extra_requests.push((request(name, row), row, java));
+                }
             }
         }
-        fs::remove_dir_all(&artifact.directory).unwrap();
     }
+    let extra = builder
+        .build_formulas(&loaded, &temp.0.join("formulas"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_generated_only(&fs::read_to_string(extra.directory.join("main.rs")).unwrap());
+    compare(
+        &extra.binary,
+        &extra_requests,
+        &formulas,
+        &mut failures,
+        &mut kind_only,
+    );
     eprintln!(
         "corpus document: {} blocks; {} rows compared through the program ({kind_only} random() rows by kind), \
          {rejected_rows} rows rejected at build as Java rejects them at create, {skipped_rows} rows skipped \
-         (registered externals); {} formulas not representable as a FormulaInfo value: {single_rows} rows \
-         compared through {single_programs} single-formula programs, not buildable (java code block): {not_buildable:?}",
+         (registered externals); {} formulas not representable as a FormulaInfo value: {} rows compared \
+         through the program of their {} loaded formulas",
         combos.values().filter(|c| c.is_ok()).count(),
         requests.len(),
-        not_representable.len()
+        not_representable.len(),
+        extra_requests.len(),
+        loaded.len()
     );
     assert!(
         failures.is_empty(),

@@ -7,15 +7,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - `tinyexpression-aot build-document --allow-compiler` / `check-document`: a FormulaInfo document (every
-  formula and its `dependsOn`) built into one native program (#263, stage 1). The document is checked
-  before any compiler runs; a document that does not load (including unknown `dependsOn` and formulas
-  that cannot be built, `FI001`) or has a `dependsOn` cycle (`FI002`) is rejected at build with a
-  located diagnostic. The program answers `run-context` requests (`"calculators"` selects formulas,
-  `--jsonl` for many requests) and still parses the formulas at start and evaluates them with the
-  typed-AST evaluator; generating code for the formulas is stage 2. Tested against the FormulaInfo
-  golden and the Java differential corpus, and that only a permitted build starts a compiler
-  (`tinyexpression-rs` `api::DocumentProgram` / `api::run_document_program`). See
-  `docs/formula-info-aot.md`.
+  formula and its `dependsOn`) built into one native program (#263). Every formula is translated to Rust
+  (`tinyexpression-rs` `runtime::codegen`, one generated function per closure of the closure compiler,
+  calling the same evaluation primitives re-exported as `runtime::aot`) and compiled; the program does
+  not parse formulas or walk an AST, and has no evaluator to fall back to. The translatable range (every
+  node kind of the typed AST, for formulas that build) is listed in `docs/formula-info-aot.md` and kept
+  in step with the AST by a test. The document is checked before any compiler runs; a document that
+  does not load (including unknown `dependsOn`, formulas that cannot be built and Rust code blocks,
+  `FI001`), has a `dependsOn` cycle (`FI002`) or a formula outside the range (`FI004`) is rejected at
+  build with a located diagnostic. The program answers `run-context` requests (`"calculators"` selects
+  formulas, `--jsonl` for many requests). `Builder::build_formulas` builds loaded formulas the same way.
+  Tested against the FormulaInfo golden and the whole Java differential corpus, and that only a
+  permitted build starts a compiler. `api::DocumentProgram` / `api::run_document_program` keep the
+  stage-1 typed-AST document program as a library API. See `docs/formula-info-aot.md`.
 
 ### Changed
 - **ubnfc is now public** at https://github.com/opaopa6969/ubnfc (history rewritten on 2026-10-23; the

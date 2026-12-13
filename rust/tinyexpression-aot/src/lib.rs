@@ -11,11 +11,11 @@ use tinyexpression_rs::{
     code_blocks::{self, CodeBlock, Target},
     formula_info::{self, LoadedFormula, LoaderOptions},
     formula_info_span,
-    runtime::bindings::BINDING_ABI,
+    runtime::{bindings::BINDING_ABI, codegen},
 };
 
 pub const FORMAT: &str = "tinyexpression-rust-aot-v1";
-/// The manifest format of a FormulaInfo document program (issue #263, stage 1).
+/// The manifest format of a FormulaInfo document program (issue #263).
 pub const DOCUMENT_FORMAT: &str = "tinyexpression-formula-info-aot-v1";
 
 #[derive(Debug)]
@@ -117,10 +117,11 @@ impl Builder {
     }
 
     /// Builds a FormulaInfo document (every formula and its `dependsOn`) into one program
-    /// (issue #263, stage 1). [`check_document`] runs first, without the compiler; the compiler
-    /// runs only with [`BuildOptions::allow_compiler`]. The program embeds the document and
-    /// the loader options, loads the document once at start and evaluates `run-context`
-    /// requests with the typed-AST evaluator (see `tinyexpression_rs::api::DocumentProgram`).
+    /// (issue #263). [`check_document`] runs first, without the compiler, and translates every
+    /// formula to Rust (`tinyexpression_rs::runtime::codegen`); the compiler runs only with
+    /// [`BuildOptions::allow_compiler`]. The program answers `run-context` requests with the
+    /// generated code (`tinyexpression_rs::api::run_native_document_program`): it does not
+    /// parse formulas or evaluate an AST.
     pub fn build_document(
         &mut self,
         document: &str,
@@ -138,7 +139,35 @@ impl Builder {
         self.emit(
             Input::Document {
                 document,
-                options,
+                options: Some(options),
+                plan,
+            },
+            destination,
+        )
+    }
+
+    /// Builds already loaded formulas into one program, as [`Builder::build_document`] builds a
+    /// document's (the same generated code, request loop and checks after loading: `dependsOn`
+    /// cycles and the code-generation range). For formulas a FormulaInfo value cannot hold
+    /// verbatim; the program has no document (a request's `document` never matches) and the
+    /// diagnostics have no document span.
+    pub fn build_formulas(
+        &mut self,
+        formulas: &[LoadedFormula],
+        destination: &Path,
+    ) -> Result<Artifact, BuildError> {
+        let plan = plan_formulas("", formulas)?;
+        if !self.options.allow_compiler {
+            return Err(BuildError::one(
+                "FI003",
+                "permission",
+                "document build requires explicit permission to run the compiler (--allow-compiler)",
+            ));
+        }
+        self.emit(
+            Input::Document {
+                document: "",
+                options: None,
                 plan,
             },
             destination,
@@ -212,11 +241,11 @@ impl Builder {
             } => json!({
                 "format":DOCUMENT_FORMAT,"status":"building",
                 "documentSha256":digest(document.as_bytes()),
-                "loaderOptions":loader_options_json(options),
+                "loaderOptions":options.map(loader_options_json),
                 "formulas":plan.formulas,"executionOrder":plan.order,
-                // Stage 1 of #263: the program parses the embedded formulas at start and
-                // evaluates them with the typed-AST evaluator. No other evaluator exists in it.
-                "evaluation":"typed-ast-evaluator",
+                // Stage 2 of #263: every formula is generated Rust code. The program has no
+                // formula parser and no AST evaluator path, and nothing falls back to one.
+                "evaluation":"generated-rust",
             }),
         };
         for (key, value) in [
@@ -353,9 +382,7 @@ impl Builder {
                 fs::create_dir(out.join("blocks"))?;
                 source_main(source, blocks, out)?
             }
-            Input::Document {
-                document, options, ..
-            } => (document_main(document, options), vec![]),
+            Input::Document { document, plan, .. } => (document_main(document, plan), vec![]),
         };
         fs::write(out.join("main.rs"), generated)?;
         let output = self
@@ -389,7 +416,8 @@ enum Input<'a> {
     },
     Document {
         document: &'a str,
-        options: &'a LoaderOptions,
+        /// `None` for [`Builder::build_formulas`].
+        options: Option<&'a LoaderOptions>,
         plan: DocumentPlan,
     },
 }
@@ -425,39 +453,36 @@ fn source_main(
     Ok((generated, wrapper_spans))
 }
 
-/// The `main.rs` of a document build: the document and the loader options as constants, and
-/// `tinyexpression_rs::api::run_document_program` as `main`. Every value is a Rust string
-/// literal written with `{:?}`; nothing of the document becomes Rust code.
-fn document_main(document: &str, options: &LoaderOptions) -> String {
-    let optional = |value: &Option<String>| match value {
-        Some(value) => format!("Some(String::from({value:?}))"),
-        None => "None".to_owned(),
-    };
-    let additional: Vec<String> = options
-        .additional_attributes
-        .iter()
-        .map(|a| format!("String::from({a:?})"))
-        .collect();
-    format!(
-        concat!(
-            "use tinyexpression_rs::formula_info::{{ExecutionBackend, LoaderOptions}};\n",
-            "const DOCUMENT: &str = {document:?};\n",
-            "fn main() -> std::process::ExitCode {{\n",
-            "let options = LoaderOptions {{ multi_tenancy_attribute: {tenancy}, ",
-            "additional_attributes: vec![{additional}], name_attribute: {name}, ",
-            "default_backend: ExecutionBackend::{backend:?} }};\n",
-            "let arguments: Vec<String> = std::env::args().skip(1).collect();\n",
-            "let stdin = std::io::stdin();\nlet stdout = std::io::stdout();\n",
-            "let code = tinyexpression_rs::api::run_document_program(DOCUMENT, &options, ",
-            "&arguments, &mut stdin.lock(), &mut stdout.lock());\n",
-            "std::process::ExitCode::from(code)\n}}\n"
-        ),
-        document = document,
-        tenancy = optional(&options.multi_tenancy_attribute),
-        additional = additional.join(", "),
-        name = optional(&options.name_attribute),
-        backend = options.default_backend,
-    )
+/// The `main.rs` of a document build (issue #263, stage 2): one module of generated code per
+/// formula (`tinyexpression_rs::runtime::codegen`), a table of them with the FormulaInfo fields
+/// computed at build time, and `tinyexpression_rs::api::run_native_document_program` as `main`.
+/// The document itself is a string constant, only compared with a request's `document`.
+fn document_main(document: &str, plan: &DocumentPlan) -> String {
+    let mut main = String::new();
+    for (index, module) in plan.modules.iter().enumerate() {
+        main.push_str(&format!("mod f{index} {{\n{module}}}\n"));
+    }
+    main.push_str(&format!(
+        "const DOCUMENT: &str = {document:?};\nstatic FORMULAS: &[tinyexpression_rs::api::NativeFormula] = &[\n"
+    ));
+    for (index, (name, info)) in plan.infos.iter().enumerate() {
+        let name = match name {
+            Some(name) => format!("Some({name:?})"),
+            None => "None".to_owned(),
+        };
+        main.push_str(&format!(
+            "tinyexpression_rs::api::NativeFormula {{ calculator_name: {name}, info_json: {info:?}, eval: f{index}::eval }},\n"
+        ));
+    }
+    main.push_str(concat!(
+        "];\nfn main() -> std::process::ExitCode {\n",
+        "let arguments: Vec<String> = std::env::args().skip(1).collect();\n",
+        "let stdin = std::io::stdin();\nlet stdout = std::io::stdout();\n",
+        "let code = tinyexpression_rs::api::run_native_document_program(DOCUMENT, FORMULAS, ",
+        "&arguments, &mut stdin.lock(), &mut stdout.lock());\n",
+        "std::process::ExitCode::from(code)\n}\n"
+    ));
+    main
 }
 
 fn loader_options_json(options: &LoaderOptions) -> Value {
@@ -475,6 +500,10 @@ fn loader_options_json(options: &LoaderOptions) -> Value {
 pub struct DocumentPlan {
     pub formulas: Vec<Value>,
     pub order: Vec<usize>,
+    /// The generated Rust module of every formula, in document order.
+    pub modules: Vec<String>,
+    /// `calculatorName` and the FormulaInfo fields as JSON, in document order.
+    pub infos: Vec<(Option<String>, String)>,
 }
 
 /// Checks a FormulaInfo document for a document build, without the compiler, the file system
@@ -486,6 +515,9 @@ pub struct DocumentPlan {
 ///   `javaException` are those of the `load` failure.
 /// - `FI002`: the `dependsOn` references form a cycle (including a formula that depends on
 ///   itself), so no execution order exists. Java loads such a document; the builder rejects it.
+///
+/// - `FI004`: a formula outside the range the code generator translates
+///   (`docs/formula-info-aot.md`). The `span` points into the formula's value.
 ///
 /// An unknown `dependsOn` name is a load error (`FI001`, `unknown_depends_on`).
 pub fn check_document(document: &str, options: &LoaderOptions) -> Result<DocumentPlan, BuildError> {
@@ -501,8 +533,32 @@ pub fn check_document(document: &str, options: &LoaderOptions) -> Result<Documen
             diagnostics: vec![diagnostic],
         }
     })?;
-    let order = execution_order(document, &formulas)?;
+    plan_formulas(document, &formulas)
+}
+
+/// The checks after loading: `dependsOn` cycles (`FI002`) and code generation (`FI004`).
+fn plan_formulas(document: &str, formulas: &[LoadedFormula]) -> Result<DocumentPlan, BuildError> {
+    let order = execution_order(document, formulas)?;
+    let mut modules = Vec::with_capacity(formulas.len());
+    for formula in formulas {
+        let module = codegen::generate(&formula.program).map_err(|unsupported| {
+            let span = formula_span(document, formula, unsupported.span);
+            BuildError {
+                diagnostics: vec![json!({
+                    "code":"FI004","origin":"codegen",
+                    "message":format!("{}: {}", display_name(formula), unsupported.message),
+                    "span":[span.start, span.end],
+                })],
+            }
+        })?;
+        modules.push(module);
+    }
     Ok(DocumentPlan {
+        modules,
+        infos: formulas
+            .iter()
+            .map(|f| (f.info.calculator_name.clone(), f.info.canonical_json()))
+            .collect(),
         formulas: formulas
             .iter()
             .map(|f| {
@@ -517,6 +573,35 @@ pub fn check_document(document: &str, options: &LoaderOptions) -> Result<Documen
             .collect(),
         order,
     })
+}
+
+/// A span of the formula source, in the document: exact when the formula text is one
+/// contiguous piece of its value, else the whole value.
+fn formula_span(
+    document: &str,
+    formula: &LoadedFormula,
+    span: tinyexpression_rs::Span,
+) -> tinyexpression_rs::Span {
+    if document.is_empty() {
+        // build_formulas: no document, the span is the formula's own.
+        return span;
+    }
+    let value = formula.info.formula_span;
+    let raw: String = document
+        .chars()
+        .skip(value.start)
+        .take(value.end.saturating_sub(value.start))
+        .collect();
+    match raw.find(&formula.info.formula_text) {
+        Some(byte) => {
+            let offset = value.start + raw[..byte].chars().count();
+            tinyexpression_rs::Span {
+                start: offset + span.start,
+                end: offset + span.end,
+            }
+        }
+        None => value,
+    }
 }
 
 /// The names of `dependsOn`, as the loader wires them (`String.split(",")`, blank names

@@ -11,13 +11,13 @@ use super::{
 };
 use crate::Value;
 
-pub(crate) type R = Result<Value, EvalError>;
+pub type R = Result<Value, EvalError>;
 
-pub(crate) fn err(kind: ErrorKind, message: impl Into<String>) -> EvalError {
+pub fn err(kind: ErrorKind, message: impl Into<String>) -> EvalError {
     EvalError::new(kind, message)
 }
 
-pub(crate) fn is_number(value: &Value) -> bool {
+pub fn is_number(value: &Value) -> bool {
     matches!(
         value,
         Value::Number(_)
@@ -30,7 +30,7 @@ pub(crate) fn is_number(value: &Value) -> bool {
 }
 
 /// `Number.floatValue()`.
-pub(crate) fn float_value(value: &Value) -> f32 {
+pub fn float_value(value: &Value) -> f32 {
     match value {
         Value::Number(v) => *v,
         Value::Double(v) => *v as f32,
@@ -43,7 +43,7 @@ pub(crate) fn float_value(value: &Value) -> f32 {
 }
 
 /// `Number.doubleValue()`.
-pub(crate) fn double_value(value: &Value) -> f64 {
+pub fn double_value(value: &Value) -> f64 {
     match value {
         Value::Number(v) => f64::from(*v),
         Value::Double(v) => *v,
@@ -56,7 +56,7 @@ pub(crate) fn double_value(value: &Value) -> f64 {
 }
 
 /// `Number.intValue()`.
-pub(crate) fn int_value(value: &Value) -> i32 {
+pub fn int_value(value: &Value) -> i32 {
     match value {
         Value::Number(v) => *v as i32,
         Value::Double(v) => *v as i32,
@@ -69,7 +69,7 @@ pub(crate) fn int_value(value: &Value) -> i32 {
 }
 
 /// `Number.longValue()`.
-pub(crate) fn long_value(value: &Value) -> i64 {
+pub fn long_value(value: &Value) -> i64 {
     match value {
         Value::Number(v) => *v as i64,
         Value::Double(v) => *v as i64,
@@ -101,7 +101,7 @@ fn byte_value(value: &Value) -> i32 {
 }
 
 /// `P4TypedAstEvaluator.toBoolean`.
-pub(crate) fn to_boolean(value: &Value) -> bool {
+pub fn to_boolean(value: &Value) -> bool {
     match value {
         Value::Boolean(b) => *b,
         Value::Null => false,
@@ -110,7 +110,7 @@ pub(crate) fn to_boolean(value: &Value) -> bool {
 }
 
 /// `"true".equalsIgnoreCase(String.valueOf(value))`.
-pub(crate) fn equals_true_ignore_case(value: &Value) -> bool {
+pub fn equals_true_ignore_case(value: &Value) -> bool {
     super::java_string(value).eq_ignore_ascii_case("true")
 }
 
@@ -122,7 +122,7 @@ fn number_format(text: &str) -> EvalError {
 }
 
 /// `numberType.parseNumber(text)`.
-pub(crate) fn parse_number(number_type: NumberType, text: &str) -> R {
+pub fn parse_number(number_type: NumberType, text: &str) -> R {
     let parsed = match number_type {
         NumberType::Float => java::parse_float(text).map(Value::Number),
         NumberType::Double => java::parse_double(text).map(Value::Double),
@@ -139,7 +139,7 @@ pub(crate) fn parse_number(number_type: NumberType, text: &str) -> R {
 }
 
 /// `numberType.parseNumber("0")`.
-pub(crate) fn zero(number_type: NumberType) -> Value {
+pub fn zero(number_type: NumberType) -> Value {
     match number_type {
         NumberType::Float => Value::Number(0.0),
         NumberType::Double => Value::Double(0.0),
@@ -151,7 +151,7 @@ pub(crate) fn zero(number_type: NumberType) -> Value {
 }
 
 /// `castToNumberType(double)`.
-pub(crate) fn cast_double(number_type: NumberType, value: f64) -> Value {
+pub fn cast_double(number_type: NumberType, value: f64) -> Value {
     match number_type {
         NumberType::Float => Value::Number(value as f32),
         NumberType::Double => Value::Double(value),
@@ -164,7 +164,7 @@ pub(crate) fn cast_double(number_type: NumberType, value: f64) -> Value {
 
 /// Arithmetic operators after parsing (`+ - * /`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Op {
+pub enum Op {
     Add,
     Sub,
     Mul,
@@ -172,7 +172,7 @@ pub(crate) enum Op {
 }
 
 impl Op {
-    pub(crate) fn parse(op: &str) -> Result<Self, EvalError> {
+    pub fn parse(op: &str) -> Result<Self, EvalError> {
         Ok(match op {
             "+" => Self::Add,
             "-" => Self::Sub,
@@ -193,7 +193,7 @@ fn divide_by_zero() -> EvalError {
 }
 
 /// `applyBinary(operator, left, right)` for the configured `numberType`.
-pub(crate) fn apply_binary(number_type: NumberType, op: Op, left: &Value, right: &Value) -> R {
+pub fn apply_binary(number_type: NumberType, op: Op, left: &Value, right: &Value) -> R {
     Ok(match number_type {
         NumberType::Float => {
             let (l, r) = (float_value(left), float_value(right));
@@ -256,7 +256,7 @@ pub(crate) fn apply_binary(number_type: NumberType, op: Op, left: &Value, right:
 }
 
 /// `compareNumbers`: same-typed fast paths, otherwise `Double.compare` of the widened values.
-pub(crate) fn compare_numbers(left: &Value, right: &Value) -> Ordering {
+pub fn compare_numbers(left: &Value, right: &Value) -> Ordering {
     match (left, right) {
         (Value::Number(l), Value::Number(r)) => java::float_compare(*l, *r),
         (Value::Double(l), Value::Double(r)) => java::double_compare(*l, *r),
@@ -270,7 +270,7 @@ pub(crate) fn compare_numbers(left: &Value, right: &Value) -> Ordering {
 
 /// Comparison operators after `strip()`; unknown operators compare as `false`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Cmp {
+pub enum Cmp {
     Eq,
     Ne,
     Lt,
@@ -281,7 +281,7 @@ pub(crate) enum Cmp {
 }
 
 impl Cmp {
-    pub(crate) fn parse(op: &str) -> Self {
+    pub fn parse(op: &str) -> Self {
         match java::strip(op) {
             "==" => Self::Eq,
             "!=" => Self::Ne,
@@ -293,7 +293,7 @@ impl Cmp {
         }
     }
 
-    pub(crate) fn test(self, ordering: Ordering) -> bool {
+    pub fn test(self, ordering: Ordering) -> bool {
         match self {
             Self::Eq => ordering.is_eq(),
             Self::Ne => !ordering.is_eq(),
@@ -309,14 +309,14 @@ impl Cmp {
 /// Equality operators of `BooleanEqualityExpr`/`StringComparisonExpr` (`==` / `!=`; other text
 /// is `false`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Equality {
+pub enum Equality {
     Eq,
     Ne,
     Never,
 }
 
 impl Equality {
-    pub(crate) fn parse(op: &str) -> Self {
+    pub fn parse(op: &str) -> Self {
         match java::strip(op) {
             "==" => Self::Eq,
             "!=" => Self::Ne,
@@ -324,7 +324,7 @@ impl Equality {
         }
     }
 
-    pub(crate) fn test<T: PartialEq>(self, left: T, right: T) -> bool {
+    pub fn test<T: PartialEq>(self, left: T, right: T) -> bool {
         match self {
             Self::Eq => left == right,
             Self::Ne => left != right,
@@ -334,7 +334,7 @@ impl Equality {
 }
 
 /// `((Number) value).doubleValue()` for math functions.
-pub(crate) fn number_arg(value: &Value) -> Result<f64, EvalError> {
+pub fn number_arg(value: &Value) -> Result<f64, EvalError> {
     match value {
         Value::Null => Err(err(
             ErrorKind::NullPointer,
@@ -348,7 +348,7 @@ pub(crate) fn number_arg(value: &Value) -> Result<f64, EvalError> {
     }
 }
 
-pub(crate) fn java_class(value: &Value) -> &str {
+pub fn java_class(value: &Value) -> &str {
     match value {
         Value::Number(_) => "java.lang.Float",
         Value::Double(_) => "java.lang.Double",
@@ -365,14 +365,14 @@ pub(crate) fn java_class(value: &Value) -> &str {
 
 /// `parseExpressionType` restricted to what coercion distinguishes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum Declared {
+pub enum Declared {
     Number,
     String,
     Boolean,
     Object,
 }
 
-pub(crate) fn parse_declared(token: &str) -> Option<Declared> {
+pub fn parse_declared(token: &str) -> Option<Declared> {
     Some(match java::strip(token).to_lowercase().as_str() {
         "number" | "float" => Declared::Number,
         "string" => Declared::String,
@@ -383,7 +383,7 @@ pub(crate) fn parse_declared(token: &str) -> Option<Declared> {
 }
 
 /// `coerceToType(value, targetType)`.
-pub(crate) fn coerce(value: Value, target: Declared, number_type: NumberType) -> Value {
+pub fn coerce(value: Value, target: Declared, number_type: NumberType) -> Value {
     match (target, value) {
         (_, Value::Null) => Value::Null,
         (Declared::String, v) => Value::String(super::java_string(&v)),
@@ -397,7 +397,7 @@ pub(crate) fn coerce(value: Value, target: Declared, number_type: NumberType) ->
     }
 }
 
-pub(crate) fn external_error(error: ExternalError, class: &str, method: &str) -> EvalError {
+pub fn external_error(error: ExternalError, class: &str, method: &str) -> EvalError {
     match error {
         ExternalError::NotRegistered => err(
             ErrorKind::Calculation,
@@ -415,7 +415,7 @@ pub(crate) fn external_error(error: ExternalError, class: &str, method: &str) ->
 }
 
 /// `extractVariableName`: `$` followed by letters, digits or `_`.
-pub(crate) fn extract_variable_name(raw: &str) -> Option<&str> {
+pub fn extract_variable_name(raw: &str) -> Option<&str> {
     let rest = raw.strip_prefix('$')?;
     let end = rest
         .char_indices()
@@ -425,13 +425,13 @@ pub(crate) fn extract_variable_name(raw: &str) -> Option<&str> {
 }
 
 /// `isExactVariableReference`.
-pub(crate) fn exact_variable(raw: &str) -> Option<&str> {
+pub fn exact_variable(raw: &str) -> Option<&str> {
     let name = extract_variable_name(raw)?;
     (java::strip(raw).len() == name.len() + 1 && java::strip(raw).starts_with('$')).then_some(name)
 }
 
 /// `resolveVariableRefName`.
-pub(crate) fn variable_ref_name(raw: &str) -> Option<String> {
+pub fn variable_ref_name(raw: &str) -> Option<String> {
     if let Some(name) = extract_variable_name(raw) {
         return Some(name.to_owned());
     }
@@ -449,7 +449,7 @@ pub(crate) fn variable_ref_name(raw: &str) -> Option<String> {
 
 /// `unquoteStringLiteral`: strips one pair of matching quotes unless an unescaped quote of the
 /// same kind occurs inside.
-pub(crate) fn unquote(raw: &str) -> Option<&str> {
+pub fn unquote(raw: &str) -> Option<&str> {
     let units: Vec<u16> = raw.encode_utf16().collect();
     if units.len() < 2 {
         return None;
@@ -468,7 +468,7 @@ pub(crate) fn unquote(raw: &str) -> Option<&str> {
 }
 
 /// `ImportDeclarationExpr`/`QualifiedNameExpr` rendering.
-pub(crate) fn qualified_name(head: &str, tail: &[String]) -> String {
+pub fn qualified_name(head: &str, tail: &[String]) -> String {
     if tail.is_empty() {
         head.to_owned()
     } else {
@@ -477,7 +477,7 @@ pub(crate) fn qualified_name(head: &str, tail: &[String]) -> String {
 }
 
 /// The alias an import registers under.
-pub(crate) fn import_alias(class_name: &str, method: Option<&str>, alias: &str) -> String {
+pub fn import_alias(class_name: &str, method: Option<&str>, alias: &str) -> String {
     if !java::strip(alias).is_empty() {
         return alias.to_owned();
     }
@@ -491,7 +491,7 @@ pub(crate) fn import_alias(class_name: &str, method: Option<&str>, alias: &str) 
 }
 
 /// `Integer.valueOf(text.strip())` for a slice index; `None` for an absent/blank index.
-pub(crate) fn slice_index(text: Option<String>) -> Result<Option<i32>, EvalError> {
+pub fn slice_index(text: Option<String>) -> Result<Option<i32>, EvalError> {
     let Some(text) = text else { return Ok(None) };
     let stripped = java::strip(&text);
     if stripped.is_empty() {
@@ -504,7 +504,7 @@ pub(crate) fn slice_index(text: Option<String>) -> Result<Option<i32>, EvalError
 
 /// `evalSliceExpr` over UTF-16 code units; lone surrogates in the result become U+FFFD
 /// (Rust strings cannot hold them — documented deviation, both sides compare the replaced form).
-pub(crate) fn slice(value: &str, start: Option<i32>, end: Option<i32>, step: Option<i32>) -> R {
+pub fn slice(value: &str, start: Option<i32>, end: Option<i32>, step: Option<i32>) -> R {
     let units: Vec<u16> = value.encode_utf16().collect();
     let len = units.len() as i64;
     let step = i64::from(step.unwrap_or(1));
@@ -557,7 +557,7 @@ pub(crate) fn slice(value: &str, start: Option<i32>, end: Option<i32>, step: Opt
 }
 
 /// `EmbeddedFunction.inTimeRange`.
-pub(crate) fn in_time_range(now_hour: Option<f32>, from: f32, to: f32) -> bool {
+pub fn in_time_range(now_hour: Option<f32>, from: f32, to: f32) -> bool {
     let Some(now) = now_hour else { return false };
     if from > to {
         now >= from || now < to
@@ -567,7 +567,7 @@ pub(crate) fn in_time_range(now_hour: Option<f32>, from: f32, to: f32) -> bool {
 }
 
 /// `AbstractCalculationContext.inDayTimeRange`.
-pub(crate) fn in_day_time_range(
+pub fn in_day_time_range(
     clock: &dyn Clock,
     base: &Context,
     from_day: DayOfWeek,
@@ -602,7 +602,7 @@ pub(crate) fn in_day_time_range(
     }
 }
 
-pub(crate) fn day_of_week(name: &str) -> Result<DayOfWeek, EvalError> {
+pub fn day_of_week(name: &str) -> Result<DayOfWeek, EvalError> {
     let name = java::strip(name);
     DayOfWeek::value_of(name).ok_or_else(|| {
         err(
@@ -615,13 +615,13 @@ pub(crate) fn day_of_week(name: &str) -> Result<DayOfWeek, EvalError> {
 /// The base context plus the calculation-local frames of `ScopedCalculationContext`.
 ///
 /// A frame value of `Null` behaves as absent, as a Java `null` entry does.
-pub(crate) struct Scope<'c> {
-    pub(crate) base: &'c mut Context,
-    pub(crate) frames: Vec<HashMap<String, Value>>,
+pub struct Scope<'c> {
+    pub base: &'c mut Context,
+    pub frames: Vec<HashMap<String, Value>>,
 }
 
 impl Scope<'_> {
-    pub(crate) fn number(&self, name: &str) -> Option<Value> {
+    pub fn number(&self, name: &str) -> Option<Value> {
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.get(name).filter(|v| is_number(v)) {
                 return Some(value.clone());
@@ -630,7 +630,7 @@ impl Scope<'_> {
         self.base.number(name).cloned()
     }
 
-    pub(crate) fn string(&self, name: &str) -> Option<String> {
+    pub fn string(&self, name: &str) -> Option<String> {
         for frame in self.frames.iter().rev() {
             if let Some(Value::String(value)) = frame.get(name) {
                 return Some(value.clone());
@@ -639,7 +639,7 @@ impl Scope<'_> {
         self.base.string(name).map(str::to_owned)
     }
 
-    pub(crate) fn boolean(&self, name: &str) -> Option<bool> {
+    pub fn boolean(&self, name: &str) -> Option<bool> {
         for frame in self.frames.iter().rev() {
             if let Some(Value::Boolean(value)) = frame.get(name) {
                 return Some(*value);
@@ -648,7 +648,7 @@ impl Scope<'_> {
         self.base.boolean(name)
     }
 
-    pub(crate) fn object(&self, name: &str) -> Option<Value> {
+    pub fn object(&self, name: &str) -> Option<Value> {
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.get(name).filter(|v| **v != Value::Null) {
                 return Some(value.clone());
@@ -657,7 +657,7 @@ impl Scope<'_> {
         self.base.object(name).cloned()
     }
 
-    pub(crate) fn exists(&self, name: &str) -> bool {
+    pub fn exists(&self, name: &str) -> bool {
         self.frames
             .iter()
             .any(|frame| frame.get(name).is_some_and(|v| *v != Value::Null))
@@ -665,7 +665,7 @@ impl Scope<'_> {
     }
 
     /// `resolveVariableAny`: number, string, boolean, object.
-    pub(crate) fn any(&self, name: &str) -> Value {
+    pub fn any(&self, name: &str) -> Value {
         if let Some(v) = self.number(name) {
             return v;
         }
@@ -679,7 +679,7 @@ impl Scope<'_> {
     }
 
     /// `context.set(...)` from a declaration: into the innermost frame.
-    pub(crate) fn set(&mut self, name: &str, value: Value) {
+    pub fn set(&mut self, name: &str, value: Value) {
         match self.frames.last_mut() {
             Some(frame) => {
                 frame.insert(name.to_owned(), value);
@@ -695,7 +695,7 @@ impl Scope<'_> {
     }
 
     /// Typed lookup for `VariableRefExpr` with an explicit type token.
-    pub(crate) fn typed(&self, name: &str, declared: Declared) -> Value {
+    pub fn typed(&self, name: &str, declared: Declared) -> Value {
         match declared {
             Declared::Number => self.number(name),
             Declared::Boolean => self.boolean(name).map(Value::Boolean),
@@ -706,7 +706,7 @@ impl Scope<'_> {
     }
 
     /// Untyped `VariableRefExpr` lookup: prefer the result type's map, then any map.
-    pub(crate) fn for_result(&self, name: &str, result_type: ResultType) -> Value {
+    pub fn for_result(&self, name: &str, result_type: ResultType) -> Value {
         let preferred = if result_type.is_number() {
             self.number(name)
         } else if result_type == ResultType::Boolean {
@@ -739,7 +739,7 @@ impl Variables for Scope<'_> {
 }
 
 /// `radianAngle(x)` of the base context.
-pub(crate) fn radians(base: &Context, x: f64) -> f64 {
+pub fn radians(base: &Context, x: f64) -> f64 {
     match base.angle() {
         super::Angle::Radian => x,
         super::Angle::Degree => java::to_radians(x),
@@ -748,7 +748,7 @@ pub(crate) fn radians(base: &Context, x: f64) -> f64 {
 
 /// `java.lang.Math` functions with one argument.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Math1 {
+pub enum Math1 {
     Sin,
     Cos,
     Tan,
@@ -761,7 +761,7 @@ pub(crate) enum Math1 {
     Exp,
 }
 
-pub(crate) fn math1(function: Math1, base: &Context, x: f64) -> f64 {
+pub fn math1(function: Math1, base: &Context, x: f64) -> f64 {
     match function {
         Math1::Sin => radians(base, x).sin(),
         Math1::Cos => radians(base, x).cos(),
@@ -778,14 +778,14 @@ pub(crate) fn math1(function: Math1, base: &Context, x: f64) -> f64 {
 
 /// String functions of the function and dot forms.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum StrFn {
+pub enum StrFn {
     Upper,
     Lower,
     Trim,
     Length,
 }
 
-pub(crate) fn str_fn(function: StrFn, value: &Value, number_type: NumberType) -> Value {
+pub fn str_fn(function: StrFn, value: &Value, number_type: NumberType) -> Value {
     let text = super::java_string(value);
     match function {
         StrFn::Upper => Value::String(java::to_upper(&text)),
@@ -797,14 +797,14 @@ pub(crate) fn str_fn(function: StrFn, value: &Value, number_type: NumberType) ->
 
 /// String predicates.
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Pred {
+pub enum Pred {
     StartsWith,
     EndsWith,
     Contains,
     In,
 }
 
-pub(crate) fn pred(function: Pred, value: &str, pattern: &str) -> bool {
+pub fn pred(function: Pred, value: &str, pattern: &str) -> bool {
     match function {
         Pred::StartsWith => value.starts_with(pattern),
         Pred::EndsWith => value.ends_with(pattern),
