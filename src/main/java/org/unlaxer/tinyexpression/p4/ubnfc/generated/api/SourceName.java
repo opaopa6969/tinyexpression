@@ -5,5 +5,5 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 /** Original IR name when a generated Java identifier has to be escaped. */
 @Retention(RetentionPolicy.RUNTIME)
-@Target({ElementType.TYPE, ElementType.RECORD_COMPONENT})
+@Target({ElementType.TYPE, ElementType.RECORD_COMPONENT, ElementType.FIELD})
 public @interface SourceName { String value(); }

@@ -178,6 +178,13 @@ fn diagnostic(result: &ParseResult, source: &str) -> ParseDiagnostic {
                 DiagnosticKind::Mapping => "mapping",
                 DiagnosticKind::Resource => "resource",
                 DiagnosticKind::Recovery => "recovery",
+                // Kinds the P4 / FormulaInfo grammars do not produce (no COMMIT, LABEL,
+                // unique-longest or name snapshots); named as ubnfc's own driver names them.
+                DiagnosticKind::Commit => "commit",
+                DiagnosticKind::Label => "label",
+                DiagnosticKind::Ambiguity => "ambiguity",
+                DiagnosticKind::EmptyChoice => "empty_choice",
+                DiagnosticKind::Name(kind) => kind,
             },
             offset: entry.offset_cp,
             expected: owned(&entry.expected),

@@ -12,16 +12,15 @@ P4 の grammar default と `Formula`、`ImportDeclaration`、`VariableDeclaratio
 |---|---|---|
 | unlaxer Java 生成 parser | 対応。旧 grammar と全 AST field/node span・cursor・CST 原文を比較 | 直接対応 |
 | unlaxer Java 経由 Rust 生成 / native Rust 生成 | P4 の token/layout projection で同じ入力・独立期待値・生成物 bytes を比較。実 P4 全体には従来の portability 制限がある（native は `literalBoundary: none` を拒否） | 直接対応。局所 `none` も共通 fixture で比較 |
-| TinyExpression 本番 ubnfc Java / Rust | 固定生成物を使う。共有実 P4 fixture と source positions、memo OFF/ON を検証 | **std/layout@1.0.0 の限定互換処理**。任意 package/named policy の直接対応ではない |
+| TinyExpression 本番 ubnfc Java / Rust | 固定生成物を使う。共有実 P4 fixture と source positions、memo OFF/ON を検証 | 直接対応（[#249](https://github.com/opaopa6969/tinyexpression/issues/249)）。元の文法を両 backend へそのまま入力する |
 
-`scripts/prepare-ubnfc-layout.py` は manifest・lock graph・artifact hash・全定義・global 1箇所/rule 3箇所を確認し、この標準定義だけを旧 javaStyle/interleave へ戻す。混在設定、追加 package/comment、未知の定義、改ざんを変換前に拒否する。導出 grammar は旧 SHA-256 と一致し、Java/Rust ubnfc の grammar→IR→生成物も byte 一致する。再生成スクリプトの両経路から同じ互換処理を呼び、文法・manifest・lock・artifact・互換処理の hash を両 pin に含めた。汎用 ubnfc 対応は [#249](https://github.com/opaopa6969/tinyexpression/issues/249) で追跡する。
+本番の ubnfc（両 pin とも ubnfc `4a77ba86`）は、`pkg:std/layout` を grammar の `ubnf.json`・lock・`.ubnf-cache` から読み（取得はしない。cache が無い・hash が違うときは `E-PACKAGE`）、`layout.SPACES_AND_COMMENTS` を自分で lower する（ubnfc の D-083・D-103・D-125。Classic の rule-trivia corpus・この repo の `p4-layout` の表・実 P4 による両 backend の照合は ubnfc の D-170）。そのため #248 の限定互換処理（std/layout だけを旧 javaStyle/interleave へ戻す `scripts/prepare-ubnfc-layout.py`）は #249 で削除し、`scripts/regenerate-ubnfc-parser.sh`（Java）と `rust/scripts/regenerate-ubnfc.sh`（Rust）は同じ元の文法を入力する。文法・lexical module・manifest・lock・artifact の hash は両 pin に含める。
 
 ## 検証と定義表示
 
 `actual-p4.json` は実 P4 の空白/TAB/LF/CRLF/コメント/未閉鎖/文字列/Java fence/import/declaration の14入力。Java の旧/新 parser と Tiny 本番 Java/Rust が同じ cursor 期待値を使う。Java の旧/新 AST 全 field/node span と retained CST 原文、owned source の位置を比較する。`corpus.json` は実 P4 の lexical modules を用いる29入力で、旧/新 layout と局所 `none` を Java・Java経由Rust・native Rust へ入力し、位置・診断・AST の独立期待値を比較する。
 
 ```sh
-python3 scripts/test_ubnfc_layout.py
 MAVEN_REPO=/tmp/tiny-layout-m2 scripts/ci/install-unlaxer-if-unpublished.sh
 mvn test -Dmaven.repo.local=/tmp/tiny-layout-m2 -Dtinyexpression.skipRailroad=true \
   -Dtinyexpression.layout.conformance=true -Dtinyexpression.unlaxer.source=/path/to/pinned/unlaxer-parser \

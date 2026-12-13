@@ -190,7 +190,7 @@ bash rust/check-generated.sh                     # = regenerate-ubnfc.sh --check
 生成器の出力に対して行う機械的な変更は 3 つだけで、`--check` も同じ手順を踏む:
 (1) 生成器の `Cargo.toml` を捨てる、(2) `parse_entry_with_options` から scanner 付きの
 `parse_entry_with_scanner` を ubnfc `examples/p4-rust/build.rs` と同じ文字列置換で派生させ `parser.rs` 末尾に追記し `mod.rs` から re-export する
-（result-family の再解析で入口 rule を選ぶ既存 API。現在は RejectExtern を渡し、STRING も宣言的 token から生成する）、
+（外部 scanner を渡すための API。P4 の frontend 自身は scanner を使わない（STRING も宣言的 token から生成する）ので、生成物の `parse_entry_with_options` をそのまま呼ぶ。こちらは native の stack の目安に当たると大きな stack の thread で解析し直す（ubnfc D-070）。派生した関数は thread を越えられない scanner を受けるので、この再解析を持たない）、
 (3) `scanners.rs` 先頭の `//!` を `//` にする（`include!` で取り込むため）。
 ubnfc checkout の HEAD は使わず、pin commit を `git archive` して再生成する。
 `UBNFC_REV=<commit> ... --write` で pin を更新できる。全 imported grammar も hash 検査対象。

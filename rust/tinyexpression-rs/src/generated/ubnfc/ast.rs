@@ -1074,12 +1074,39 @@ pub(crate) struct TreeNode {
     a: u32,
     b: u32,
 }
+/// `@nestedCaptures` の値の境界 1 つ（#172）。record の nested field の slot はこの添字。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct NestedCell {
+    /// `CELL_VALUE` / `CELL_OPTIONAL` / `CELL_LIST`。
+    kind: u8,
+    /// 値の葉が i32 なら `a` が値（`CELL_VALUE` のとき）。
+    integer: bool,
+    /// 値の葉が mapped node / enum なら `a` が木の節点（`CELL_VALUE` のとき、#173）。
+    node: bool,
+    /// code point の範囲。
+    span: [u32; 2],
+    /// 原文の byte 範囲。
+    bytes: [u32; 2],
+    /// optional: 子の cell（無ければ `NONE`）。list: `cell_items` の開始。value(i32): 値。
+    a: u32,
+    /// list: 要素の数。
+    b: u32,
+}
+pub const CELL_VALUE: u8 = 0;
+pub const CELL_OPTIONAL: u8 = 1;
+pub const CELL_LIST: u8 = 2;
+/// value の境界の葉の種類（#173）。text・i32・mapped node / enum。
+pub const LEAF_TEXT: u8 = 0;
+pub const LEAF_INTEGER: u8 = 1;
+pub const LEAF_NODE: u8 = 2;
 /// 1 回の parse の AST を arena に持つ木（`ParseOptions::ast_tree`）。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AstTree {
     source: String,
     nodes: Vec<TreeNode>,
     slots: Vec<u32>,
+    cells: Vec<NestedCell>,
+    cell_items: Vec<u32>,
     typed: u32,
     root: u32,
 }
@@ -1089,6 +1116,8 @@ impl Default for AstTree {
             source: String::new(),
             nodes: Vec::new(),
             slots: Vec::new(),
+            cells: Vec::new(),
+            cell_items: Vec::new(),
             typed: 0,
             root: NONE,
         }
@@ -1151,6 +1180,8 @@ impl AstTree {
         self.source.capacity()
             + self.nodes.capacity() * std::mem::size_of::<TreeNode>()
             + self.slots.capacity() * std::mem::size_of::<u32>()
+            + self.cells.capacity() * std::mem::size_of::<NestedCell>()
+            + self.cell_items.capacity() * std::mem::size_of::<u32>()
     }
     #[doc(hidden)]
     pub fn push_node_spans(&self, out: &mut Vec<NodeSpan>) {
@@ -1170,6 +1201,8 @@ impl AstTree {
         self.source.clear();
         self.nodes.clear();
         self.slots.clear();
+        self.cells.clear();
+        self.cell_items.clear();
         self.typed = 0;
         self.root = NONE;
     }
@@ -1218,6 +1251,78 @@ impl AstTree {
         let start = to_u32(self.slots.len());
         self.slots.extend_from_slice(items);
         [start, to_u32(items.len())]
+    }
+    /// nested の境界 1 つを積み、その添字を返す（#172）。`items` は list の要素の cell。
+    #[doc(hidden)]
+    pub fn nested_cell(&mut self, kind: u8, span: Span, bytes: [usize; 2], child: Option<u32>, items: &[u32], integer: Option<i32>) -> u32 {
+        let (a, b) = match kind {
+            CELL_OPTIONAL => (child.unwrap_or(NONE), 0),
+            CELL_LIST => {
+                let start = to_u32(self.cell_items.len());
+                self.cell_items.extend_from_slice(items);
+                (start, to_u32(items.len()))
+            }
+            _ => (integer.map_or(0, |v| v as u32), 0),
+        };
+        let id = to_u32(self.cells.len());
+        self.cells.push(NestedCell {
+            kind,
+            integer: integer.is_some(),
+            node: false,
+            span: [to_u32(span[0]), to_u32(span[1])],
+            bytes: [to_u32(bytes[0]), to_u32(bytes[1])],
+            a,
+            b,
+        });
+        id
+    }
+    /// 葉が mapped node / enum の value の境界（#173）。`node` は木の節点。
+    #[doc(hidden)]
+    pub fn nested_node_cell(&mut self, span: Span, bytes: [usize; 2], node: u32) -> u32 {
+        let id = to_u32(self.cells.len());
+        self.cells.push(NestedCell {
+            kind: CELL_VALUE,
+            integer: false,
+            node: true,
+            span: [to_u32(span[0]), to_u32(span[1])],
+            bytes: [to_u32(bytes[0]), to_u32(bytes[1])],
+            a: node,
+            b: 0,
+        });
+        id
+    }
+    #[doc(hidden)]
+    pub fn nested_value_spans(&self, source: &str, cell: u32, path: &mut String, out: &mut Vec<ValueSpan>) {
+        let c = self.cells[cell as usize];
+        if c.kind == CELL_VALUE && c.node {
+            self.collect_value_spans(source, c.a, path, out);
+            return;
+        }
+        match c.kind {
+            CELL_OPTIONAL => {
+                if c.a != NONE {
+                    self.nested_value_spans(source, c.a, path, out);
+                }
+            }
+            CELL_LIST => {
+                for i in 0..c.b {
+                    let item = self.cell_items[(c.a + i) as usize];
+                    let len = path.len();
+                    let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}"));
+                    self.nested_value_spans(source, item, path, out);
+                    path.truncate(len);
+                }
+            }
+            _ => out.push(ValueSpan {
+                path: path.clone(),
+                span: [c.span[0] as usize, c.span[1] as usize],
+                text: Some(source[c.bytes[0] as usize..c.bytes[1] as usize].to_owned()),
+            }),
+        }
+    }
+    /// nested の境界（record の nested field の値）。
+    pub fn nested(&self, cell: u32) -> NestedRef<'_> {
+        NestedRef { tree: self, cell }
     }
     #[inline]
     #[doc(hidden)]
@@ -1282,12 +1387,123 @@ impl AstTree {
         let node = &self.nodes[id as usize];
         &source[node.a as usize..node.b as usize]
     }
-    fn text_value_span(&self, id: u32, path: &str, out: &mut Vec<ValueSpan>) {
+    fn text_value_span(&self, source: &str, id: u32, path: &str, out: &mut Vec<ValueSpan>) {
         out.push(ValueSpan {
             path: path.to_owned(),
             span: span_of(&self.nodes[id as usize]),
-            text: None,
+            text: Some(self.text_in(source, id).to_owned()),
         });
+    }
+}
+/// `@nestedCaptures` の値の境界（#172）。optional / list の container と text / i32 の葉。
+/// 境界の種類・原文の code point 範囲・原文を持ち、所有 `Ast` の型付き値もここから写す。
+#[derive(Clone, Copy)]
+pub struct NestedRef<'t> {
+    tree: &'t AstTree,
+    cell: u32,
+}
+impl std::fmt::Debug for NestedRef<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NestedRef").field("kind", &self.kind()).field("span", &self.span()).finish()
+    }
+}
+impl<'t> NestedRef<'t> {
+    fn cell(&self) -> &'t NestedCell {
+        &self.tree.cells[self.cell as usize]
+    }
+    /// `value` / `optional` / `list`（Classic の境界の種類）。
+    pub fn kind(&self) -> &'static str {
+        match self.cell().kind {
+            CELL_OPTIONAL => "optional",
+            CELL_LIST => "list",
+            _ => "value",
+        }
+    }
+    /// 原文の code point 範囲。
+    pub fn span(&self) -> Span {
+        let c = self.cell();
+        [c.span[0] as usize, c.span[1] as usize]
+    }
+    /// 原文（正規化・trim なし）。
+    pub fn text(&self) -> &'t str {
+        let c = self.cell();
+        &self.tree.source_or_empty()[c.bytes[0] as usize..c.bytes[1] as usize]
+    }
+    /// optional の中身（無ければ `None`）。
+    pub fn some(&self) -> Option<Self> {
+        let c = self.cell();
+        (c.kind == CELL_OPTIONAL && c.a != NONE).then_some(Self { tree: self.tree, cell: c.a })
+    }
+    /// list の要素（出現順）。optional なら中身 0〜1 個。
+    pub fn children(&self) -> Vec<Self> {
+        let c = self.cell();
+        match c.kind {
+            CELL_LIST => self.tree.cell_items[c.a as usize..(c.a + c.b) as usize]
+                .iter()
+                .map(|&cell| Self { tree: self.tree, cell })
+                .collect(),
+            CELL_OPTIONAL => self.some().into_iter().collect(),
+            _ => Vec::new(),
+        }
+    }
+    /// i32 の葉の値。
+    pub fn integer(&self) -> Option<i32> {
+        let c = self.cell();
+        (c.kind == CELL_VALUE && c.integer).then_some(c.a as i32)
+    }
+    /// mapped node / enum の葉の節点（#173）。
+    pub fn node(&self) -> Option<NodeRef<'t>> {
+        let c = self.cell();
+        (c.kind == CELL_VALUE && c.node).then_some(NodeRef { tree: self.tree, id: c.a })
+    }
+}
+impl AstTree {
+    fn source_or_empty(&self) -> &str {
+        &self.source
+    }
+    #[doc(hidden)]
+    pub fn nested_text<'s>(&self, source: &'s str, cell: u32) -> &'s str {
+        let c = &self.cells[cell as usize];
+        &source[c.bytes[0] as usize..c.bytes[1] as usize]
+    }
+    /// value の境界の葉の種類（`LEAF_TEXT` / `LEAF_INTEGER` / `LEAF_NODE`、#173）。
+    #[doc(hidden)]
+    pub fn nested_leaf(&self, cell: u32) -> u8 {
+        let c = self.cells[cell as usize];
+        if c.node {
+            LEAF_NODE
+        } else if c.integer {
+            LEAF_INTEGER
+        } else {
+            LEAF_TEXT
+        }
+    }
+    #[doc(hidden)]
+    pub fn nested_node(&self, cell: u32) -> u32 {
+        self.cells[cell as usize].a
+    }
+    #[doc(hidden)]
+    pub fn nested_integer(&self, cell: u32) -> i32 {
+        self.cells[cell as usize].a as i32
+    }
+    #[doc(hidden)]
+    pub fn nested_some(&self, cell: u32) -> Option<u32> {
+        let c = &self.cells[cell as usize];
+        (c.a != NONE).then_some(c.a)
+    }
+    #[doc(hidden)]
+    pub fn nested_items(&self, cell: u32) -> &[u32] {
+        let c = &self.cells[cell as usize];
+        &self.cell_items[c.a as usize..(c.a + c.b) as usize]
+    }
+    #[doc(hidden)]
+    pub fn nested_span(&self, cell: u32) -> Span {
+        let c = &self.cells[cell as usize];
+        [c.span[0] as usize, c.span[1] as usize]
+    }
+    #[doc(hidden)]
+    pub fn nested_kind(&self, cell: u32) -> u8 {
+        self.cells[cell as usize].kind
     }
 }
 /// 木の 1 節点（Text / Null / 型付き節点）。
@@ -1667,6 +1883,307 @@ K_g_TinyExpressionP4AST_2e_BooleanCaseValueExpr => Node::g_TinyExpressionP4AST_2
 K_g_TinyExpressionP4AST_2e_VariableRefExpr => Node::g_TinyExpressionP4AST_2e_VariableRefExpr(g_TinyExpressionP4AST_2e_VariableRefExpr { tree, id }),
 K_g_TinyExpressionP4AST_2e_ExpressionExpr => Node::g_TinyExpressionP4AST_2e_ExpressionExpr(g_TinyExpressionP4AST_2e_ExpressionExpr { tree, id }),
 _ => unreachable!("unknown AST node kind"), } }
+}
+impl<'t> NodeRef<'t> {
+    /// Visits immediate typed children in field declaration and list order.
+    /// Text, null and missing values are skipped. Each occurrence is visited,
+    /// including repeated enum values. No owned AST is needed.
+    pub fn for_each_child(&self, mut visit: impl FnMut(Self)) {
+        let (tree, id) = (self.tree, self.id);
+        let mut child = |id| {
+            if id != NONE && tree.kind(id) > KIND_NULL { visit(Self { tree, id }); }
+        };
+        match tree.kind(id) {
+            K_g_TinyExpressionP4AST_2e_FormulaExpr => {
+                for &item in tree.items(id, 0) { child(item); }
+                for &item in tree.items(id, 2) { child(item); }
+                child(tree.slot(id, 4));
+                for &item in tree.items(id, 5) { child(item); }
+                for &item in tree.items(id, 7) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_ImportDeclarationExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_NumberVariableDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_StringVariableDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanVariableDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ObjectVariableDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_NumberMethodDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_StringMethodDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanMethodDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ObjectMethodDeclarationExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_MethodParametersExpr => {
+                for &item in tree.items(id, 0) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_ExternalBooleanInvocationExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ExternalNumberInvocationExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ExternalStringInvocationExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ExternalObjectInvocationExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_MethodInvocationExpr => {
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_TernaryExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ArgumentExpressionExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ArgumentsExpr => {
+                for &item in tree.items(id, 0) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_BinaryExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 3) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_SinExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_CosExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_TanExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_SqrtExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_MinExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_MaxExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_AbsExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_RoundExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_CeilExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_FloorExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_PowExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_LogExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ExpExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ToNumExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_ToUpperCaseExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ToLowerCaseExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_TrimExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_LengthExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ToUpperCaseDotExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ToLowerCaseDotExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_TrimDotExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_LengthDotExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_StartsWithExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_EndsWithExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_ContainsExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_InExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_StartsWithDotExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_EndsWithDotExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_ContainsDotExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_IsPresentExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_InTimeRangeExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_InDayTimeRangeExpr => {
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 3));
+            }
+            K_g_TinyExpressionP4AST_2e_SliceExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+                child(tree.slot(id, 3));
+            }
+            K_g_TinyExpressionP4AST_2e_StringConcatExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 3) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanOrExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 3) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanAndExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 3) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanXorExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 3) { child(item); }
+            }
+            K_g_TinyExpressionP4AST_2e_NotExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanEqualityExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanFactorExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_StringComparisonExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ComparisonExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_ObjectExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_IfExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+                child(tree.slot(id, 2));
+            }
+            K_g_TinyExpressionP4AST_2e_BranchExpressionExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_NumberMatchExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+                child(tree.slot(id, 3));
+            }
+            K_g_TinyExpressionP4AST_2e_NumberCaseExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_NumberDefaultCaseExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_NumberCaseValueExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_StringMatchExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+                child(tree.slot(id, 3));
+            }
+            K_g_TinyExpressionP4AST_2e_StringCaseExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_StringDefaultCaseExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_StringCaseValueExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanMatchExpr => {
+                child(tree.slot(id, 0));
+                for &item in tree.items(id, 1) { child(item); }
+                child(tree.slot(id, 3));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanCaseExpr => {
+                child(tree.slot(id, 0));
+                child(tree.slot(id, 1));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanDefaultCaseExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_BooleanCaseValueExpr => {
+                child(tree.slot(id, 0));
+            }
+            K_g_TinyExpressionP4AST_2e_ExpressionExpr => {
+                child(tree.slot(id, 0));
+            }
+            _ => {}
+        }
+    }
 }
 #[derive(Clone, Copy)] pub struct g_TinyExpressionP4AST_2e_FormulaExpr<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionP4AST_2e_FormulaExpr<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionP4AST_2e_FormulaExpr").field("id", &self.id).finish() } }
@@ -2967,60 +3484,60 @@ K_g_TinyExpressionP4AST_2e_FormulaExpr => { out.push(ValueSpan { path: path.clon
 { let len = path.len(); path.push_str("/fields/codeBlocks"); for (i, &v) in self.items(id, 7).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_CodeBlockExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/source"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/source"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ImportDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/className"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/method"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/alias"); self.text_value_span(self.slot(id, 2), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/method"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/alias"); self.text_value_span(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_QualifiedNameExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/head"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/tail"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/head"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/tail"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_NumberVariableDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/onlyIfAbsent"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/value"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_StringVariableDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/onlyIfAbsent"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/value"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_BooleanVariableDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/onlyIfAbsent"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/value"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ObjectVariableDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/varName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/onlyIfAbsent"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/value"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/desc"); let v = self.slot(id, 3); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_OnlyIfAbsentExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 },
 K_g_TinyExpressionP4AST_2e_NumberMethodDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/parameters"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/expression"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_StringMethodDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/parameters"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/expression"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_BooleanMethodDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/parameters"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/expression"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ObjectMethodDeclarationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/methodName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/parameters"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/expression"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
@@ -3028,31 +3545,31 @@ K_g_TinyExpressionP4AST_2e_MethodParametersExpr => { out.push(ValueSpan { path: 
 { let len = path.len(); path.push_str("/fields/values"); for (i, &v) in self.items(id, 0).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_MethodParameterExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/paramName"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/type"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/paramName"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/type"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ExternalBooleanInvocationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/className"); let v = self.slot(id, 0); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ExternalNumberInvocationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/className"); let v = self.slot(id, 0); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ExternalStringInvocationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/className"); let v = self.slot(id, 0); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ExternalObjectInvocationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/className"); let v = self.slot(id, 0); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_MethodInvocationExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_TernaryExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
@@ -3068,7 +3585,7 @@ K_g_TinyExpressionP4AST_2e_ArgumentsExpr => { out.push(ValueSpan { path: path.cl
 },
 K_g_TinyExpressionP4AST_2e_BinaryExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); let v = self.slot(id, 0); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_SinExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
@@ -3179,9 +3696,9 @@ K_g_TinyExpressionP4AST_2e_InTimeRangeExpr => { out.push(ValueSpan { path: path.
 { let len = path.len(); path.push_str("/fields/endHour"); self.collect_value_spans(source, self.slot(id, 1), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_InDayTimeRangeExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/startDay"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/startDay"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/startHour"); self.collect_value_spans(source, self.slot(id, 1), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/endDay"); self.text_value_span(self.slot(id, 2), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/endDay"); self.text_value_span(source, self.slot(id, 2), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/endHour"); self.collect_value_spans(source, self.slot(id, 3), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_SliceExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
@@ -3192,28 +3709,28 @@ K_g_TinyExpressionP4AST_2e_SliceExpr => { out.push(ValueSpan { path: path.clone(
 },
 K_g_TinyExpressionP4AST_2e_StringConcatExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_StringCastVariableRefExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_StringTypedVariableRefExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_BooleanOrExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_BooleanAndExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_BooleanXorExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_NotExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
@@ -3221,7 +3738,7 @@ K_g_TinyExpressionP4AST_2e_NotExpr => { out.push(ValueSpan { path: path.clone(),
 },
 K_g_TinyExpressionP4AST_2e_BooleanEqualityExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_BooleanFactorExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
@@ -3229,12 +3746,12 @@ K_g_TinyExpressionP4AST_2e_BooleanFactorExpr => { out.push(ValueSpan { path: pat
 },
 K_g_TinyExpressionP4AST_2e_StringComparisonExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ComparisonExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); self.text_value_span(self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/op"); self.text_value_span(source, self.slot(id, 1), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/right"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ObjectExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
@@ -3294,8 +3811,8 @@ K_g_TinyExpressionP4AST_2e_BooleanCaseValueExpr => { out.push(ValueSpan { path: 
 { let len = path.len(); path.push_str("/fields/value"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_VariableRefExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/type"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/type"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
 K_g_TinyExpressionP4AST_2e_ExpressionExpr => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/value"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }

@@ -142,8 +142,6 @@ jobs:
           UNLAXER_PROVENANCE_FILE: ${{ github.workspace }}/target/fraud-acceptance/parser-dependency.json
       # Grammar sha256 + every vendored file against UBNFC_PIN. ubnfc is private, so the full
       # grammar -> IR -> Java regeneration runs where it is readable (UBNFC_DIR); see the script.
-      - name: Verify strict layout compatibility adapter
-        run: python3 scripts/test_ubnfc_layout.py
       - name: Verify vendored ubnfc parser against its pin
         run: bash scripts/regenerate-ubnfc-parser.sh --check
       - name: Verify the generated AST converter

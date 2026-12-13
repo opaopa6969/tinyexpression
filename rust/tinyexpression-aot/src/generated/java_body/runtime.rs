@@ -4,7 +4,7 @@ use super::rt::{
     diag::{Diag, Diagnostics, DisplayDiagnostics, DisplaySnapshot},
     input::Input,
     lexcache::{LexCache, SkipCache},
-    memo::{Key, Memo},
+    memo::{Key, Memo, PreparedKey},
     scope::{Checkpoint, ScopeStore},
 };
 
@@ -93,7 +93,32 @@ pub(crate) enum Event {
         rule: usize,
         span: Span,
     },
+    /// `@nestedCaptures` の境界（#172）。kind は `tree::CELL_*`、span は消費した byte 範囲。
+    Nest {
+        kind: u8,
+        span: Span,
+        child: EventId,
+    },
+    /// 原文でない値を返した ADAPTER の token（#164）。`span` は消費した入力、`logical` は値の
+    /// 論理範囲（生成は入口の幅 0）。text は `Session::sources[text]`。入力 span と混同しない。
+    Source {
+        span: Span,
+        logical: Span,
+        text: u32,
+        generated: bool,
+    },
 }
+/// mixed の葉（#173）を表す `nested_value` の葉の種類。
+pub(crate) const LEAF_MIXED: u8 = 255;
+/// mixed の選択の候補の印の kind の始まり（`MIXED_MARK + tree::LEAF_*`）。
+pub(crate) const MIXED_MARK: u8 = 3;
+/// nested の `@typeof`（#174）が比べる capture の値の形（`typeof_key` の `shape`）。
+pub(crate) const TYPEOF_TEXT: u8 = 0;
+pub(crate) const TYPEOF_INTEGER: u8 = 1;
+pub(crate) const TYPEOF_OPTIONAL: u8 = 2;
+pub(crate) const TYPEOF_LIST: u8 = 3;
+pub(crate) const TYPEOF_NODE: u8 = 4;
+pub(crate) const TYPEOF_MIXED: u8 = 5;
 /// 回復 event の本体（`Event::Recovery::detail` が索く）。
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RecoveryEvent {
@@ -126,6 +151,8 @@ const EV_VALUES: u8 = 3;
 const EV_CAPTURE: u8 = 4;
 const EV_RULE: u8 = 5;
 const EV_TOKEN: u8 = 6;
+const EV_SOURCE: u8 = 7;
+const EV_NEST: u8 = 8;
 const NO_RULE: u16 = u16::MAX;
 #[inline(always)]
 fn w32(value: usize) -> u32 {
@@ -171,6 +198,11 @@ impl PackedEvent {
             } => {
                 p.tag = EV_VALUES;
                 p.flags = wrap as u8 | (text as u8) << 1;
+                p.w[..3].copy_from_slice(&[w32(span[0]), w32(span[1]), w32(child.0)]);
+            }
+            Event::Nest { kind, span, child } => {
+                p.tag = EV_NEST;
+                p.flags = kind;
                 p.w[..3].copy_from_slice(&[w32(span[0]), w32(span[1]), w32(child.0)]);
             }
             Event::Capture {
@@ -231,46 +263,74 @@ impl PackedEvent {
                     w32(expr)
                 };
             }
+            Event::Source {
+                span,
+                logical,
+                text,
+                generated,
+            } => {
+                p.tag = EV_SOURCE;
+                p.flags = generated as u8;
+                p.w[..5].copy_from_slice(&[w32(span[0]), w32(span[1]), w32(logical[0]), w32(logical[1]), text]);
+            }
         }
         p
     }
     #[inline(always)]
+    fn span_at(&self, i: usize) -> Span {
+        [self.w[i] as usize, self.w[i + 1] as usize]
+    }
+    #[inline(always)]
+    fn token_rule(&self) -> usize {
+        if self.rule == NO_RULE {
+            usize::MAX
+        } else {
+            self.rule as usize
+        }
+    }
+    #[inline(always)]
     fn unpack(self) -> Event {
         let w = self.w;
-        let span = |i: usize| [w[i] as usize, w[i + 1] as usize];
         match self.tag {
             EV_JOIN => Event::Join(EventId(w[0] as usize), EventId(w[1] as usize)),
             EV_VALUES => Event::Values {
-                span: span(0),
+                span: self.span_at(0),
                 child: EventId(w[2] as usize),
                 wrap: self.flags & 1 != 0,
                 text: self.flags & 2 != 0,
             },
+            EV_NEST => Event::Nest {
+                kind: self.flags,
+                span: self.span_at(0),
+                child: EventId(w[2] as usize),
+            },
             EV_CAPTURE => Event::Capture {
                 token_extent: self.flags != 0,
                 site: w[0] as usize,
-                span: span(1),
+                span: self.span_at(1),
                 child: EventId(w[3] as usize),
             },
             EV_RULE => Event::Rule {
                 rule: w[0] as usize,
-                span: span(1),
+                span: self.span_at(1),
                 child: EventId(w[3] as usize),
                 caps: (w[4], w[5]),
             },
             EV_TOKEN => Event::Token {
-                text_span: (self.flags & 1 != 0).then(|| span(2)),
-                content_span: (self.flags & 2 != 0).then(|| span(4)),
+                text_span: (self.flags & 1 != 0).then(|| self.span_at(2)),
+                content_span: (self.flags & 2 != 0).then(|| self.span_at(4)),
                 expr: wide(w[6]),
-                rule: if self.rule == NO_RULE {
-                    usize::MAX
-                } else {
-                    self.rule as usize
-                },
-                span: span(0),
+                rule: self.token_rule(),
+                span: self.span_at(0),
+            },
+            EV_SOURCE => Event::Source {
+                span: self.span_at(0),
+                logical: self.span_at(2),
+                text: w[4],
+                generated: self.flags != 0,
             },
             EV_RECOVERY => Event::Recovery {
-                span: span(0),
+                span: self.span_at(0),
                 detail: w[2],
             },
             _ => Event::Empty,
@@ -343,9 +403,25 @@ pub(crate) type Cap = (usize, Span, EventId);
 pub(crate) struct Mark {
     scope: Checkpoint,
     effects: usize,
+    owned: usize,
 }
 // 効果は Rc で共有する。memo の save / replay は参照を複製するだけで文字列を複製しない
 // （scope 側の Decl / Reference は結果 API なので所有する）。
+struct MappingFailure {
+    message: String,
+    // 内側の構築規則が持つ byte 区間。公開診断にする段階で code point に変換する。
+    span: Option<Span>,
+}
+
+type MappingResult<T> = Result<T, Box<MappingFailure>>;
+
+fn mapping_failure(message: impl Into<String>) -> Box<MappingFailure> {
+    Box::new(MappingFailure {
+        message: message.into(),
+        span: None,
+    })
+}
+
 #[derive(Clone)]
 struct Effect {
     value: std::rc::Rc<ScanEffect>,
@@ -398,10 +474,42 @@ impl Buffers {
                 * std::mem::size_of::<Cap>()
     }
 }
+/// COMMIT / LABEL が通常失敗から変えた失敗（D-127）。失敗が伝播する間だけ session に載り、
+/// 捕捉した構造（recovery・CATCH）が消す。offset は raise した演算子の開始 byte 位置。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Raised {
+    pub label: bool,
+    pub message: &'static str,
+    pub offset: usize,
+    /// 名前 snapshot の失敗（#180）の種類（`unresolved_name` など）。recovery は label と同じく通す。
+    pub name: Option<&'static str>,
+    /// 失敗の範囲の終わり（byte）。名前の失敗は trim 後の名前の範囲、ほかは `offset` と同じ。
+    pub end: usize,
+}
 /// 生成 parser の session。`DIAG` は診断を記録するかの単相化 flag で、`ParseOptions::diagnostics`
 /// と 1 対 1 に対応する（D-036）。`false` は fast mode で、主診断 DAG と公開 farthest の配管が
 /// 機械語から消える。
 pub(crate) struct Session<'a, const DIAG: bool> {
+    pub token_stream_profile: bool,
+    pub stream_profile: Option<usize>,
+    pub stream_lexemes: std::collections::BTreeMap<usize, Vec<RawLexeme>>,
+    pub stream_frontiers: std::collections::BTreeMap<usize, usize>,
+    pub stream_cache: std::collections::BTreeMap<(usize, usize), Option<(usize, usize)>>,
+    /// 有効な字句 goal（`@lexicalContext`、#178）。0 は goal なし。規則の出入りで切り替えて戻す。
+    pub lexical_goal: usize,
+    /// (goal, 位置) ごとに選ばれた (terminal, 終わり)。
+    pub goal_cache: std::collections::BTreeMap<(usize, usize), Option<(usize, usize)>>,
+    pub raised: Option<Raised>,
+    /// 入口で検証した名前 snapshot（#180）。`NAME_REQUIREMENTS` と同じ順で、名前 → TYPE か。
+    pub(crate) name_tables: Vec<std::collections::HashMap<String, bool>>,
+    /// `@predicate` の規則本体の choice が選んだ先読み token の byte 長（#179、Classic の返却 token）。
+    pub(crate) returned: Option<usize>,
+    /// unique-longest の選択が同率・空一致で失敗したか（D-129）。最終診断の kind を決める。
+    pub unique_failed: bool,
+    /// 0 は空の束縛集合。各要素は直前の集合を指すので、分岐を定数時間で切り替えられる。
+    pub owned: usize,
+    /// owned capture の束縛（名前、入力 span、直前の束縛、投影・生成 source の text の番号）。
+    owned_bindings: Vec<(&'static str, Span, usize, Option<u32>)>,
     pub text: &'a str,
     pub input: Input<'a>,
     pub options: ParseOptions,
@@ -409,6 +517,8 @@ pub(crate) struct Session<'a, const DIAG: bool> {
     pub arena: Vec<PackedEvent>,
     /// `Event::Recovery` の本体（`Event::Recovery::detail` が索く）。
     recovery_events: Vec<RecoveryEvent>,
+    /// ADAPTER が返した投影・生成 text（`Event::Source::text` が索く、#164）。
+    pub(crate) sources: Vec<String>,
     pub diag: Diagnostics,
     pub display: DisplayDiagnostics,
     pub memo: Memo<Saved>,
@@ -455,6 +565,8 @@ pub(crate) struct Session<'a, const DIAG: bool> {
     effect_work: usize,
     effect_bytes: usize,
     mapping_depth: usize,
+    /// #172: mapping で作った nested capture の根の cell（site, cell）。`capture_boundaries` に写す。
+    pub(crate) nested_roots: Vec<(usize, u32)>,
     mapping_anchor: Option<usize>,
     /// #86: いま値を組み立てている意味値の領域（`Values{text:false}`）の入れ子の深さ。
     /// 写像される規則の本体に入るたびに 0 から数え直す。
@@ -490,6 +602,20 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
             self.diag.rule(rule, child)
         } else {
             Diag::NONE
+        }
+    }
+    /// 失敗した規則の開始位置 max(consumed, matched) を主診断の失敗位置にする（Classic #753、D-157）。
+    /// 中の trivia や消費は、規則より前の先読みの到達を下げるので、規則の外でだけ分かる。
+    /// 候補の label は足さない。token stream の字句解析では Classic と同じく消費位置のまま。
+    #[inline(always)]
+    pub fn diag_frame(&mut self, state: State, child: Diag) -> Diag {
+        if DIAG
+            && state.matched > state.consumed
+            && !(self.token_stream_profile && self.options.lexing_mode.is_tokens())
+        {
+            self.diag.reach(state.matched, child)
+        } else {
+            child
         }
     }
     #[inline(always)]
@@ -565,11 +691,15 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
 
     pub fn new(
         text: &'a str,
-        options: ParseOptions,
+        mut options: ParseOptions,
         scanner: &'a mut dyn TokenScanner,
         native_stack_budget: usize,
     ) -> Self {
         let rejected = text.len() > options.limits.input_bytes.min(u32::MAX as usize);
+        if options.lexing_mode.is_tokens() {
+            options.scan = false;
+            options.ll1 = false;
+        }
         let text = if rejected { "" } else { text };
         // D-071: 既定値のときだけ入力長に応じて引き上げる（明示的に設定した値はそのまま使う）。
         let arena_limit = if options.limits.arena_entries == DEFAULT_ARENA_ENTRIES {
@@ -577,7 +707,7 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
         } else {
             options.limits.arena_entries
         };
-        let arena_capacity = if options.wants_ast() || options.lexical || HAS_SCOPE || HAS_RECOVERY {
+        let arena_capacity = if options.wants_ast() || options.lexical || HAS_SCOPE || HAS_RECOVERY || HAS_SOURCES {
             // P4 実測 約 4.4 event / byte（小さい入力はこの見積りで倍々伸長を避ける）。
             // D-077: 大きい入力は 2 event / byte を下限に見積もる（JSON は D-072 後 1.56、
             // P4 3.8、Operators 9.0）。以前は 32,768 で打ち切って倍々で伸ばしていたので、
@@ -664,11 +794,22 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
                 caps_pending: vec![],
             },
         };
+        if HAS_RECOVERY {
+            // D-161: 回復診断の候補は回復した規則の frame で決める（D-069）。
+            buffers.display.keep_below_floor();
+        }
         buffers.diag.enable(diag_on);
         buffers.display.enable(diag_on);
         let mut arena = buffers.arena;
         arena.push(PackedEvent::EMPTY);
         Self {
+            stream_cache: Default::default(),
+            lexical_goal: 0,
+            goal_cache: Default::default(),
+            stream_frontiers: Default::default(),
+            token_stream_profile: false,
+            stream_profile: None,
+            stream_lexemes: Default::default(),
             text,
             input: Input::new(text),
             options,
@@ -678,6 +819,12 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
             display: buffers.display,
             memo: buffers.memo,
             scope: ScopeStore::new(),
+            raised: None,
+            name_tables: Vec::new(),
+            returned: None,
+            unique_failed: false,
+            owned: 0,
+            owned_bindings: Vec::new(),
             trivia_cache: buffers.trivia_cache,
             lex: buffers.lex,
             trivia_skip: buffers.trivia_skip,
@@ -702,10 +849,12 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
             effect_work: 0,
             effect_bytes: 0,
             mapping_depth: 0,
+            nested_roots: Vec::new(),
             mapping_anchor: None,
             value_region: 0,
             recovery_hints: Vec::new(),
             recovery_events: Vec::new(),
+            sources: Vec::new(),
         }
     }
     /// 大きな buffer を thread の pool へ返す（`finish` の最後）。
@@ -819,11 +968,46 @@ impl<'a, const DIAG: bool> Session<'a, DIAG> {
         Mark {
             scope: self.scope.checkpoint(),
             effects: self.effects.len(),
+            owned: self.owned,
         }
     }
     pub fn restore(&mut self, mark: Mark) {
         self.scope.restore(mark.scope);
         self.effects.truncate(mark.effects);
+        self.owned = mark.owned;
+    }
+    /// `span`: 子が消費せずに成功したとき、先読みした原文（matched の範囲）を値にするか（D-164、
+    /// 生成器の `owned_result_span`）。偽なら consumed の範囲（空）を値にする。
+    pub fn bind_owned<const MATCH: bool>(&mut self, name: &'static str, start: usize, state: State, events: EventId, span: bool) {
+        if self.owned_bindings.len() >= self.options.limits.effect_entries {
+            self.resource_failure.get_or_insert((start, "owned capture budget exceeded"));
+            return;
+        }
+        let mut end = state.position::<MATCH>().max(start);
+        if !MATCH && end == start && span {
+            end = state.matched.max(start);
+        }
+        // #166: 子の結果が投影・生成 source なら、その text を束縛する（Classic は子が返す結果の原文）。
+        let source = if self.sources.is_empty() { None } else { self.result_source(events) };
+        self.owned_bindings.push((name, [start, end], self.owned, source));
+        self.owned = self.owned_bindings.len();
+    }
+    pub fn replay_owned<const MATCH: bool>(&mut self, state: State, name: &str, label: &'static str) -> Step {
+        let start = state.position::<MATCH>();
+        let mut binding = self.owned;
+        while binding != 0 {
+            let (key, [from, to], previous, source) = self.owned_bindings[binding - 1];
+            if key == name {
+                let text = match source {
+                    Some(index) => self.sources[index as usize].as_str(),
+                    None => &self.text[from..to],
+                };
+                let length = self.input.starts_with(start, text).then_some(text.len());
+                return self.primitive::<MATCH>(state, length, label);
+            }
+            binding = previous;
+        }
+        self.fail(state, start, label)
     }
     pub fn save_effects(&mut self, mark: Mark) -> Span {
         let start = self.saved_effects.len();
@@ -969,17 +1153,23 @@ if name.is_empty()
             name,
         });
     }
-    pub fn lookup(&mut self, key: Key) -> Option<Step> {
-        if !self.options.memo {
-            return None;
+    #[inline(always)]
+    pub fn memo_key(&self, key: Key) -> Option<PreparedKey> {
+        if self.options.memo {
+            key.prepare()
+        } else {
+            None
         }
-        let saved = self.memo.get(key)?;
+    }
+
+    pub fn lookup(&mut self, key: Option<&PreparedKey>) -> Option<Step> {
+        let saved = self.memo.get_prepared(key)?;
         self.statistics.memo_hits += 1;
         self.display_merge(saved.display);
         self.replay_effects(saved.effects.map(|p| p as usize));
         Some(saved.step())
     }
-    pub fn store(&mut self, key: Key, step: Step, mark: Mark) {
+    pub fn store(&mut self, key: Option<&PreparedKey>, step: Step, mark: Mark) {
         if !self.options.memo || self.depth_failure.is_some() || self.resource_failure.is_some() {
             return;
         }
@@ -994,7 +1184,8 @@ if name.is_empty()
             [0, 0]
         };
         let snapshot = self.display_snapshot();
-        self.memo.insert(key, Saved::new(step, effects, snapshot));
+        self.memo
+            .insert_prepared(key, Saved::new(step, effects, snapshot));
     }
     #[inline(always)]
     pub fn event(&mut self, event: Event) -> EventId {
@@ -1004,6 +1195,7 @@ if name.is_empty()
             && !self.options.lexical
             && !HAS_SCOPE
             && !HAS_RECOVERY
+            && !HAS_SOURCES
         {
             return EventId(0);
         }
@@ -1078,12 +1270,19 @@ if name.is_empty()
             diag: self.diag_join(a.diag, b.diag),
         }
     }
+    /// 失敗を記録する。現在の cursor での失敗は、Java の `fail(Frame, …)` と同じく max(consumed, matched)
+    /// に置く（D-165。Classic は #706 以後 Java・Rust とも max(consumed, matched)）。
     pub fn fail(&mut self, state: State, offset: usize, label: &'static str) -> Step {
+        let at = if offset == state.consumed {
+            offset.max(state.matched)
+        } else {
+            offset
+        };
         Step {
             ok: false,
             state,
             events: EventId(0),
-            diag: self.diag_fail(offset, label),
+            diag: self.diag_fail(at, label),
         }
     }
     pub fn primitive<const MATCH: bool>(
@@ -1116,8 +1315,11 @@ if name.is_empty()
                 step
             }
             None => {
+                // D-165: Java の `fail(f, label); f.advance(0);` と同じく、matched を戻す前の
+                // max(consumed, matched) に置く。
+                let at = state.consumed.max(state.matched);
                 state.advance::<MATCH>(0);
-                self.fail(state, start, label)
+                self.fail(state, at, label)
             }
         }
     }
@@ -1192,6 +1394,8 @@ if name.is_empty()
         let mut child = state.begin();
         if let Some((_, length)) = self.input.cp_at(child.matched) {
             child.matched += length;
+        } else {
+            self.display_fail(state.consumed.max(child.matched), "WildCardCharacterParser");
         }
         Step::yes(state.commit(child))
     }
@@ -1204,8 +1408,8 @@ if name.is_empty()
         }
     }
     pub fn number<const MATCH: bool>(&mut self, state: State, label: &'static str) -> Step {
-        // NumberParser.java の失敗試行を表示用に記録する。Rust の主 fail_at は
-        // 仮数なしの場合のみ進め、不完全指数のロールバック位置は維持する。
+        // 現 pin の Classic と同じく、不完全指数は仮数まで受理しても
+        // 指数内の失敗位置を診断へ残す（unlaxer-parser #717/#752）。
         let start = state.position::<MATCH>();
         let bytes = self.text.as_bytes();
         let mut p = start;
@@ -1234,6 +1438,7 @@ if name.is_empty()
             if !out.ok { out.diag = self.diag_fail(p,label); }
             return out;
         }
+        let mut exponent_failure = None;
         if matches!(bytes.get(p), Some(b'e' | b'E')) {
             let exponent = p;
             p += 1;
@@ -1242,9 +1447,11 @@ if name.is_empty()
             let digits = p;
             while bytes.get(p).is_some_and(u8::is_ascii_digit) { p += 1; }
             self.display_fail(p,"DigitParser");
-            if digits == p { self.display_fail(p,"OneOrMore"); p = exponent; }
+            if digits == p { self.display_fail(p,"OneOrMore"); exponent_failure = Some(self.diag_fail(p,label)); p = exponent; }
         } else { self.display_fail(p,"EParser"); self.display_fail(p,"ExponentParser"); }
-        self.primitive::<MATCH>(state, Some(p - start), label)
+        let mut out = self.primitive::<MATCH>(state, Some(p - start), label);
+        if let Some(failure) = exponent_failure { out.diag = self.diag_join(out.diag, failure); }
+        out
     }
     pub fn identifier<const MATCH: bool>(&mut self, state: State, label: &'static str) -> Step {
         let start = state.position::<MATCH>();
@@ -1414,6 +1621,193 @@ if name.is_empty()
     pub fn give_stack(&mut self, stack: Vec<(EventId, bool)>) {
         self.stacks.push(stack);
     }
+    /// #172: nested capture の field 値。capture の event の下の境界（`Event::Nest`）から
+    /// nested cell の木を作る（原文は解析し直さない）。整数葉は Java `String.trim()` と同じ端の
+    /// 文字を除いて十進 i32 に変換し、範囲外・小数は葉の範囲の mapping 失敗にする。
+    /// `leaf` は葉の種類（`tree::LEAF_*`。mixed は `LEAF_MIXED`）。
+    fn nested_value(&mut self, caps: &[Cap], sites: &[usize], leaf: u8) -> MappingResult<u32> {
+        let Some(&(site, _, child)) = caps.iter().find(|c| sites.contains(&c.0)) else {
+            return Err(mapping_failure("nested capture requires one value"));
+        };
+        let mut roots = Vec::new();
+        self.nest_children(child, &mut roots);
+        let [root] = roots[..] else {
+            return Err(mapping_failure("nested capture requires one boundary"));
+        };
+        let cell = self.nested_cell_of(root, leaf)?;
+        self.nested_roots.push((site, cell));
+        Ok(cell)
+    }
+    /// #174: nested の `@typeof` の private capture の束縛。出現があれば境界の木を作って公開する。
+    #[allow(dead_code)]
+    fn nested_private(&mut self, caps: &[Cap], site: usize, leaf: u8) -> MappingResult<()> {
+        if caps.iter().any(|c| c.0 == site) {
+            self.nested_value(caps, &[site], leaf)?;
+        }
+        Ok(())
+    }
+    /// #174: nested の `@typeof` が比べる外側の意味型（Java の型の単純名）と範囲（byte）。
+    /// container は `Optional` / `List` で中身は比べない。空の container の範囲は所有規則の範囲
+    /// `rule`（Classic と同じ）。葉は `String` / `Integer`、node と enum は型の名前、mixed は
+    /// 成功した選択の候補の葉の型。capture の出現が無ければ比べない。
+    #[allow(dead_code)]
+    fn typeof_key(&mut self, caps: &[Cap], site: usize, shape: u8, rule: Span) -> MappingResult<Option<(&'static str, Span)>> {
+        let Some(&(_, span, child)) = caps.iter().find(|c| c.0 == site) else {
+            return Ok(None);
+        };
+        let name = match shape {
+            TYPEOF_OPTIONAL | TYPEOF_LIST => {
+                let mut roots = Vec::new();
+                self.nest_children(child, &mut roots);
+                let empty = match roots[..] {
+                    [root] => match self.ev(root) {
+                        Event::Nest { child, .. } => {
+                            let mut inner = Vec::new();
+                            self.nest_children(child, &mut inner);
+                            inner.is_empty()
+                        }
+                        _ => true,
+                    },
+                    _ => true,
+                };
+                let name = if shape == TYPEOF_OPTIONAL { "Optional" } else { "List" };
+                return Ok(Some((name, if empty { rule } else { span })));
+            }
+            TYPEOF_TEXT => "String",
+            TYPEOF_INTEGER => "Integer",
+            _ => {
+                let leaf = if shape == TYPEOF_MIXED { self.mixed_leaf(child) } else { tree::LEAF_NODE };
+                match leaf {
+                    tree::LEAF_TEXT => "String",
+                    tree::LEAF_INTEGER => "Integer",
+                    _ => {
+                        let mut out = self.take_values();
+                        self.build_values_into(child, &mut out)?;
+                        let name = out.first().map(|&v| self.tree.type_name_of(v));
+                        self.give_values(out);
+                        match name {
+                            Some(name) => name.rsplit('.').next().unwrap_or(name),
+                            None => return Ok(None),
+                        }
+                    }
+                }
+            }
+        };
+        Ok(Some((name, span)))
+    }
+    /// mixed の葉の境界の中の、成功した選択の候補の印（`Event::Nest` の kind 3〜5、#173）から
+    /// 葉の種類を決める。印が無ければ text。
+    fn mixed_leaf(&self, child: EventId) -> u8 {
+        let mut marks = Vec::new();
+        self.nest_children(child, &mut marks);
+        marks
+            .iter()
+            .find_map(|&id| match self.ev(id) {
+                Event::Nest { kind, .. }
+if kind >= MIXED_MARK => Some(kind - MIXED_MARK),
+                _ => None,
+            })
+            .unwrap_or(tree::LEAF_TEXT)
+    }
+    /// `root` の下の最も近い境界（`Event::Nest`）を出現順に集める。境界の中には入らない。
+    fn nest_children(&self, root: EventId, out: &mut Vec<EventId>) {
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            match self.ev(id) {
+                Event::Join(a, b) => {
+                    stack.push(b);
+                    stack.push(a);
+                }
+                Event::Nest { .. } => out.push(id),
+                // 境界は capture の規則の中だけにある（alias は展開済み）。参照した規則の中の境界
+                // （その規則自身の nested capture）は数えない。
+                Event::Capture { child, .. } | Event::Values { child, .. } => stack.push(child),
+                _ => {}
+            }
+        }
+    }
+    fn nested_cell_of(&mut self, id: EventId, leaf: u8) -> MappingResult<u32> {
+        let Event::Nest { kind, span, child } = self.ev(id) else {
+            return Err(mapping_failure("nested capture boundary expected"));
+        };
+        let cp = self.span(span);
+        let mut children = Vec::new();
+        self.nest_children(child, &mut children);
+        match kind {
+            tree::CELL_OPTIONAL => {
+                let inner = match children.first() {
+                    Some(&c) => Some(self.nested_cell_of(c, leaf)?),
+                    None => None,
+                };
+                Ok(self.tree.nested_cell(kind, cp, span, inner, &[], None))
+            }
+            tree::CELL_LIST => {
+                let mut cells = Vec::with_capacity(children.len());
+                for c in children {
+                    cells.push(self.nested_cell_of(c, leaf)?);
+                }
+                Ok(self.tree.nested_cell(kind, cp, span, None, &cells, None))
+            }
+            _ => {
+                // #173: mapped node / enum の葉は境界の中の節点 1 つ。mixed の葉は、節点が
+                // あれば node、整数の候補（`Event::Values` の無い token）は i32、ほかは text。
+                let leaf = if leaf == LEAF_MIXED { self.mixed_leaf(child) } else { leaf };
+                if leaf == tree::LEAF_NODE {
+                    let mut out = self.take_values();
+                    self.build_values_into(child, &mut out)?;
+                    let node = (out.len() == 1).then(|| out[0]);
+                    self.give_values(out);
+                    let Some(node) = node else {
+                        return Err(Box::new(MappingFailure {
+                            message: "nested capture requires one node".into(),
+                            span: Some(span),
+                        }));
+                    };
+                    return Ok(self.tree.nested_node_cell(cp, span, node));
+                }
+                let integer = leaf == tree::LEAF_INTEGER;
+                let value = if integer {
+                    let text = self.text[span[0]..span[1]].trim_matches(|c: char| c <= '\u{20}');
+                    match text.parse::<i32>() {
+                        Ok(value) => Some(value),
+                        Err(_) => {
+                            return Err(Box::new(MappingFailure {
+                                message: format!("nested capture value is not a signed 32-bit integer: {}", &self.text[span[0]..span[1]]),
+                                span: Some(span),
+                            }))
+                        }
+                    }
+                } else {
+                    None
+                };
+                Ok(self.tree.nested_cell(tree::CELL_VALUE, cp, span, None, &[], value))
+            }
+        }
+    }
+    /// #172: mapping で作った nested capture の境界の木（公開の `CaptureBoundary`）。
+    pub fn capture_boundaries(&self) -> Vec<CaptureBoundary> {
+        // 境界の span は cell に code point で持つ（Classic の `boundary` と同じ）。
+        fn walk<const D: bool>(s: &Session<'_, D>, site: usize, cell: u32) -> CaptureBoundary {
+            let tree = &s.tree;
+            let children = match tree.nested_kind(cell) {
+                tree::CELL_OPTIONAL => tree.nested_some(cell).into_iter().map(|c| walk(s, site, c)).collect(),
+                tree::CELL_LIST => tree.nested_items(cell).iter().map(|&c| walk(s, site, c)).collect(),
+                _ => Vec::new(),
+            };
+            CaptureBoundary {
+                site_id: SITES[site].0,
+                name: SITES[site].1,
+                kind: match tree.nested_kind(cell) {
+                    tree::CELL_OPTIONAL => "optional",
+                    tree::CELL_LIST => "list",
+                    _ => "value",
+                },
+                span: tree.nested_span(cell),
+                children,
+            }
+        }
+        self.nested_roots.iter().map(|&(site, cell)| walk(self, site, cell)).collect()
+    }
     /// rule の直下 capture 出現（完了順）を出現収集が並べた区間から写す。
     /// 以前は rule ごとに局所 event を再走査していた（`collect_captures`）。同じ木を 2 度
     /// 下るのをやめ、出現収集の 1 回の走査で rule ごとに切り出しておく。
@@ -1452,20 +1846,26 @@ if name.is_empty()
     /// node 変換の field 値。出現ごとに子の値を構築し、値が無く空でない出現は字句 Text にする。
     /// `text_sites` は中身が text だけの site で、出現 1 つが一致範囲の字句 1 つになる（#89、D-032）。
     /// `fallback` は leaf 型（Text を leaf node に昇格する recipe）。
-    pub fn node_values(
+    fn node_values(
         &mut self,
         caps: &[Cap],
         sites: &[usize],
         text_sites: &[usize],
+        empty_sites: &[usize],
         fallback: Option<usize>,
         out: &mut Vec<u32>,
-    ) -> Result<(), String> {
+    ) -> MappingResult<()> {
         for &(site, span, child) in caps {
             if !sites.contains(&site) {
                 continue;
             }
             let start = out.len();
-            if text_sites.contains(&site) && span[0] != span[1] && !self.has_recovery(child) {
+            // D-163: text だけの site は、空の一致でも字句 1 つ（`""`）を値にする（Classic と同じ）。
+            // ただし出現の式が省略・反復（`[ X ]{1,}` の項目など）なら、空の一致は出現が無いのと同じ。
+            if text_sites.contains(&site)
+                && (span[0] != span[1] || empty_sites.contains(&site))
+                && !self.has_recovery(child)
+            {
                 let text = self.semantic_text(child, span);
                 out.push(text);
             } else {
@@ -1513,10 +1913,11 @@ if name.is_empty()
                     stack.push((b, false));
                     stack.push((a, false));
                 }
-                Event::Capture { child, .. } | Event::Values { child, .. } => {
+                Event::Capture { child, .. } | Event::Values { child, .. } | Event::Nest { child, .. } => {
                     stack.push((child, false))
                 }
-                Event::Rule { span: child, .. } | Event::Token { span: child, .. } => {
+                Event::Rule { span: child, .. } | Event::Token { span: child, .. }
+                | Event::Source { span: child, .. } => {
                     span = Some(span.map_or(child, |s: Span| [s[0], child[1]]));
                 }
                 Event::Empty => {}
@@ -1538,6 +1939,7 @@ if name.is_empty()
                 }
                 Event::Rule { child, .. }
                 | Event::Capture { child, .. }
+                | Event::Nest { child, .. }
                 | Event::Values { child, .. } => stack.push(child),
                 Event::Token { span, .. } => return Some(span[1]),
                 _ => {}
@@ -1565,6 +1967,7 @@ if name.is_empty()
                 }
                 Event::Capture { child, .. }
                 | Event::Rule { child, .. }
+                | Event::Nest { child, .. }
                 | Event::Values { child, .. } => stack.push((child, false)),
                 _ => {}
             }
@@ -1579,16 +1982,47 @@ if name.is_empty()
         loop {
             match self.ev(root) {
                 Event::Recovery { .. } => return true,
-                Event::Capture { child, .. } | Event::Values { child, .. } => root = child,
+                Event::Capture { child, .. } | Event::Values { child, .. } | Event::Nest { child, .. } => root = child,
                 _ => return false,
             }
+        }
+    }
+    /// 子の通常失敗だけを raised failure に変える。内側の raised failure はそのまま通す。
+    #[inline]
+    pub fn raise(&mut self, label: bool, message: &'static str, offset: usize) {
+        if self.raised.is_none() {
+            self.raised = Some(Raised { label, message, offset, name: None, end: offset });
         }
     }
     /// design v1 §3.10。mode / 同期集合 / `consume_sync` / `no_sync` は IR が正本で、
     /// ここでは推測しない。SYNC だけが同期文字列を消費し、AUTO の同期文字列（FOLLOW）は
     /// 外側が待っている字句なので残す。SKIP は同期文字列の手前まで進む別規則。
+    /// recovery 境界は committed error も通常失敗と同じく回復する。label は通す。回復できなければ
+    /// committed error のまま伝播する（D-127）。
     #[allow(clippy::too_many_arguments)]
     pub fn recover<const MATCH: bool>(
+        &mut self,
+        state: State,
+        failed: Step,
+        rule: usize,
+        mode: &'static str,
+        patterns: &[&str],
+        consume_sync: bool,
+        no_sync: &'static str,
+    ) -> Step {
+        let raised = self.raised;
+        if raised.is_some_and(|r| r.label) {
+            return failed;
+        }
+        self.raised = None;
+        let out = self.recover_ordinary::<MATCH>(state, failed, rule, mode, patterns, consume_sync, no_sync);
+        if !out.ok {
+            self.raised = raised;
+        }
+        out
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn recover_ordinary<const MATCH: bool>(
         &mut self,
         state: State,
         failed: Step,
@@ -1614,9 +2048,11 @@ if name.is_empty()
             let Some((_, n)) = self.input.cp_at(at) else {
                 break;
             };
+            // 最も手前の位置で、同位置なら最長（D-158）。
             if let Some(sync) = patterns
                 .iter()
-                .find(|s| !s.is_empty() && self.input.starts_with(at, s))
+                .filter(|s| !s.is_empty() && self.input.starts_with(at, s))
+                .max_by_key(|s| s.len())
             {
                 sync_span = Some([at, at + sync.len()]);
                 break;
@@ -1691,8 +2127,82 @@ if name.is_empty()
                     stack.push((b, false));
                     stack.push((a, false));
                 }
-                Event::Rule { child, .. } | Event::Capture { child, .. } => {
+                Event::Rule { child, .. } | Event::Capture { child, .. } | Event::Nest { child, .. } => {
                     stack.push((child, false))
+                }
+                _ => {}
+            }
+        }
+        self.give_stack(stack);
+        found
+    }
+    /// record の範囲（#166）。部分木の投影・生成 source のうち、入力の開始が rule の開始と同じ最初のものは
+    /// 開始を、入力の終わりが rule の終わりと同じ最後のものは終わりを、その論理範囲にする。
+    pub(crate) fn source_extent(&mut self, span: Span, root: EventId) -> Span {
+        let mut stack = self.take_stack();
+        stack.push((root, false));
+        let (mut start, mut end) = (None, None);
+        while let Some((id, _)) = stack.pop() {
+            match self.ev(id) {
+                Event::Join(a, b) => {
+                    stack.push((b, false));
+                    stack.push((a, false));
+                }
+                Event::Values { child, .. } | Event::Rule { child, .. } | Event::Capture { child, .. } => {
+                    stack.push((child, false))
+                }
+                Event::Source { span: input, logical, .. } => {
+                    if input[0] == span[0] && start.is_none() {
+                        start = Some(logical[0]);
+                    }
+                    if input[1] == span[1] {
+                        end = Some(logical[1]);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.give_stack(stack);
+        [start.unwrap_or(span[0]), end.unwrap_or(span[1])]
+    }
+    /// 子の結果そのものが原文でない ADAPTER token（#164）なら、その text の番号（#166）。rule・capture・
+    /// 値の包みと空の連接は透過し、選択は採用した候補の結果を返す。ほかの連接は消費した原文なので None。
+    fn result_source(&self, mut root: EventId) -> Option<u32> {
+        loop {
+            match self.ev(root) {
+                Event::Rule { child, .. } | Event::Capture { child, .. } | Event::Values { child, .. } => root = child,
+                Event::Join(a, b) => match (self.ev(a), self.ev(b)) {
+                    (Event::Empty, _) => root = b,
+                    (_, Event::Empty) => root = a,
+                    _ => return None,
+                },
+                Event::Source { text, .. } => return Some(text),
+                _ => return None,
+            }
+        }
+    }
+    /// 部分木に原文でない ADAPTER token（#164）があれば、最初のものの論理開始。
+    /// AST field の site はこれを見て、投影・生成 source を値にしない（Classic と同じく構文失敗）。
+    pub(crate) fn noninput_source(&mut self, root: EventId) -> Option<usize> {
+        if self.sources.is_empty() {
+            return None;
+        }
+        let mut stack = self.take_stack();
+        stack.push((root, false));
+        let mut found = None;
+        while let Some((id, _)) = stack.pop() {
+            match self.ev(id) {
+                Event::Join(a, b) => {
+                    stack.push((b, false));
+                    stack.push((a, false));
+                }
+                Event::Values { child, .. }
+                | Event::Rule { child, .. }
+                | Event::Capture { child, .. }
+                | Event::Nest { child, .. } => stack.push((child, false)),
+                Event::Source { logical, .. } => {
+                    found = Some(logical[0]);
+                    break;
                 }
                 _ => {}
             }
@@ -1705,6 +2215,7 @@ if name.is_empty()
             match self.ev(root) {
                 Event::Capture { child, .. }
                 | Event::Rule { child, .. }
+                | Event::Nest { child, .. }
                 | Event::Values { child, .. } => root = child,
                 Event::Token { text_span, .. } => return text_span.is_some(),
                 _ => return false,
@@ -1716,6 +2227,7 @@ if name.is_empty()
             match self.ev(root) {
                 Event::Capture { child, .. }
                 | Event::Rule { child, .. }
+                | Event::Nest { child, .. }
                 | Event::Values { child, .. } => root = child,
                 Event::Token {
                     text_span: Some(span),
@@ -1728,7 +2240,7 @@ if name.is_empty()
     fn text_content_extent(&self, mut root: EventId, fallback: Span) -> Span {
         loop {
             match self.ev(root) {
-                Event::Capture { child, .. } | Event::Rule { child, .. } | Event::Values { child, .. } => root = child,
+                Event::Capture { child, .. } | Event::Rule { child, .. } | Event::Values { child, .. } | Event::Nest { child, .. } => root = child,
                 Event::Token { content_span, text_span, .. } => return content_span.or(text_span).unwrap_or(fallback),
                 _ => return fallback,
             }
@@ -1741,7 +2253,7 @@ if name.is_empty()
         let mut node = root;
         let token = loop {
             match self.ev(node) {
-                Event::Capture { child, .. } | Event::Rule { child, .. } | Event::Values { child, .. } => node = child,
+                Event::Capture { child, .. } | Event::Rule { child, .. } | Event::Values { child, .. } | Event::Nest { child, .. } => node = child,
                 Event::Token { text_span, content_span, .. } => break Some((text_span, content_span)),
                 _ => break None,
             }
@@ -1773,7 +2285,7 @@ if name.is_empty()
                     stack.push((b, false));
                     stack.push((a, false));
                 }
-                Event::Values { child, .. } => stack.push((child, false)),
+                Event::Values { child, .. } | Event::Nest { child, .. } => stack.push((child, false)),
                 Event::Capture {
                     site, span, child, ..
                 } => {
@@ -1915,6 +2427,242 @@ impl LexicalExpression {
 
 
 }
+// LL(1) 認識専用 VM。失敗・予算超過では Session を変更せず参照経路へ戻す。
+type Ll1Ranges = &'static [(u32, u32)];
+#[derive(Clone, Copy)]
+enum Ll1Op {
+    Sequence(&'static [usize]),
+    Choice(&'static [(Ll1Ranges, usize)]),
+    Optional(usize),
+    Repeat(usize, u64, Option<u64>),
+    Call(usize),
+    Literal(&'static str, bool),
+    Class(Ll1Ranges),
+    Eof,
+}
+#[derive(Clone, Copy)]
+enum Ll1Frame {
+    Sequence(&'static [usize], usize),
+    Optional(usize),
+    Repeat { target: usize, min: u64, max: Option<u64>, count: u64, last: usize },
+    Call,
+}
+fn ll1_contains(ranges: Ll1Ranges, cp: u32) -> bool {
+    ranges.iter().any(|&(lo, hi)| lo <= cp && cp <= hi)
+}
+impl<const DIAG: bool> Session<'_, DIAG> {
+    pub fn ll1_run(&self, root: usize, start: usize, scan: impl Fn(usize,usize)->Option<Option<usize>>) -> Option<usize> {
+        let mut p = start;
+        let mut current = root;
+        let mut frames = Vec::with_capacity(32);
+        let mut calls = 0usize;
+        'enter: loop {
+            // 明示 stack の作業量を制限。深い再帰の資源診断は従来経路で確定する。
+            if frames.len() >= 256 { return None; }
+            let mut ok = true;
+            if let Some(end) = scan(current, p) {
+                match end { Some(end) => p = end, None => ok = false }
+            } else {
+            match LL1_TABLE[current] {
+                Ll1Op::Sequence(items) => {
+                    if let Some(&first) = items.first() {
+                        frames.push(Ll1Frame::Sequence(items, 1));
+                        current = first;
+                        continue;
+                    }
+                }
+                Ll1Op::Choice(rows) => {
+                    let cp = self.input.cp_at(p).map(|(c, _)| c as u32);
+                    if let Some((_, target)) = rows.iter().find(|(rs, _)| cp.is_some_and(|c| ll1_contains(rs, c))) {
+                        current = *target;
+                        continue;
+                    }
+                    ok = false;
+                }
+                Ll1Op::Optional(target) => {
+                    frames.push(Ll1Frame::Optional(p));
+                    current = target;
+                    continue;
+                }
+                Ll1Op::Repeat(target, min, max) => {
+                    if max == Some(0) { ok = min == 0; }
+                    else {
+                        frames.push(Ll1Frame::Repeat { target, min, max, count: 0, last: p });
+                        current = target;
+                        continue;
+                    }
+                }
+                Ll1Op::Call(target) => {
+                    if calls >= 32 || self.depth.saturating_add(calls) >= self.options.max_depth { return None; }
+                    calls += 1;
+                    frames.push(Ll1Frame::Call);
+                    current = target;
+                    continue;
+                }
+                Ll1Op::Literal(word, boundary) => {
+                    ok = self.input.starts_with(p, word)
+                        && !(boundary && self.input.identifier_byte_at(p + word.len()));
+                    if ok { p += word.len(); }
+                }
+                Ll1Op::Class(ranges) => {
+                    if let Some((c, n)) = self.input.cp_at(p).filter(|(c, _)| ll1_contains(ranges, *c as u32)) {
+                        let _ = c;
+                        p += n;
+                    } else { ok = false; }
+                }
+                Ll1Op::Eof => ok = p == self.text.len(),
+            }
+            }
+            loop {
+                match frames.pop() {
+                    None => return ok.then_some(p),
+                    Some(Ll1Frame::Call) => calls -= 1,
+                    Some(Ll1Frame::Sequence(items, next)) => {
+                        if ok && next < items.len() {
+                            frames.push(Ll1Frame::Sequence(items, next + 1));
+                            current = items[next];
+                            continue 'enter;
+                        }
+                    }
+                    Some(Ll1Frame::Optional(start)) => {
+                        if !ok { p = start; ok = true; }
+                    }
+                    Some(Ll1Frame::Repeat { target, min, max, count, last }) => {
+                        if ok {
+                            if p == last { return None; }
+                            let count = count + 1;
+                            if max.is_none_or(|max| count < max) {
+                                frames.push(Ll1Frame::Repeat { target, min, max, count, last: p });
+                                current = target;
+                                continue 'enter;
+                            }
+                            ok = count >= min;
+                        } else {
+                            p = last;
+                            ok = count >= min;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+static LL1_TABLE:&[Ll1Op]=&[
+Ll1Op::Eof,
+Ll1Op::Literal("import",true),
+Ll1Op::Optional(3),
+Ll1Op::Literal("static",true),
+Ll1Op::Literal(".",false),
+Ll1Op::Literal("*",false),
+Ll1Op::Literal(";",false),
+Ll1Op::Literal(".",false),
+Ll1Op::Literal("class",true),
+Ll1Op::Literal("{",false),
+Ll1Op::Literal("}",false),
+Ll1Op::Literal("public",true),
+Ll1Op::Literal("private",true),
+Ll1Op::Literal("protected",true),
+Ll1Op::Literal("static",true),
+Ll1Op::Literal("final",true),
+Ll1Op::Literal("@",false),
+Ll1Op::Literal("void",true),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(",",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Literal("throws",true),
+Ll1Op::Literal(",",false),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(",",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Literal("=",false),
+Ll1Op::Literal(";",false),
+Ll1Op::Optional(29),
+Ll1Op::Literal("final",true),
+Ll1Op::Literal("[",false),
+Ll1Op::Literal("]",false),
+Ll1Op::Literal("boolean",true),
+Ll1Op::Literal("byte",true),
+Ll1Op::Literal("short",true),
+Ll1Op::Literal("char",true),
+Ll1Op::Literal("int",true),
+Ll1Op::Literal("long",true),
+Ll1Op::Literal("float",true),
+Ll1Op::Literal("double",true),
+Ll1Op::Literal("{",false),
+Ll1Op::Literal("}",false),
+Ll1Op::Literal("if",true),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Literal("else",true),
+Ll1Op::Literal("return",true),
+Ll1Op::Literal(";",false),
+Ll1Op::Literal("throw",true),
+Ll1Op::Literal(";",false),
+Ll1Op::Optional(51),
+Ll1Op::Literal("final",true),
+Ll1Op::Literal("var",true),
+Ll1Op::Literal("=",false),
+Ll1Op::Literal(";",false),
+Ll1Op::Literal(";",false),
+Ll1Op::Literal(";",false),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Literal("->",false),
+Ll1Op::Call(61),
+Ll1Op::Choice(&[(&[(61, 61)], 62),(&[(43, 43)], 63),(&[(45, 45)], 64),(&[(42, 42)], 65),(&[(47, 47)], 66),(&[(37, 37)], 67)]),
+Ll1Op::Literal("=",false),
+Ll1Op::Literal("+=",false),
+Ll1Op::Literal("-=",false),
+Ll1Op::Literal("*=",false),
+Ll1Op::Literal("/=",false),
+Ll1Op::Literal("%=",false),
+Ll1Op::Literal("?",false),
+Ll1Op::Literal(":",false),
+Ll1Op::Literal("||",false),
+Ll1Op::Literal("&&",false),
+Ll1Op::Sequence(&[73]),
+Ll1Op::Choice(&[(&[(61, 61)], 74),(&[(33, 33)], 75)]),
+Ll1Op::Literal("==",false),
+Ll1Op::Literal("!=",false),
+Ll1Op::Literal("<=",false),
+Ll1Op::Literal(">=",false),
+Ll1Op::Literal("<",false),
+Ll1Op::Literal(">",false),
+Ll1Op::Sequence(&[81]),
+Ll1Op::Choice(&[(&[(43, 43)], 82),(&[(45, 45)], 83)]),
+Ll1Op::Literal("+",false),
+Ll1Op::Literal("-",false),
+Ll1Op::Sequence(&[85]),
+Ll1Op::Choice(&[(&[(42, 42)], 86),(&[(47, 47)], 87),(&[(37, 37)], 88)]),
+Ll1Op::Literal("*",false),
+Ll1Op::Literal("/",false),
+Ll1Op::Literal("%",false),
+Ll1Op::Literal("++",false),
+Ll1Op::Literal("--",false),
+Ll1Op::Literal("!",false),
+Ll1Op::Literal("-",false),
+Ll1Op::Literal("+",false),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Sequence(&[97]),
+Ll1Op::Choice(&[(&[(43, 43)], 98),(&[(45, 45)], 99)]),
+Ll1Op::Literal("++",false),
+Ll1Op::Literal("--",false),
+Ll1Op::Literal(".",false),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(",",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Literal("(",false),
+Ll1Op::Literal(")",false),
+Ll1Op::Literal("this",true),
+Ll1Op::Literal("new",true),
+Ll1Op::Sequence(&[109]),
+Ll1Op::Choice(&[(&[(116, 116)], 110),(&[(102, 102)], 111)]),
+Ll1Op::Literal("true",true),
+Ll1Op::Literal("false",true),
+Ll1Op::Literal("null",true),
+];
 /// 統合 DFA の bitset 語数（literal 62 個）。0 なら cache を作らない。
 const LEX_WORDS:usize=1;
 /// 診断を記録しない読み飛ばし cache を持つ trivia policy 数（区切り集合で正規化済み）。
@@ -2377,6 +3125,7 @@ p+=1;
 
 use super::ast::*;
 const HAS_RECOVERY:bool=false;
+const HAS_SOURCES:bool=false;
 const SCOPE_MODES:&[&str]=&[];
 const HAS_SCOPE:bool=false;
 const RULES:&[&str]=&["JavaBody::CompilationUnit", "JavaBody::ImportDeclaration", "JavaBody::QualifiedName", "JavaBody::ClassDeclaration", "JavaBody::Modifier", "JavaBody::Annotation", "JavaBody::Member", "JavaBody::MethodDeclaration", "JavaBody::ConstructorDeclaration", "JavaBody::FieldDeclaration", "JavaBody::Parameter", "JavaBody::TypeRef", "JavaBody::PrimitiveType", "JavaBody::Block", "JavaBody::Statement", "JavaBody::IfStatement", "JavaBody::ReturnStatement", "JavaBody::ThrowStatement", "JavaBody::LocalVariable", "JavaBody::ExpressionStatement", "JavaBody::EmptyStatement", "JavaBody::Expression", "JavaBody::Lambda", "JavaBody::Assignment", "JavaBody::AssignOp", "JavaBody::Conditional", "JavaBody::OrExpression", "JavaBody::AndExpression", "JavaBody::Equality", "JavaBody::Relational", "JavaBody::Additive", "JavaBody::Multiplicative", "JavaBody::Unary", "JavaBody::PrefixExpression", "JavaBody::Cast", "JavaBody::Postfix", "JavaBody::Selector", "JavaBody::Arguments", "JavaBody::Primary", "JavaBody::Parenthesized", "JavaBody::ThisRef", "JavaBody::NewObject", "JavaBody::Call", "JavaBody::NameRef", "JavaBody::Literal", "JavaBody::TextBlockLiteral", "JavaBody::StringLiteral", "JavaBody::CharLiteral", "JavaBody::NumberLiteral", "JavaBody::BooleanLiteral", "JavaBody::NullLiteral"];
@@ -2386,22 +3135,22 @@ const RULE_NODE:&[bool]=&[true, true, false, true, false, false, false, true, tr
 const RULE_SLOTS:&[u32]=&[4, 2, 0, 5, 0, 0, 0, 8, 4, 5, 3, 3, 0, 2, 0, 3, 2, 1, 4, 1, 1, 0, 2, 3, 0, 3, 5, 5, 5, 5, 5, 5, 0, 2, 2, 4, 2, 2, 0, 1, 1, 2, 2, 1, 0, 1, 1, 1, 1, 1, 1];
 const SITES:&[(&str,&str)]=&[("expr:grammar/java-body.ubnf:3015:3032:body/0/0/ruleRef/capture/0", "imports"), ("expr:grammar/java-body.ubnf:3046:3062:body/1/0/ruleRef/capture/0", "classes"), ("expr:grammar/java-body.ubnf:3182:3195:body/2/ruleRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:3204:3215:body/3/0/0/group/capture/0", "wildcard"), ("expr:grammar/java-body.ubnf:3367:3375:body/0/0/ruleRef/capture/0", "modifiers"), ("expr:grammar/java-body.ubnf:3397:3402:body/2/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:3415:3421:body/4/0/ruleRef/capture/0", "members"), ("expr:grammar/java-body.ubnf:3939:3947:body/0/0/ruleRef/capture/0", "modifiers"), ("expr:grammar/java-body.ubnf:3961:3981:body/1/group/capture/0", "type"), ("expr:grammar/java-body.ubnf:3988:3993:body/2/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:4012:4021:body/4/0/0/ruleRef/capture/0", "parameters"), ("expr:grammar/java-body.ubnf:4040:4049:body/4/0/1/0/1/ruleRef/capture/0", "parameters"), ("expr:grammar/java-body.ubnf:4087:4126:body/6/0/1/group/capture/0", "throws"), ("expr:grammar/java-body.ubnf:4137:4142:body/7/ruleRef/capture/0", "body"), ("expr:grammar/java-body.ubnf:4250:4258:body/0/0/ruleRef/capture/0", "modifiers"), ("expr:grammar/java-body.ubnf:4272:4277:body/1/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:4324:4329:body/5/ruleRef/capture/0", "body"), ("expr:grammar/java-body.ubnf:4432:4440:body/0/0/ruleRef/capture/0", "modifiers"), ("expr:grammar/java-body.ubnf:4454:4461:body/1/ruleRef/capture/0", "type"), ("expr:grammar/java-body.ubnf:4468:4473:body/2/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:4486:4496:body/3/0/1/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:4581:4588:body/0/0/literal/capture/0", "final"), ("expr:grammar/java-body.ubnf:4598:4605:body/1/ruleRef/capture/0", "type"), ("expr:grammar/java-body.ubnf:4612:4617:body/2/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:4682:4715:body/0/group/capture/0", "name"), ("expr:grammar/java-body.ubnf:4724:4735:body/1/0/0/group/capture/0", "dims"), ("expr:grammar/java-body.ubnf:4982:4991:body/1/0/ruleRef/capture/0", "statements"), ("expr:grammar/java-body.ubnf:5250:5260:body/2/ruleRef/capture/0", "condition"), ("expr:grammar/java-body.ubnf:5276:5285:body/4/ruleRef/capture/0", "then"), ("expr:grammar/java-body.ubnf:5301:5310:body/5/0/1/ruleRef/capture/0", "otherwise"), ("expr:grammar/java-body.ubnf:5402:5410:body/0/literal/capture/0", "keyword"), ("expr:grammar/java-body.ubnf:5422:5432:body/1/0/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:5521:5531:body/1/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:5629:5636:body/0/0/literal/capture/0", "final"), ("expr:grammar/java-body.ubnf:5646:5665:body/1/group/capture/0", "type"), ("expr:grammar/java-body.ubnf:5672:5677:body/2/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:5690:5700:body/3/0/1/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:5796:5806:body/0/ruleRef/capture/0", "expression"), ("expr:grammar/java-body.ubnf:5894:5897:body/0/literal/capture/0", "semicolon"), ("expr:grammar/java-body.ubnf:6105:6110:body/0/0/0/tokenRef/capture/0", "parameter"), ("expr:grammar/java-body.ubnf:6128:6133:body/0/0/1/1/tokenRef/capture/0", "parameter"), ("expr:grammar/java-body.ubnf:6156:6166:body/2/ruleRef/capture/0", "body"), ("expr:grammar/java-body.ubnf:6244:6251:body/0/ruleRef/capture/0", "target"), ("expr:grammar/java-body.ubnf:6260:6268:body/1/ruleRef/capture/0", "op"), ("expr:grammar/java-body.ubnf:6273:6283:body/2/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:6430:6442:body/0/ruleRef/capture/0", "condition"), ("expr:grammar/java-body.ubnf:6460:6470:body/1/0/1/ruleRef/capture/0", "then"), ("expr:grammar/java-body.ubnf:6481:6492:body/1/0/3/ruleRef/capture/0", "otherwise"), ("expr:grammar/java-body.ubnf:6613:6626:body/0/ruleRef/capture/0", "left"), ("expr:grammar/java-body.ubnf:6635:6639:body/1/0/0/literal/capture/0", "op"), ("expr:grammar/java-body.ubnf:6644:6657:body/1/0/1/ruleRef/capture/0", "right"), ("expr:grammar/java-body.ubnf:6775:6783:body/0/ruleRef/capture/0", "left"), ("expr:grammar/java-body.ubnf:6792:6796:body/1/0/0/literal/capture/0", "op"), ("expr:grammar/java-body.ubnf:6801:6809:body/1/0/1/ruleRef/capture/0", "right"), ("expr:grammar/java-body.ubnf:6922:6932:body/0/ruleRef/capture/0", "left"), ("expr:grammar/java-body.ubnf:6941:6956:body/1/0/0/group/capture/0", "op"), ("expr:grammar/java-body.ubnf:6961:6971:body/1/0/1/ruleRef/capture/0", "right"), ("expr:grammar/java-body.ubnf:7086:7094:body/0/ruleRef/capture/0", "left"), ("expr:grammar/java-body.ubnf:7103:7130:body/1/0/0/group/capture/0", "op"), ("expr:grammar/java-body.ubnf:7135:7143:body/1/0/1/ruleRef/capture/0", "right"), ("expr:grammar/java-body.ubnf:7256:7270:body/0/ruleRef/capture/0", "left"), ("expr:grammar/java-body.ubnf:7279:7292:body/1/0/0/group/capture/0", "op"), ("expr:grammar/java-body.ubnf:7297:7311:body/1/0/1/ruleRef/capture/0", "right"), ("expr:grammar/java-body.ubnf:7430:7435:body/0/ruleRef/capture/0", "left"), ("expr:grammar/java-body.ubnf:7444:7463:body/1/0/0/group/capture/0", "op"), ("expr:grammar/java-body.ubnf:7468:7473:body/1/0/1/ruleRef/capture/0", "right"), ("expr:grammar/java-body.ubnf:7609:7642:body/0/group/capture/0", "op"), ("expr:grammar/java-body.ubnf:7647:7652:body/1/ruleRef/capture/0", "operand"), ("expr:grammar/java-body.ubnf:7719:7732:body/1/ruleRef/capture/0", "type"), ("expr:grammar/java-body.ubnf:7743:7748:body/3/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:7830:7837:body/0/ruleRef/capture/0", "primary"), ("expr:grammar/java-body.ubnf:7849:7857:body/1/0/ruleRef/capture/0", "selectors"), ("expr:grammar/java-body.ubnf:7873:7888:body/2/0/0/group/capture/0", "suffix"), ("expr:grammar/java-body.ubnf:7968:7973:body/1/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:7982:7991:body/2/0/ruleRef/capture/0", "arguments"), ("expr:grammar/java-body.ubnf:8069:8079:body/1/0/0/ruleRef/capture/0", "values"), ("expr:grammar/java-body.ubnf:8094:8104:body/1/0/1/0/1/ruleRef/capture/0", "values"), ("expr:grammar/java-body.ubnf:8270:8280:body/1/ruleRef/capture/0", "value"), ("expr:grammar/java-body.ubnf:8347:8353:body/0/literal/capture/0", "keyword"), ("expr:grammar/java-body.ubnf:8436:8449:body/1/ruleRef/capture/0", "type"), ("expr:grammar/java-body.ubnf:8456:8465:body/2/ruleRef/capture/0", "arguments"), ("expr:grammar/java-body.ubnf:8534:8539:body/0/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:8546:8555:body/1/ruleRef/capture/0", "arguments"), ("expr:grammar/java-body.ubnf:8619:8624:body/0/tokenRef/capture/0", "name"), ("expr:grammar/java-body.ubnf:8812:8822:body/0/tokenRef/capture/0", "text"), ("expr:grammar/java-body.ubnf:8893:8899:body/0/tokenRef/capture/0", "text"), ("expr:grammar/java-body.ubnf:8966:8975:body/0/tokenRef/capture/0", "text"), ("expr:grammar/java-body.ubnf:9046:9052:body/0/tokenRef/capture/0", "text"), ("expr:grammar/java-body.ubnf:9125:9145:body/0/group/capture/0", "text"), ("expr:grammar/java-body.ubnf:9212:9218:body/0/literal/capture/0", "text")];
 impl<const DIAG: bool> Session<'_, DIAG> {
-fn build_values(&mut self,root:EventId)->Result<Vec<u32>,String> {let mut out=Vec::new();self.build_values_into(root,&mut out)?;Ok(out)}
-#[inline(never)] fn build_values_into(&mut self,root:EventId,out:&mut Vec<u32>)->Result<(),String> {let frame=0u8;let address=std::ptr::addr_of!(frame) as usize;let anchor=*self.mapping_anchor.get_or_insert(address);if self.mapping_depth>=self.options.limits.mapping_depth || anchor.abs_diff(address)>256*1024 {return Err("maximum mapping depth exceeded".into());}self.mapping_depth+=1;let result=self.build_values_inner(root,out);self.mapping_depth-=1;result}
-fn build_values_inner(&mut self,mut root:EventId,out:&mut Vec<u32>)->Result<(),String> {
+fn build_values(&mut self,root:EventId)->MappingResult<Vec<u32>> {let mut out=Vec::new();self.build_values_into(root,&mut out)?;Ok(out)}
+#[inline(never)] fn build_values_into(&mut self,root:EventId,out:&mut Vec<u32>)->MappingResult<()> {let frame=0u8;let address=std::ptr::addr_of!(frame) as usize;let anchor=*self.mapping_anchor.get_or_insert(address);if self.mapping_depth>=self.options.limits.mapping_depth || anchor.abs_diff(address)>256*1024 {return Err(mapping_failure("maximum mapping depth exceeded"));}self.mapping_depth+=1;let result=self.build_values_inner(root,out);self.mapping_depth-=1;result}
+fn build_values_inner(&mut self,mut root:EventId,out:&mut Vec<u32>)->MappingResult<()> {
 // 大半の呼出しは Join を含まない 1 本の枝（P4 実測: complex-x64 で 10,883 回すべてが 1 event）。
 // その場合は pool から stack を借りずに降りる。
 loop {match self.ev(root) {
-Event::Capture{child,..}=>root=child,
+Event::Capture{child,..}|Event::Nest{child,..}=>root=child,
 Event::Values{child,span,wrap,text}=>{let start=out.len();if !text {self.value_region+=1;}let built=self.build_values_into(child,out);if !text {self.value_region-=1;}built?;if text || wrap && ((out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT) || (out.len()==start && span[0]!=span[1] && !self.has_recovery(child) && !self.has_value_group(child))) {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}return Ok(());},
 Event::Rule{rule,span,child,caps}=>return self.build_rule(rule,caps,span,child,out),
 Event::Join(..)=>break,
 _=>return Ok(()),}}
-let mut stack=self.take_stack();stack.push((root,false));while let Some((id,_))=stack.pop() {match self.ev(id) {Event::Join(a,b)=>{stack.push((b,false));stack.push((a,false));},Event::Capture{child,..}=>stack.push((child,false)),Event::Values{child,span,wrap,text}=>{let start=out.len();if !text {self.value_region+=1;}let built=self.build_values_into(child,out);if !text {self.value_region-=1;}built?;if text || wrap && ((out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT) || (out.len()==start && span[0]!=span[1] && !self.has_recovery(child) && !self.has_value_group(child))) {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}},Event::Rule{rule,span,child,caps}=>self.build_rule(rule,caps,span,child,out)?,_=>{}}}self.give_stack(stack);Ok(())}
-fn leaf(&mut self,ty:usize,span:Span,text:u32)->Result<u32,String> {let span=self.span(span);self.tree.set_extent(text,span);match ty {
+let mut stack=self.take_stack();stack.push((root,false));while let Some((id,_))=stack.pop() {match self.ev(id) {Event::Join(a,b)=>{stack.push((b,false));stack.push((a,false));},Event::Capture{child,..}|Event::Nest{child,..}=>stack.push((child,false)),Event::Values{child,span,wrap,text}=>{let start=out.len();if !text {self.value_region+=1;}let built=self.build_values_into(child,out);if !text {self.value_region-=1;}built?;if text || wrap && ((out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT) || (out.len()==start && span[0]!=span[1] && !self.has_recovery(child) && !self.has_value_group(child))) {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}},Event::Rule{rule,span,child,caps}=>self.build_rule(rule,caps,span,child,out)?,_=>{}}}self.give_stack(stack);Ok(())}
+fn leaf(&mut self,ty:usize,span:Span,text:u32)->MappingResult<u32> {let span=self.span(span);self.tree.set_extent(text,span);match ty {
 19=>{let op=self.tree.list(&[text]);let right=self.tree.list(&[]);Ok(self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,26,span,&[tree::NONE,op[0],op[1],right[0],right[1]]))},
-_=>{let _=(span,text);Err(format!("unknown leaf type {ty}"))}}}
-fn build_rule(&mut self,rule:usize,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);match rule {
+_=>{let _=(span,text);Err(mapping_failure(format!("unknown leaf type {ty}")))}}}
+fn build_rule(&mut self,rule:usize,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);let result=match rule {
 0=>{let outer=std::mem::take(&mut self.value_region);let built=self.map_rule_0(caps,span,child,out);self.value_region=outer;built},
 1=>{let outer=std::mem::take(&mut self.value_region);let built=self.map_rule_1(caps,span,child,out);self.value_region=outer;built},
 2=>self.map_rule_2(caps,span,child,out),
@@ -2453,394 +3202,394 @@ fn build_rule(&mut self,rule:usize,caps:(u32,u32),span:Span,child:EventId,out:&m
 48=>{let outer=std::mem::take(&mut self.value_region);let built=self.map_rule_48(caps,span,child,out);self.value_region=outer;built},
 49=>{let outer=std::mem::take(&mut self.value_region);let built=self.map_rule_49(caps,span,child,out);self.value_region=outer;built},
 50=>{let outer=std::mem::take(&mut self.value_region);let built=self.map_rule_50(caps,span,child,out);self.value_region=outer;built},
-_=>Err(format!("unknown rule {rule}"))}}
-fn map_rule_0(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut f0=self.take_values();self.node_values(&caps,&[0],&[],None,&mut f0)?;
-if !f0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_ImportDeclaration}) {return Err("imports: mapped value type mismatch".into());}
+_=>Err(mapping_failure(format!("unknown rule {rule}"))),};result.map_err(|mut failure|{failure.span.get_or_insert(span);failure})}
+fn map_rule_0(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut f0=self.take_values();self.node_values(&caps,&[0],&[],&[],None,&mut f0)?;
+if !f0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_ImportDeclaration}) {return Err(mapping_failure("imports: mapped value type mismatch"));}
 let f0:Vec<u32>=f0;
-let mut f1=self.take_values();self.node_values(&caps,&[1],&[],None,&mut f1)?;
-if !f1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_ClassDeclaration}) {return Err("classes: mapped value type mismatch".into());}
+let mut f1=self.take_values();self.node_values(&caps,&[1],&[],&[],None,&mut f1)?;
+if !f1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_ClassDeclaration}) {return Err(mapping_failure("classes: mapped value type mismatch"));}
 let f1:Vec<u32>=f1;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let l1=self.tree.list(&f1);self.give_values(f1);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_CompilationUnit,0,span,&[l0[0],l0[1],l1[0],l1[1]]);out.push(node);Ok(())}}
-fn map_rule_1(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_1(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[2],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[2]) {return Ok(());}
-if t0.len()!=1 {return Err("name requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("name requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut t1=self.take_values();self.text_values(&caps,&[3],&mut t1);if t1.len()>1 {return Err("wildcard requires at most one value".into());}let f1=t1.pop();self.give_values(t1);
+let mut t1=self.take_values();self.text_values(&caps,&[3],&mut t1);if t1.len()>1 {return Err(mapping_failure("wildcard requires at most one value"));}let f1=t1.pop();self.give_values(t1);
 let f1:Option<u32>=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ImportDeclaration,1,span,&[f0,f1.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_2(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_3(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_2(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
+fn map_rule_3(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut f0=self.take_values();self.text_values(&caps,&[4],&mut f0);
 let f0:Vec<u32>=f0;
 let mut t1=self.take_values();self.text_values(&caps,&[5],&mut t1);if t1.is_empty() && self.missing_field(&caps,&[5]) {return Ok(());}
-if t1.len()!=1 {return Err("name requires one value".into());}let f1=t1.pop().unwrap();self.give_values(t1);
+if t1.len()!=1 {return Err(mapping_failure("name requires one value"));}let f1=t1.pop().unwrap();self.give_values(t1);
 let f1:u32=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[6],&[],None,&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration}) {return Err("members: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[6],&[],&[],None,&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration}) {return Err(mapping_failure("members: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ClassDeclaration,3,span,&[l0[0],l0[1],f1,l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_4(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_5(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_6(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_7(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_4(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
+fn map_rule_5(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
+fn map_rule_6(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}else if out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}Ok(())}}
+fn map_rule_7(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut f0=self.take_values();self.text_values(&caps,&[7],&mut f0);
 let f0:Vec<u32>=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[8],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_TEXT || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("type: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[8],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_TEXT || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("type: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[8]) {return Ok(());}
-if v1.len()!=1 {return Err("type requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("type requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 let mut t2=self.take_values();self.text_values(&caps,&[9],&mut t2);if t2.is_empty() && self.missing_field(&caps,&[9]) {return Ok(());}
-if t2.len()!=1 {return Err("name requires one value".into());}let f2=t2.pop().unwrap();self.give_values(t2);
+if t2.len()!=1 {return Err(mapping_failure("name requires one value"));}let f2=t2.pop().unwrap();self.give_values(t2);
 let f2:u32=f2;
-let mut f3=self.take_values();self.node_values(&caps,&[10, 11],&[],None,&mut f3)?;
-if !f3.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Parameter}) {return Err("parameters: mapped value type mismatch".into());}
+let mut f3=self.take_values();self.node_values(&caps,&[10, 11],&[],&[],None,&mut f3)?;
+if !f3.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Parameter}) {return Err(mapping_failure("parameters: mapped value type mismatch"));}
 let f3:Vec<u32>=f3;
-let mut t4=self.take_values();self.text_values(&caps,&[12],&mut t4);if t4.len()>1 {return Err("throws requires at most one value".into());}let f4=t4.pop();self.give_values(t4);
+let mut t4=self.take_values();self.text_values(&caps,&[12],&mut t4);if t4.len()>1 {return Err(mapping_failure("throws requires at most one value"));}let f4=t4.pop();self.give_values(t4);
 let f4:Option<u32>=f4;
-let mut v5=self.take_values();self.node_values(&caps,&[13],&[],None,&mut v5)?;
-if !v5.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block}) {return Err("body: mapped value type mismatch".into());}
+let mut v5=self.take_values();self.node_values(&caps,&[13],&[],&[],None,&mut v5)?;
+if !v5.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block}) {return Err(mapping_failure("body: mapped value type mismatch"));}
 if v5.is_empty() && self.missing_field(&caps,&[13]) {return Ok(());}
-if v5.len()!=1 {return Err("body requires one node".into());}let f5=v5.pop().unwrap();self.give_values(v5);
+if v5.len()!=1 {return Err(mapping_failure("body requires one node"));}let f5=v5.pop().unwrap();self.give_values(v5);
 let f5:u32=f5;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let l3=self.tree.list(&f3);self.give_values(f3);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_MethodDeclaration,7,span,&[l0[0],l0[1],f1,f2,l3[0],l3[1],f4.unwrap_or(tree::NONE),f5]);out.push(node);Ok(())}}
-fn map_rule_8(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_8(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut f0=self.take_values();self.text_values(&caps,&[14],&mut f0);
 let f0:Vec<u32>=f0;
 let mut t1=self.take_values();self.text_values(&caps,&[15],&mut t1);if t1.is_empty() && self.missing_field(&caps,&[15]) {return Ok(());}
-if t1.len()!=1 {return Err("name requires one value".into());}let f1=t1.pop().unwrap();self.give_values(t1);
+if t1.len()!=1 {return Err(mapping_failure("name requires one value"));}let f1=t1.pop().unwrap();self.give_values(t1);
 let f1:u32=f1;
-let mut v2=self.take_values();self.node_values(&caps,&[16],&[],None,&mut v2)?;
-if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block}) {return Err("body: mapped value type mismatch".into());}
+let mut v2=self.take_values();self.node_values(&caps,&[16],&[],&[],None,&mut v2)?;
+if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block}) {return Err(mapping_failure("body: mapped value type mismatch"));}
 if v2.is_empty() && self.missing_field(&caps,&[16]) {return Ok(());}
-if v2.len()!=1 {return Err("body requires one node".into());}let f2=v2.pop().unwrap();self.give_values(v2);
+if v2.len()!=1 {return Err(mapping_failure("body requires one node"));}let f2=v2.pop().unwrap();self.give_values(v2);
 let f2:u32=f2;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ConstructorDeclaration,8,span,&[l0[0],l0[1],f1,f2]);out.push(node);Ok(())}}
-fn map_rule_9(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_9(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut f0=self.take_values();self.text_values(&caps,&[17],&mut f0);
 let f0:Vec<u32>=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[18],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("type: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[18],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("type: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[18]) {return Ok(());}
-if v1.len()!=1 {return Err("type requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("type requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 let mut t2=self.take_values();self.text_values(&caps,&[19],&mut t2);if t2.is_empty() && self.missing_field(&caps,&[19]) {return Ok(());}
-if t2.len()!=1 {return Err("name requires one value".into());}let f2=t2.pop().unwrap();self.give_values(t2);
+if t2.len()!=1 {return Err(mapping_failure("name requires one value"));}let f2=t2.pop().unwrap();self.give_values(t2);
 let f2:u32=f2;
-let mut v3=self.take_values();self.node_values(&caps,&[20],&[],None,&mut v3)?;
-if !v3.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("value: mapped value type mismatch".into());}
-if v3.len()>1 {return Err("value requires at most one node".into());}let f3=v3.pop();self.give_values(v3);
+let mut v3=self.take_values();self.node_values(&caps,&[20],&[],&[],None,&mut v3)?;
+if !v3.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("value: mapped value type mismatch"));}
+if v3.len()>1 {return Err(mapping_failure("value requires at most one node"));}let f3=v3.pop();self.give_values(v3);
 let f3:Option<u32>=f3;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_FieldDeclaration,9,span,&[l0[0],l0[1],f1,f2,f3.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_10(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut t0=self.take_values();self.text_values(&caps,&[21],&mut t0);if t0.len()>1 {return Err("final requires at most one value".into());}let f0=t0.pop();self.give_values(t0);
+fn map_rule_10(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut t0=self.take_values();self.text_values(&caps,&[21],&mut t0);if t0.len()>1 {return Err(mapping_failure("final requires at most one value"));}let f0=t0.pop();self.give_values(t0);
 let f0:Option<u32>=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[22],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("type: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[22],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("type: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[22]) {return Ok(());}
-if v1.len()!=1 {return Err("type requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("type requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 let mut t2=self.take_values();self.text_values(&caps,&[23],&mut t2);if t2.is_empty() && self.missing_field(&caps,&[23]) {return Ok(());}
-if t2.len()!=1 {return Err("name requires one value".into());}let f2=t2.pop().unwrap();self.give_values(t2);
+if t2.len()!=1 {return Err(mapping_failure("name requires one value"));}let f2=t2.pop().unwrap();self.give_values(t2);
 let f2:u32=f2;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Parameter,10,span,&[f0.unwrap_or(tree::NONE),f1,f2]);out.push(node);Ok(())}}
-fn map_rule_11(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_11(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[24],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[24]) {return Ok(());}
-if t0.len()!=1 {return Err("name requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("name requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[25],&mut f1);
 let f1:Vec<u32>=f1;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_TypeRef,11,span,&[f0,l1[0],l1[1]]);out.push(node);Ok(())}}
-fn map_rule_12(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_13(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut f0=self.take_values();self.node_values(&caps,&[26],&[],None,&mut f0)?;
-if !f0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_ThrowStatement}) {return Err("statements: mapped value type mismatch".into());}
+fn map_rule_12(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
+fn map_rule_13(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut f0=self.take_values();self.node_values(&caps,&[26],&[],&[],None,&mut f0)?;
+if !f0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_ThrowStatement}) {return Err(mapping_failure("statements: mapped value type mismatch"));}
 let f0:Vec<u32>=f0;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Block,13,span,&[l0[0],l0[1]]);out.push(node);Ok(())}}
-fn map_rule_14(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_15(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[27],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("condition: mapped value type mismatch".into());}
+fn map_rule_14(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}else if out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}Ok(())}}
+fn map_rule_15(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[27],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("condition: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[27]) {return Ok(());}
-if v0.len()!=1 {return Err("condition requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("condition requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[28],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_ThrowStatement}) {return Err("then: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[28],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_ThrowStatement}) {return Err(mapping_failure("then: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[28]) {return Ok(());}
-if v1.len()!=1 {return Err("then requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("then requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
-let mut v2=self.take_values();self.node_values(&caps,&[29],&[],None,&mut v2)?;
-if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_ThrowStatement}) {return Err("otherwise: mapped value type mismatch".into());}
-if v2.len()>1 {return Err("otherwise requires at most one node".into());}let f2=v2.pop();self.give_values(v2);
+let mut v2=self.take_values();self.node_values(&caps,&[29],&[],&[],None,&mut v2)?;
+if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_ThrowStatement}) {return Err(mapping_failure("otherwise: mapped value type mismatch"));}
+if v2.len()>1 {return Err(mapping_failure("otherwise requires at most one node"));}let f2=v2.pop();self.give_values(v2);
 let f2:Option<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_IfStatement,15,span,&[f0,f1,f2.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_16(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_16(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[30],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[30]) {return Ok(());}
-if t0.len()!=1 {return Err("keyword requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("keyword requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[31],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("value: mapped value type mismatch".into());}
-if v1.len()>1 {return Err("value requires at most one node".into());}let f1=v1.pop();self.give_values(v1);
+let mut v1=self.take_values();self.node_values(&caps,&[31],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("value: mapped value type mismatch"));}
+if v1.len()>1 {return Err(mapping_failure("value requires at most one node"));}let f1=v1.pop();self.give_values(v1);
 let f1:Option<u32>=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ReturnStatement,16,span,&[f0,f1.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_17(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[32],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("value: mapped value type mismatch".into());}
+fn map_rule_17(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[32],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("value: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[32]) {return Ok(());}
-if v0.len()!=1 {return Err("value requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("value requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ThrowStatement,17,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_18(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut t0=self.take_values();self.text_values(&caps,&[33],&mut t0);if t0.len()>1 {return Err("final requires at most one value".into());}let f0=t0.pop();self.give_values(t0);
+fn map_rule_18(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut t0=self.take_values();self.text_values(&caps,&[33],&mut t0);if t0.len()>1 {return Err(mapping_failure("final requires at most one value"));}let f0=t0.pop();self.give_values(t0);
 let f0:Option<u32>=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[34],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_TEXT || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("type: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[34],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_TEXT || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("type: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[34]) {return Ok(());}
-if v1.len()!=1 {return Err("type requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("type requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 let mut t2=self.take_values();self.text_values(&caps,&[35],&mut t2);if t2.is_empty() && self.missing_field(&caps,&[35]) {return Ok(());}
-if t2.len()!=1 {return Err("name requires one value".into());}let f2=t2.pop().unwrap();self.give_values(t2);
+if t2.len()!=1 {return Err(mapping_failure("name requires one value"));}let f2=t2.pop().unwrap();self.give_values(t2);
 let f2:u32=f2;
-let mut v3=self.take_values();self.node_values(&caps,&[36],&[],None,&mut v3)?;
-if !v3.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("value: mapped value type mismatch".into());}
-if v3.len()>1 {return Err("value requires at most one node".into());}let f3=v3.pop();self.give_values(v3);
+let mut v3=self.take_values();self.node_values(&caps,&[36],&[],&[],None,&mut v3)?;
+if !v3.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("value: mapped value type mismatch"));}
+if v3.len()>1 {return Err(mapping_failure("value requires at most one node"));}let f3=v3.pop();self.give_values(v3);
 let f3:Option<u32>=f3;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_LocalVariable,18,span,&[f0.unwrap_or(tree::NONE),f1,f2,f3.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_19(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[37],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("expression: mapped value type mismatch".into());}
+fn map_rule_19(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[37],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("expression: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[37]) {return Ok(());}
-if v0.len()!=1 {return Err("expression requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("expression requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ExpressionStatement,19,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_20(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_20(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[38],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[38]) {return Ok(());}
-if t0.len()!=1 {return Err("semicolon requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("semicolon requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_EmptyStatement,20,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_21(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_22(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_21(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}else if out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}Ok(())}}
+fn map_rule_22(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[39, 40],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[39, 40]) {return Ok(());}
-if t0.len()!=1 {return Err("parameter requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("parameter requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[41],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("body: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[41],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("body: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[41]) {return Ok(());}
-if v1.len()!=1 {return Err("body requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("body requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Lambda,22,span,&[f0,f1]);out.push(node);Ok(())}}
-fn map_rule_23(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[42],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Postfix}) {return Err("target: mapped value type mismatch".into());}
+fn map_rule_23(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[42],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Postfix}) {return Err(mapping_failure("target: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[42]) {return Ok(());}
-if v0.len()!=1 {return Err("target requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("target requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
 let mut t1=self.take_values();self.text_values(&caps,&[43],&mut t1);if t1.is_empty() && self.missing_field(&caps,&[43]) {return Ok(());}
-if t1.len()!=1 {return Err("op requires one value".into());}let f1=t1.pop().unwrap();self.give_values(t1);
+if t1.len()!=1 {return Err(mapping_failure("op requires one value"));}let f1=t1.pop().unwrap();self.give_values(t1);
 let f1:u32=f1;
-let mut v2=self.take_values();self.node_values(&caps,&[44],&[],None,&mut v2)?;
-if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("value: mapped value type mismatch".into());}
+let mut v2=self.take_values();self.node_values(&caps,&[44],&[],&[],None,&mut v2)?;
+if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("value: mapped value type mismatch"));}
 if v2.is_empty() && self.missing_field(&caps,&[44]) {return Ok(());}
-if v2.len()!=1 {return Err("value requires one node".into());}let f2=v2.pop().unwrap();self.give_values(v2);
+if v2.len()!=1 {return Err(mapping_failure("value requires one node"));}let f2=v2.pop().unwrap();self.give_values(v2);
 let f2:u32=f2;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Assignment,23,span,&[f0,f1,f2]);out.push(node);Ok(())}}
-fn map_rule_24(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_25(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[45],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_BinaryExpr}) {return Err("condition: mapped value type mismatch".into());}
+fn map_rule_24(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{if self.value_region>0 {return Ok(());}let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
+fn map_rule_25(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[45],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_BinaryExpr}) {return Err(mapping_failure("condition: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[45]) {return Ok(());}
-if v0.len()!=1 {return Err("condition requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("condition requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[46],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("then: mapped value type mismatch".into());}
-if v1.len()>1 {return Err("then requires at most one node".into());}let f1=v1.pop();self.give_values(v1);
+let mut v1=self.take_values();self.node_values(&caps,&[46],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("then: mapped value type mismatch"));}
+if v1.len()>1 {return Err(mapping_failure("then requires at most one node"));}let f1=v1.pop();self.give_values(v1);
 let f1:Option<u32>=f1;
-let mut v2=self.take_values();self.node_values(&caps,&[47],&[],None,&mut v2)?;
-if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Conditional}) {return Err("otherwise: mapped value type mismatch".into());}
-if v2.len()>1 {return Err("otherwise requires at most one node".into());}let f2=v2.pop();self.give_values(v2);
+let mut v2=self.take_values();self.node_values(&caps,&[47],&[],&[],None,&mut v2)?;
+if !v2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Conditional}) {return Err(mapping_failure("otherwise: mapped value type mismatch"));}
+if v2.len()>1 {return Err(mapping_failure("otherwise requires at most one node"));}let f2=v2.pop();self.give_values(v2);
 let f2:Option<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Conditional,25,span,&[f0,f1.unwrap_or(tree::NONE),f2.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_26(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[48],&[],Some(19),&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("left: mapped value type mismatch".into());}
-if v0.len()>1 {return Err("left requires at most one node".into());}let f0=v0.pop();self.give_values(v0);
+fn map_rule_26(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[48],&[],&[],Some(19),&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("left: mapped value type mismatch"));}
+if v0.len()>1 {return Err(mapping_failure("left requires at most one node"));}let f0=v0.pop();self.give_values(v0);
 let f0:Option<u32>=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[49],&mut f1);
 let f1:Vec<u32>=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[50],&[],Some(19),&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("right: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[50],&[],&[],Some(19),&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("right: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,26,span,&[f0.unwrap_or(tree::NONE),l1[0],l1[1],l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_27(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[51],&[],Some(19),&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("left: mapped value type mismatch".into());}
-if v0.len()>1 {return Err("left requires at most one node".into());}let f0=v0.pop();self.give_values(v0);
+fn map_rule_27(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[51],&[],&[],Some(19),&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("left: mapped value type mismatch"));}
+if v0.len()>1 {return Err(mapping_failure("left requires at most one node"));}let f0=v0.pop();self.give_values(v0);
 let f0:Option<u32>=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[52],&mut f1);
 let f1:Vec<u32>=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[53],&[],Some(19),&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("right: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[53],&[],&[],Some(19),&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("right: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,27,span,&[f0.unwrap_or(tree::NONE),l1[0],l1[1],l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_28(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[54],&[],Some(19),&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("left: mapped value type mismatch".into());}
-if v0.len()>1 {return Err("left requires at most one node".into());}let f0=v0.pop();self.give_values(v0);
+fn map_rule_28(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[54],&[],&[],Some(19),&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("left: mapped value type mismatch"));}
+if v0.len()>1 {return Err(mapping_failure("left requires at most one node"));}let f0=v0.pop();self.give_values(v0);
 let f0:Option<u32>=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[55],&mut f1);
 let f1:Vec<u32>=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[56],&[],Some(19),&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("right: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[56],&[],&[],Some(19),&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("right: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,28,span,&[f0.unwrap_or(tree::NONE),l1[0],l1[1],l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_29(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[57],&[],Some(19),&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("left: mapped value type mismatch".into());}
-if v0.len()>1 {return Err("left requires at most one node".into());}let f0=v0.pop();self.give_values(v0);
+fn map_rule_29(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[57],&[],&[],Some(19),&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("left: mapped value type mismatch"));}
+if v0.len()>1 {return Err(mapping_failure("left requires at most one node"));}let f0=v0.pop();self.give_values(v0);
 let f0:Option<u32>=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[58],&mut f1);
 let f1:Vec<u32>=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[59],&[],Some(19),&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("right: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[59],&[],&[],Some(19),&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("right: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,29,span,&[f0.unwrap_or(tree::NONE),l1[0],l1[1],l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_30(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[60],&[],Some(19),&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("left: mapped value type mismatch".into());}
-if v0.len()>1 {return Err("left requires at most one node".into());}let f0=v0.pop();self.give_values(v0);
+fn map_rule_30(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[60],&[],&[],Some(19),&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("left: mapped value type mismatch"));}
+if v0.len()>1 {return Err(mapping_failure("left requires at most one node"));}let f0=v0.pop();self.give_values(v0);
 let f0:Option<u32>=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[61],&mut f1);
 let f1:Vec<u32>=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[62],&[],Some(19),&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("right: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[62],&[],&[],Some(19),&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("right: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,30,span,&[f0.unwrap_or(tree::NONE),l1[0],l1[1],l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_31(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[63],&[],Some(19),&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("left: mapped value type mismatch".into());}
-if v0.len()>1 {return Err("left requires at most one node".into());}let f0=v0.pop();self.give_values(v0);
+fn map_rule_31(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[63],&[],&[],Some(19),&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::KIND_NULL || k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("left: mapped value type mismatch"));}
+if v0.len()>1 {return Err(mapping_failure("left requires at most one node"));}let f0=v0.pop();self.give_values(v0);
 let f0:Option<u32>=f0;
 let mut f1=self.take_values();self.text_values(&caps,&[64],&mut f1);
 let f1:Vec<u32>=f1;
-let mut f2=self.take_values();self.node_values(&caps,&[65],&[],Some(19),&mut f2)?;
-if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err("right: mapped value type mismatch".into());}
+let mut f2=self.take_values();self.node_values(&caps,&[65],&[],&[],Some(19),&mut f2)?;
+if !f2.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments || k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_BinaryExpr || k==tree::K_g_JavaBodyAST_2e_Block || k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_ClassDeclaration || k==tree::K_g_JavaBodyAST_2e_CompilationUnit || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_ConstructorDeclaration || k==tree::K_g_JavaBodyAST_2e_EmptyStatement || k==tree::K_g_JavaBodyAST_2e_ExpressionStatement || k==tree::K_g_JavaBodyAST_2e_FieldDeclaration || k==tree::K_g_JavaBodyAST_2e_IfStatement || k==tree::K_g_JavaBodyAST_2e_ImportDeclaration || k==tree::K_g_JavaBodyAST_2e_Lambda || k==tree::K_g_JavaBodyAST_2e_LocalVariable || k==tree::K_g_JavaBodyAST_2e_MethodDeclaration || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parameter || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression || k==tree::K_g_JavaBodyAST_2e_ReturnStatement || k==tree::K_g_JavaBodyAST_2e_Selector || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef || k==tree::K_g_JavaBodyAST_2e_ThrowStatement || k==tree::K_g_JavaBodyAST_2e_TypeRef}) {return Err(mapping_failure("right: mapped value type mismatch"));}
 let f2:Vec<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let l2=self.tree.list(&f2);self.give_values(f2);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BinaryExpr,31,span,&[f0.unwrap_or(tree::NONE),l1[0],l1[1],l2[0],l2[1]]);out.push(node);Ok(())}}
-fn map_rule_32(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_33(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_32(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}else if out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}Ok(())}}
+fn map_rule_33(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[66],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[66]) {return Ok(());}
-if t0.len()!=1 {return Err("op requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("op requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[67],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression}) {return Err("operand: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[67],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression}) {return Err(mapping_failure("operand: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[67]) {return Ok(());}
-if v1.len()!=1 {return Err("operand requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("operand requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_PrefixExpression,33,span,&[f0,f1]);out.push(node);Ok(())}}
-fn map_rule_34(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_34(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[68],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[68]) {return Ok(());}
-if t0.len()!=1 {return Err("type requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("type requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[69],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression}) {return Err("value: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[69],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Cast || k==tree::K_g_JavaBodyAST_2e_Postfix || k==tree::K_g_JavaBodyAST_2e_PrefixExpression}) {return Err(mapping_failure("value: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[69]) {return Ok(());}
-if v1.len()!=1 {return Err("value requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("value requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Cast,34,span,&[f0,f1]);out.push(node);Ok(())}}
-fn map_rule_35(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[70],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef}) {return Err("primary: mapped value type mismatch".into());}
+fn map_rule_35(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[70],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_BooleanLiteral || k==tree::K_g_JavaBodyAST_2e_Call || k==tree::K_g_JavaBodyAST_2e_CharLiteral || k==tree::K_g_JavaBodyAST_2e_NameRef || k==tree::K_g_JavaBodyAST_2e_NewObject || k==tree::K_g_JavaBodyAST_2e_NullLiteral || k==tree::K_g_JavaBodyAST_2e_NumberLiteral || k==tree::K_g_JavaBodyAST_2e_Parenthesized || k==tree::K_g_JavaBodyAST_2e_StringLiteral || k==tree::K_g_JavaBodyAST_2e_TextBlockLiteral || k==tree::K_g_JavaBodyAST_2e_ThisRef}) {return Err(mapping_failure("primary: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[70]) {return Ok(());}
-if v0.len()!=1 {return Err("primary requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("primary requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
-let mut f1=self.take_values();self.node_values(&caps,&[71],&[],None,&mut f1)?;
-if !f1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Selector}) {return Err("selectors: mapped value type mismatch".into());}
+let mut f1=self.take_values();self.node_values(&caps,&[71],&[],&[],None,&mut f1)?;
+if !f1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Selector}) {return Err(mapping_failure("selectors: mapped value type mismatch"));}
 let f1:Vec<u32>=f1;
-let mut t2=self.take_values();self.text_values(&caps,&[72],&mut t2);if t2.len()>1 {return Err("suffix requires at most one value".into());}let f2=t2.pop();self.give_values(t2);
+let mut t2=self.take_values();self.text_values(&caps,&[72],&mut t2);if t2.len()>1 {return Err(mapping_failure("suffix requires at most one value"));}let f2=t2.pop();self.give_values(t2);
 let f2:Option<u32>=f2;
 self.give_captures(caps);let span=self.span(span);let l1=self.tree.list(&f1);self.give_values(f1);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Postfix,35,span,&[f0,l1[0],l1[1],f2.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_36(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_36(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[73],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[73]) {return Ok(());}
-if t0.len()!=1 {return Err("name requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("name requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[74],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments}) {return Err("arguments: mapped value type mismatch".into());}
-if v1.len()>1 {return Err("arguments requires at most one node".into());}let f1=v1.pop();self.give_values(v1);
+let mut v1=self.take_values();self.node_values(&caps,&[74],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments}) {return Err(mapping_failure("arguments: mapped value type mismatch"));}
+if v1.len()>1 {return Err(mapping_failure("arguments requires at most one node"));}let f1=v1.pop();self.give_values(v1);
 let f1:Option<u32>=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Selector,36,span,&[f0,f1.unwrap_or(tree::NONE)]);out.push(node);Ok(())}}
-fn map_rule_37(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut f0=self.take_values();self.node_values(&caps,&[75, 76],&[],None,&mut f0)?;
-if !f0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("values: mapped value type mismatch".into());}
+fn map_rule_37(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut f0=self.take_values();self.node_values(&caps,&[75, 76],&[],&[],None,&mut f0)?;
+if !f0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("values: mapped value type mismatch"));}
 let f0:Vec<u32>=f0;
 self.give_captures(caps);let span=self.span(span);let l0=self.tree.list(&f0);self.give_values(f0);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Arguments,37,span,&[l0[0],l0[1]]);out.push(node);Ok(())}}
-fn map_rule_38(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_39(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
-let mut v0=self.take_values();self.node_values(&caps,&[77],&[],None,&mut v0)?;
-if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err("value: mapped value type mismatch".into());}
+fn map_rule_38(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}else if out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}Ok(())}}
+fn map_rule_39(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+let mut v0=self.take_values();self.node_values(&caps,&[77],&[],&[],None,&mut v0)?;
+if !v0.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Assignment || k==tree::K_g_JavaBodyAST_2e_Conditional || k==tree::K_g_JavaBodyAST_2e_Lambda}) {return Err(mapping_failure("value: mapped value type mismatch"));}
 if v0.is_empty() && self.missing_field(&caps,&[77]) {return Ok(());}
-if v0.len()!=1 {return Err("value requires one node".into());}let f0=v0.pop().unwrap();self.give_values(v0);
+if v0.len()!=1 {return Err(mapping_failure("value requires one node"));}let f0=v0.pop().unwrap();self.give_values(v0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Parenthesized,39,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_40(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_40(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[78],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[78]) {return Ok(());}
-if t0.len()!=1 {return Err("keyword requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("keyword requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_ThisRef,40,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_41(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_41(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[79],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[79]) {return Ok(());}
-if t0.len()!=1 {return Err("type requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("type requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[80],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments}) {return Err("arguments: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[80],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments}) {return Err(mapping_failure("arguments: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[80]) {return Ok(());}
-if v1.len()!=1 {return Err("arguments requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("arguments requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_NewObject,41,span,&[f0,f1]);out.push(node);Ok(())}}
-fn map_rule_42(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_42(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[81],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[81]) {return Ok(());}
-if t0.len()!=1 {return Err("name requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("name requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
-let mut v1=self.take_values();self.node_values(&caps,&[82],&[],None,&mut v1)?;
-if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments}) {return Err("arguments: mapped value type mismatch".into());}
+let mut v1=self.take_values();self.node_values(&caps,&[82],&[],&[],None,&mut v1)?;
+if !v1.iter().all(|value|{let k=self.tree.kind(*value);k==tree::K_g_JavaBodyAST_2e_Arguments}) {return Err(mapping_failure("arguments: mapped value type mismatch"));}
 if v1.is_empty() && self.missing_field(&caps,&[82]) {return Ok(());}
-if v1.len()!=1 {return Err("arguments requires one node".into());}let f1=v1.pop().unwrap();self.give_values(v1);
+if v1.len()!=1 {return Err(mapping_failure("arguments requires one node"));}let f1=v1.pop().unwrap();self.give_values(v1);
 let f1:u32=f1;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_Call,42,span,&[f0,f1]);out.push(node);Ok(())}}
-fn map_rule_43(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_43(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[83],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[83]) {return Ok(());}
-if t0.len()!=1 {return Err("name requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("name requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_NameRef,43,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_44(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}Ok(())}}
-fn map_rule_45(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_44(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let start=out.len();self.build_values_into(child,out)?;if out.len()==start && !self.has_recovery(child) && !self.has_value_group(child) {let text=self.semantic_text(child,span);out.push(text);}else if out.len()==start+1 && self.tree.kind(out[start])==tree::KIND_TEXT {let text=self.semantic_text(child,span);out.truncate(start);out.push(text);}Ok(())}}
+fn map_rule_45(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[84],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[84]) {return Ok(());}
-if t0.len()!=1 {return Err("text requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("text requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_TextBlockLiteral,45,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_46(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_46(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[85],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[85]) {return Ok(());}
-if t0.len()!=1 {return Err("text requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("text requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_StringLiteral,46,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_47(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_47(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[86],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[86]) {return Ok(());}
-if t0.len()!=1 {return Err("text requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("text requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_CharLiteral,47,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_48(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_48(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[87],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[87]) {return Ok(());}
-if t0.len()!=1 {return Err("text requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("text requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_NumberLiteral,48,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_49(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_49(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[88],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[88]) {return Ok(());}
-if t0.len()!=1 {return Err("text requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("text requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_BooleanLiteral,49,span,&[f0]);out.push(node);Ok(())}}
-fn map_rule_50(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->Result<(),String> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
+fn map_rule_50(&mut self,caps:(u32,u32),span:Span,child:EventId,out:&mut Vec<u32>)->MappingResult<()> {let _=(caps,span,child,&out);{let mut slots=self.take_captures();self.rule_captures(caps,&mut slots);let caps=slots;
 let mut t0=self.take_values();self.text_values(&caps,&[89],&mut t0);if t0.is_empty() && self.missing_field(&caps,&[89]) {return Ok(());}
-if t0.len()!=1 {return Err("text requires one value".into());}let f0=t0.pop().unwrap();self.give_values(t0);
+if t0.len()!=1 {return Err(mapping_failure("text requires one value"));}let f0=t0.pop().unwrap();self.give_values(t0);
 let f0:u32=f0;
 self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree::K_g_JavaBodyAST_2e_NullLiteral,50,span,&[f0]);out.push(node);Ok(())}}
 /// 出現（capture / rule / token）の収集と、AST 構築が rule ごとに読む直下 capture 表を
@@ -2854,7 +3603,8 @@ self.give_captures(caps);let span=self.span(span);let node=self.tree.record(tree
 /// `start` まで戻すため、R の分だけが連続して残る）。これを `caps_flat` へ移して
 /// `(開始, 個数)` を rule の event id に記録する。公開する出現（`captures` / `lexical` /
 /// `tokens`）の並びと番号付けは従来どおり。
-fn occurrences(
+#[inline(never)]
+fn occurrences<const OBSERVE: bool>(
     &mut self,
     root: EventId,
 ) -> (Vec<Capture>, Vec<LexicalOccurrence>, Vec<LexicalOccurrence>) {
@@ -2863,11 +3613,12 @@ fn occurrences(
     // complex-x64 9,731+10,824 / 80,246）。1/4 は 2 倍以上の過大確保で、x64 では
     // `Capture` 72 byte × 20,061 を確保して半分しか使っていなかった。
     let estimate = self.arena.len() / 6 + 8;
-    let build_ast = self.options.wants_ast();
-    let want_lexical = self.options.lexical;
+    // 公開観測を要求しない AST 走査では、出現表の分岐をコンパイル時に取り除く。
+    let build_ast = !OBSERVE || self.options.wants_ast();
+    let want_lexical = OBSERVE && self.options.lexical;
     // 公開する出現表は opt-in（D-035）。見積りで確保するのは要求されたときだけ
     // （AST だけのときに JSON 1 MB で 260,000 × 72 byte を確保して捨てていた）。
-    let want_occurrences = self.options.occurrences || want_lexical;
+    let want_occurrences = OBSERVE;
     let mut captures = Vec::with_capacity(if want_occurrences { estimate } else { 0 });
     let mut lexical = Vec::new();
     let mut tokens = Vec::new();
@@ -2900,24 +3651,29 @@ fn occurrences(
     let mut lexical_order = 0;
     // AST 木の見積り（D-077）: 完了した規則が作る record の slot 数の和。
     let mut rule_slots = 0usize;
-    while let Some((id, parent, done, current)) = stack.pop() {
-        let parent_index = (parent != NONE).then_some(parent as usize);
-        let id = EventId(id as usize);
-        match self.ev(id) {
-            Event::Join(a, b) => {
-                stack.push((b.0 as u32, parent, false, NONE));
-                stack.push((a.0 as u32, parent, false, NONE));
-            }
-            Event::Values { child, .. } => stack.push((child.0 as u32, parent, false, NONE)),
-            Event::Capture {
-                site,
-                span,
-                child,
-                token_extent,
-            } => {
-                if done {
+    while let Some((mut id, mut parent, done, current)) = stack.pop() {
+        // 左枝や単一の子へはそのまま降り、未訪問の右枝と完了処理だけを積む。
+        // packed event から、走査の各段階で必要な欄だけを読む。
+        loop {
+            let event = &self.arena[id as usize];
+            match event.tag {
+                EV_JOIN => {
+                    stack.push((event.w[1], parent, false, NONE));
+                    id = event.w[0];
+                }
+                EV_VALUES | EV_NEST => id = event.w[2],
+                EV_CAPTURE => {
+                    let child = event.w[3];
+                    if !done {
+                        stack.push((id, parent, true, NONE));
+                        id = child;
+                        continue;
+                    }
+                    let site = event.w[0] as usize;
+                    let span = event.span_at(1);
                     if build_ast {
-                        let extent = if token_extent {
+                        let child = EventId(child as usize);
+                        let extent = if event.flags != 0 {
                             self.selected_extent(child, span)
                         } else {
                             span
@@ -2936,29 +3692,50 @@ fn occurrences(
                             completion_order: order,
                         });
                     }
-                } else {
-                    stack.push((id.0 as u32, parent, true, NONE));
-                    stack.push((child.0 as u32, parent, false, NONE));
+                    break;
                 }
-            }
-            Event::Token {
-                expr, rule, span, ..
-            }
-if want_lexical && expr != usize::MAX => {
-                tokens.push(LexicalOccurrence {
-                    occurrence_id: tokens.len(),
-                    parent_occurrence_id: parent_index,
-                    rule_id: RULES[rule],
-                    expr_id: EXPRESSIONS[expr],
-                    span: self.span(span),
-                    completion_order: lexical_order,
-                });
-                lexical_order += 1;
-            }
-            Event::Rule {
-                rule, span, child, ..
-            } => {
-                if done {
+                EV_TOKEN => {
+                    if want_lexical && event.w[6] != NONE {
+                        tokens.push(LexicalOccurrence {
+                            occurrence_id: tokens.len(),
+                            parent_occurrence_id: (parent != NONE).then_some(parent as usize),
+                            rule_id: RULES[event.token_rule()],
+                            expr_id: EXPRESSIONS[event.w[6] as usize],
+                            span: self.span(event.span_at(0)),
+                            completion_order: lexical_order,
+                        });
+                        lexical_order += 1;
+                    }
+                    break;
+                }
+                EV_RULE => {
+                    let rule = event.w[0] as usize;
+                    if !done {
+                        if want_intervals {
+                            rule_starts.push((pending.len() as u32, pending_ids.len() as u32));
+                        }
+                        let index = if want_occurrences {
+                            let index = rule_occurrences;
+                            rule_occurrences += 1;
+                            if want_lexical {
+                                lexical.push(LexicalOccurrence {
+                                    occurrence_id: index as usize,
+                                    parent_occurrence_id: (parent != NONE).then_some(parent as usize),
+                                    rule_id: RULES[rule],
+                                    expr_id: BODIES[rule],
+                                    span: self.span(event.span_at(1)),
+                                    completion_order: 0,
+                                });
+                            }
+                            index
+                        } else {
+                            parent
+                        };
+                        stack.push((id, parent, true, index));
+                        id = event.w[3];
+                        parent = index;
+                        continue;
+                    }
                     if want_intervals {
                         let (cap_start, id_start) = rule_starts.pop().unwrap_or((0, 0));
                         if build_ast {
@@ -2968,7 +3745,7 @@ if want_lexical && expr != usize::MAX => {
                             caps_flat.extend_from_slice(&pending[start..]);
                             pending.truncate(start);
                             self.set_rule_caps(
-                                id,
+                                EventId(id as usize),
                                 (offset as u32, (caps_flat.len() - offset) as u32),
                             );
                         }
@@ -2983,41 +3760,17 @@ if want_lexical && expr != usize::MAX => {
                         }
                     }
                     if current != NONE {
-                        let index = current as usize;
                         rule_order += 1;
-                        // rule 出現は lexical のときだけ保持する（AST だけなら完了順だけ要る）。
                         if want_lexical {
-                            let node: &mut LexicalOccurrence = &mut lexical[index];
+                            let node: &mut LexicalOccurrence = &mut lexical[current as usize];
                             node.completion_order = lexical_order;
                         }
                         lexical_order += 1;
                     }
-                } else {
-                    if want_intervals {
-                        rule_starts.push((pending.len() as u32, pending_ids.len() as u32));
-                    }
-                    let index = if want_occurrences {
-                        let index = rule_occurrences;
-                        rule_occurrences += 1;
-                        if want_lexical {
-                            lexical.push(LexicalOccurrence {
-                                occurrence_id: index as usize,
-                                parent_occurrence_id: parent_index,
-                                rule_id: RULES[rule],
-                                expr_id: BODIES[rule],
-                                span: self.span(span),
-                                completion_order: 0,
-                            });
-                        }
-                        index
-                    } else {
-                        parent
-                    };
-                    stack.push((id.0 as u32, parent, true, index));
-                    stack.push((child.0 as u32, index, false, NONE));
+                    break;
                 }
+                _ => break,
             }
-            _ => {}
         }
     }
     for token in &mut tokens {
@@ -3087,7 +3840,7 @@ fn recovery_occurrences(&self, root: EventId) -> (Vec<Recovery>, Vec<Diagnostic>
                 }
                 stack.push(Visit::Enter(child));
             }
-            Event::Values { child, .. } => stack.push(Visit::Enter(child)),
+            Event::Values { child, .. } | Event::Nest { child, .. } => stack.push(Visit::Enter(child)),
             Event::Capture { child, .. } => {
                 stack.push(Visit::CaptureDone {
                     start: recoveries.len(),
@@ -3188,10 +3941,38 @@ pub(crate) fn finish_checked(mut self, mut step: Step) -> (ParseResult, bool) {
             length_cp: 0,
         });
     }
-    if let Some((pos, expected, path)) = self.diag.summary(step.diag) {
-        let rule_path: Vec<_> = path.into_iter().map(|r| RULES[r]).collect();
+    // D-127: 最終の失敗は最遠失敗より raised failure を優先する（資源上限はさらに優先）。
+    let raised = if step.ok || self.resource_failure.is_some() { None } else { self.raised };
+    if let Some(raised) = raised {
+        let offset = self.cp(raised.offset);
         diagnostics.push(Diagnostic {
-            kind: DiagnosticKind::Syntax,
+            kind: match raised.name {
+                Some(kind) => DiagnosticKind::Name(kind),
+                None if raised.label => DiagnosticKind::Label,
+                None => DiagnosticKind::Commit,
+            },
+            offset_cp: offset,
+            farthest_cp: offset,
+            expected: vec![raised.message],
+            farthest_expected: vec![raised.message],
+            deepest_rule: None,
+            rule_path: vec![],
+            message: Some(raised.message.into()),
+            recovery_id: None,
+            length_cp: self.cp(raised.end) - offset,
+        });
+    } else if let Some((pos, expected, path)) = self.diag.summary(step.diag) {
+        let rule_path: Vec<_> = path.into_iter().map(|r| RULES[r]).collect();
+        // D-129: 最遠位置に unique-longest の期待値が残っていれば、その種類の失敗にする（Classic と同じ）。
+        let kind = if self.unique_failed && expected.contains(&"unique longest alternative") {
+            DiagnosticKind::Ambiguity
+        } else if self.unique_failed && expected.contains(&"nonempty unique longest alternative") {
+            DiagnosticKind::EmptyChoice
+        } else {
+            DiagnosticKind::Syntax
+        };
+        diagnostics.push(Diagnostic {
+            kind,
             offset_cp: self.cp(pos),
             farthest_cp: self.cp(pos),
             farthest_expected: expected.clone(),
@@ -3206,7 +3987,7 @@ pub(crate) fn finish_checked(mut self, mut step: Step) -> (ParseResult, bool) {
     // D-014: farthest は失敗 frame / 成功枝内の失敗も含む独立観測。
     let (display_pos, display_expected) = self.display.summary();
     for diagnostic in &mut diagnostics {
-        if diagnostic.kind == DiagnosticKind::Syntax {
+        if matches!(diagnostic.kind, DiagnosticKind::Syntax | DiagnosticKind::Ambiguity | DiagnosticKind::EmptyChoice) {
             diagnostic.farthest_cp = self.cp(display_pos);
             diagnostic.farthest_expected = display_expected.clone();
         }
@@ -3217,7 +3998,7 @@ pub(crate) fn finish_checked(mut self, mut step: Step) -> (ParseResult, bool) {
         .cloned()
         .collect();
     if trailing {
-        let (farthest_cp, farthest_expected, deepest_rule, rule_path) =
+        let (mut farthest_cp, mut farthest_expected, deepest_rule, rule_path) =
             diagnostics
                 .pop()
                 .map_or((self.cp(display_pos), display_expected, None, vec![]), |d| {
@@ -3228,6 +4009,12 @@ pub(crate) fn finish_checked(mut self, mut step: Step) -> (ParseResult, bool) {
                         d.rule_path,
                     )
                 });
+        if self.token_stream_profile && farthest_cp <= consumed_cp {
+            farthest_cp = consumed_cp;
+            farthest_expected.push("end of input");
+            farthest_expected.sort_unstable();
+            farthest_expected.dedup();
+        }
         diagnostics.push(Diagnostic {
             kind: DiagnosticKind::TrailingInput,
             offset_cp: consumed_cp,
@@ -3253,44 +4040,60 @@ pub(crate) fn finish_checked(mut self, mut step: Step) -> (ParseResult, bool) {
     diagnostics.splice(0..0, recovery_diagnostics);
     // 走査は AST の直下 capture 表のために `build_ast` でも要る。公開する出現表を作るかは
     // `occurrences` / `lexical` が決める（D-035）。認識だけで要求も無ければ走査ごと省く。
+    // 出現表は解析全体が成立したときだけ公開する（D-158）。回復した解析は、回復領域の
+    // `capture_occurrences` が表の添字を指すので、入力が残っていても公開する。
     let (captures, lexical, tokens) =
-        if step.ok
-            && (self.options.wants_ast() || self.options.occurrences || self.options.lexical)
-        {
-            self.occurrences(step.events)
+        if (ok || !recoveries.is_empty()) && (self.options.occurrences || self.options.lexical) {
+            self.occurrences::<true>(step.events)
+        } else if ok && self.options.wants_ast() {
+            self.occurrences::<false>(step.events)
         } else {
             (vec![], vec![], vec![])
         };
     // D-077: AST は木（`self.tree`）へ作り、所有 `Ast` はそこから写す。
     let mut root = None;
     let mut mapped = false;
+    self.nested_roots.clear();
     if ok && self.options.wants_ast() {
-        match self.build_values(step.events).and_then(|nodes| {
+        match self.build_values(step.events).and_then(|mut nodes| {
+            
+            // D-160: 入口の AST 値は node（写像した規則・enum）で数える（Java は入口の node の列、
+            // Classic は投影した node の数で決める）。node が無く、値が字句 1 つだけのときは、その字句を
+            // AST にする（写像の無い入口の単独の text。`docs/harness-driver-protocol.md` の Rust の観測）。
+            // node が無く字句が 2 つ以上なら AST なしの成功（D-028 (a)・D-156。Java も `ast: null`）。
+            if nodes.len() > 1 {
+                if nodes.iter().any(|&node| self.tree.kind(node) != super::ast::tree::KIND_TEXT) {
+                    nodes.retain(|&node| self.tree.kind(node) != super::ast::tree::KIND_TEXT);
+                } else {
+                    nodes.clear();
+                }
+            }
             if nodes.len() == 1 {
                 Ok(Some(nodes[0]))
             } else if nodes.is_empty() {
                 // D-028: entry が AST 値を作らないのは mapping 失敗ではない（ast=null / mappingError=null）。
                 Ok(None)
             } else {
-                Err("entry produced more than one AST value".into())
+                Err(mapping_failure("entry produced more than one AST value"))
             }
         }) {
             Ok(value) => {
                 root = value;
                 mapped = true;
             }
-            Err(message) => {
+            Err(failure) => {
+                let [start, end] = failure.span.map_or([consumed_cp; 2], |span| self.span(span));
                 diagnostics.push(Diagnostic {
                     kind: DiagnosticKind::Mapping,
-                    offset_cp: consumed_cp,
-                    farthest_cp: consumed_cp,
+                    offset_cp: start,
+                    farthest_cp: start,
                     expected: vec![],
                     farthest_expected: vec![],
                     deepest_rule: None,
                     rule_path: vec![],
-                    message: Some(message),
+                    message: Some(failure.message),
                     recovery_id: None,
-                    length_cp: 0,
+                    length_cp: end - start,
                 });
             }
         }
@@ -3338,7 +4141,11 @@ pub(crate) fn finish_checked(mut self, mut step: Step) -> (ParseResult, bool) {
         }
         _ => None,
     };
+    let capture_boundaries = if mapped { self.capture_boundaries() } else { Vec::new() };
+    let lexing = if self.options.collect_lexemes { self.stream_profile.map(|profile| LexingSession::new(self.text, self.options.preserve_trivia, profile, self.stream_lexemes.remove(&profile).unwrap_or_default(), Self::stream_next)) } else { None };
     let result = ParseResult {
+        lexing,
+        capture_boundaries,
         value_spans,
         ok,
         consumed_cp,

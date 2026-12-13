@@ -7,15 +7,26 @@ impl std::fmt::Display for EvalError {fn fmt(&self,f:&mut std::fmt::Formatter<'_
 impl std::error::Error for EvalError {}
 pub type EvalResult=Result<Value,EvalError>;
 pub trait Evaluator {
-fn eval(&mut self,node:&Ast)->EvalResult {match node {Ast::Text(text)=>Ok(Value::Text(text.clone())),Ast::Null=>Ok(Value::Null),
-Ast::g_FormulaInfoAST_2e_FormulaInfoDocument(node)=>self.eval_g_FormulaInfoAST_2e_FormulaInfoDocument(node),
-Ast::g_FormulaInfoAST_2e_FormulaInfoBlock(node)=>self.eval_g_FormulaInfoAST_2e_FormulaInfoBlock(node),
-Ast::g_FormulaInfoAST_2e_CommentLine(node)=>self.eval_g_FormulaInfoAST_2e_CommentLine(node),
-Ast::g_FormulaInfoAST_2e_BlankLine(node)=>self.eval_g_FormulaInfoAST_2e_BlankLine(node),
-Ast::g_FormulaInfoAST_2e_FormulaInfoEntry(node)=>self.eval_g_FormulaInfoAST_2e_FormulaInfoEntry(node),
-Ast::g_FormulaInfoAST_2e_FormulaInfoValue(node)=>self.eval_g_FormulaInfoAST_2e_FormulaInfoValue(node),
-Ast::g_FormulaInfoAST_2e_EndOfPart(node)=>self.eval_g_FormulaInfoAST_2e_EndOfPart(node),
-}}
+    /// Called before dispatch, including recursive calls through `eval`.
+    fn on_enter(&mut self, _node: &Ast) {}
+    /// Called after successful dispatch, with the value that `eval` returns.
+    fn on_exit(&mut self, _node: &Ast, _value: &Value) {}
+    fn eval(&mut self, node: &Ast) -> EvalResult {
+        self.on_enter(node);
+        let value = match node {
+            Ast::Text(text) => Value::Text(text.clone()),
+            Ast::Null => Value::Null,
+            Ast::g_FormulaInfoAST_2e_FormulaInfoDocument(node) => self.eval_g_FormulaInfoAST_2e_FormulaInfoDocument(node)?,
+            Ast::g_FormulaInfoAST_2e_FormulaInfoBlock(node) => self.eval_g_FormulaInfoAST_2e_FormulaInfoBlock(node)?,
+            Ast::g_FormulaInfoAST_2e_CommentLine(node) => self.eval_g_FormulaInfoAST_2e_CommentLine(node)?,
+            Ast::g_FormulaInfoAST_2e_BlankLine(node) => self.eval_g_FormulaInfoAST_2e_BlankLine(node)?,
+            Ast::g_FormulaInfoAST_2e_FormulaInfoEntry(node) => self.eval_g_FormulaInfoAST_2e_FormulaInfoEntry(node)?,
+            Ast::g_FormulaInfoAST_2e_FormulaInfoValue(node) => self.eval_g_FormulaInfoAST_2e_FormulaInfoValue(node)?,
+            Ast::g_FormulaInfoAST_2e_EndOfPart(node) => self.eval_g_FormulaInfoAST_2e_EndOfPart(node)?,
+        };
+        self.on_exit(node, &value);
+        Ok(value)
+    }
 fn eval_g_FormulaInfoAST_2e_FormulaInfoDocument(&mut self,node:&g_FormulaInfoAST_2e_FormulaInfoDocument)->EvalResult;
 fn eval_g_FormulaInfoAST_2e_FormulaInfoBlock(&mut self,node:&g_FormulaInfoAST_2e_FormulaInfoBlock)->EvalResult;
 fn eval_g_FormulaInfoAST_2e_CommentLine(&mut self,node:&g_FormulaInfoAST_2e_CommentLine)->EvalResult;
