@@ -6,9 +6,15 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Explicitly permitted, trusted Rust code-block AOT builder for TinyExpression"
-exclude = ["tests/native_shared.rs", "tests/document_formula_info.rs", "tests/document_java_differential.rs"]
+exclude = ["tests/native_shared.rs", "tests/java_translation.rs", "tests/document_formula_info.rs", "tests/document_java_differential.rs"]
 
 [dependencies]
 tinyexpression-rs = { path = "../tinyexpression-rs", version = "=2.0.0", features = ["runtime-bundle"] }
 serde_json = "=1.0.151"
 sha2 = "=0.10.9"
+
+# The vendored ubnfc Java body parser (src/generated/java_body, issue #264) carries an optional
+# `json` feature (serde) that this crate does not enable; declare the cfg value, as
+# tinyexpression-rs does for its vendored parsers.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("json"))'] }

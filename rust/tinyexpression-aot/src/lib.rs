@@ -15,6 +15,17 @@ use tinyexpression_rs::{
     runtime::{bindings::BINDING_ABI, codegen},
 };
 
+/// The Java body parser ubnfc generates from `grammar/java-body.ubnf` (issue #264), vendored by
+/// `rust/scripts/regenerate-ubnfc.sh` and verified byte for byte, not linted.
+#[doc(hidden)]
+pub mod generated {
+    #[rustfmt::skip]
+    #[allow(clippy::all)]
+    #[path = "java_body/mod.rs"]
+    pub mod java_body;
+}
+pub mod translate;
+
 pub const FORMAT: &str = "tinyexpression-rust-aot-v1";
 /// The manifest format of a FormulaInfo document program (issue #263).
 pub const DOCUMENT_FORMAT: &str = "tinyexpression-formula-info-aot-v1";
@@ -61,6 +72,11 @@ pub struct BuildOptions {
     /// only when its recorded SHA-256 matches; otherwise the runtime is compiled again and the
     /// entry replaced. Formula programs are never cached. `None` keeps the cache in memory.
     pub runtime_cache: Option<PathBuf>,
+    /// Translates the ```` ```java:Class ```` blocks of a source build to Rust and compiles them
+    /// with the Rust blocks (`build --translate-java`, issue #264). Only the range of
+    /// [`translate`] is translated; anything else is refused with a `TJ` diagnostic at its
+    /// position in the Java body. Needs [`BuildOptions::allow_rust_code`] as Rust blocks do.
+    pub translate_java: bool,
 }
 impl Default for BuildOptions {
     fn default() -> Self {
@@ -71,6 +87,7 @@ impl Default for BuildOptions {
             target: None,
             opt_level: 1,
             runtime_cache: None,
+            translate_java: false,
         }
     }
 }
@@ -108,11 +125,42 @@ impl Builder {
     pub fn build(&mut self, source: &str, destination: &Path) -> Result<Artifact, BuildError> {
         let blocks =
             code_blocks::parse(source).map_err(|e| BuildError::one("CB100", "parser", e))?;
-        let errors = code_blocks::preflight(&blocks, Target::Rust, self.options.allow_rust_code);
+        let mut errors =
+            code_blocks::preflight(&blocks, Target::Rust, self.options.allow_rust_code);
+        if self.options.translate_java {
+            // A Java block is compiled from its translation (the runtime links it the same way).
+            errors.retain(|e| {
+                e.code != "CB003"
+                    || !blocks
+                        .iter()
+                        .any(|b| b.name_span == e.span && b.scheme.eq_ignore_ascii_case("java"))
+            });
+        }
         if !errors.is_empty() {
             return Err(BuildError { diagnostics: errors.iter().map(|e| json!({
                 "code":e.code,"origin":"preflight","message":e.to_string(),"span":[e.span.start,e.span.end]
             })).collect() });
+        }
+        let mut translations = vec![];
+        let mut diagnostics = vec![];
+        for block in &blocks {
+            if !block.scheme.eq_ignore_ascii_case("java") {
+                translations.push(None);
+                continue;
+            }
+            match translate::translate(&block.identifier, &block.body) {
+                Ok(t) => translations.push(Some(t)),
+                Err(errors) => {
+                    translations.push(None);
+                    diagnostics.extend(errors.into_iter().map(|d| {
+                        json!({"code":d.code,"origin":"translator","message":d.message,
+                            "span":[block.body_span.start + d.span[0], block.body_span.start + d.span[1]]})
+                    }));
+                }
+            }
+        }
+        if !diagnostics.is_empty() {
+            return Err(BuildError { diagnostics });
         }
         if !self.options.allow_rust_code {
             return Err(BuildError::one(
@@ -121,7 +169,14 @@ impl Builder {
                 "AOT build requires explicit host permission",
             ));
         }
-        self.emit(Input::Source { source, blocks }, destination)
+        self.emit(
+            Input::Source {
+                source,
+                blocks,
+                translations,
+            },
+            destination,
+        )
     }
 
     /// Builds a FormulaInfo document (every formula and its `dependsOn`) into one program
@@ -238,9 +293,18 @@ impl Builder {
             .as_bytes(),
         );
         let mut manifest = match &input {
-            Input::Source { source, .. } => json!({
+            Input::Source {
+                source,
+                blocks,
+                translations,
+            } => json!({
                 "format":FORMAT,"bindingAbi":BINDING_ABI,"status":"building",
                 "sourceSha256":digest(source.as_bytes()),
+                // Issue #264: which Java blocks were compiled from their Rust translation.
+                "translatedJava":blocks.iter().zip(translations)
+                    .filter(|(_, t)| t.is_some()).map(|(b, _)| b.identifier.as_str())
+                    .collect::<Vec<_>>(),
+                "translatorSourceSha256":digest(include_str!("translate.rs").as_bytes()),
             }),
             Input::Document {
                 document,
@@ -345,10 +409,14 @@ impl Builder {
         runtime_key: &str,
         manifest: &mut Value,
     ) -> Result<PathBuf, BuildError> {
-        let no_blocks = Vec::new();
-        let blocks = match input {
-            Input::Source { blocks, .. } => blocks,
-            Input::Document { .. } => &no_blocks,
+        let (no_blocks, no_translations) = (Vec::new(), Vec::new());
+        let (blocks, translations) = match input {
+            Input::Source {
+                blocks,
+                translations,
+                ..
+            } => (blocks, translations),
+            Input::Document { .. } => (&no_blocks, &no_translations),
         };
         for (path, body) in tinyexpression_rs::runtime_bundle::FILES {
             let path = out.join("runtime").join(path);
@@ -389,7 +457,7 @@ impl Builder {
                 ])
                 .output()
                 .map_err(|e| BuildError::one("CB102", "toolchain", e))?;
-            compiler_result(output, blocks, &[])?;
+            compiler_result(output, blocks, translations, &[])?;
             let bytes = fs::read(&rlib)?;
             if let Some(stored) = &stored {
                 stored.write(&bytes)?;
@@ -402,9 +470,13 @@ impl Builder {
             manifest["runtimeCacheHit"] = json!(false);
         }
         let (generated, wrapper_spans) = match input {
-            Input::Source { source, blocks } => {
+            Input::Source {
+                source,
+                blocks,
+                translations,
+            } => {
                 fs::create_dir(out.join("blocks"))?;
-                source_main(source, blocks, out)?
+                source_main(source, blocks, translations, out)?
             }
             Input::Document { document, plan, .. } => (document_main(document, plan), vec![]),
         };
@@ -422,7 +494,7 @@ impl Builder {
             ])
             .output()
             .map_err(|e| BuildError::one("CB102", "toolchain", e))?;
-        compiler_result(output, blocks, &wrapper_spans)?;
+        compiler_result(output, blocks, translations, &wrapper_spans)?;
         let binary = out.join(if target.contains("windows") {
             "program.exe"
         } else {
@@ -489,6 +561,8 @@ enum Input<'a> {
     Source {
         source: &'a str,
         blocks: Vec<CodeBlock>,
+        /// The Rust translation of each Java block (issue #264), `None` for a Rust block.
+        translations: Vec<Option<translate::Translation>>,
     },
     Document {
         document: &'a str,
@@ -500,16 +574,22 @@ enum Input<'a> {
 
 type WrapperSpans = Vec<(usize, usize, tinyexpression_rs::Span)>;
 
-/// The `main.rs` of a source build: the Rust bodies as modules, linked to the exact source.
+/// The `main.rs` of a source build: the Rust bodies (and the translations of the Java bodies) as
+/// modules, linked to the exact source.
 fn source_main(
     source: &str,
     blocks: &[CodeBlock],
+    translations: &[Option<translate::Translation>],
     out: &Path,
 ) -> Result<(String, WrapperSpans), BuildError> {
     let mut generated =
         String::from("use tinyexpression_rs::runtime::bindings::{LinkedCode,CompiledBlock};\n");
     for (i, block) in blocks.iter().enumerate() {
-        fs::write(out.join(format!("blocks/block_{i}.rs")), &block.body)?;
+        let module = match translations.get(i) {
+            Some(Some(translation)) => &translation.rust,
+            _ => &block.body,
+        };
+        fs::write(out.join(format!("blocks/block_{i}.rs")), module)?;
         generated.push_str(&format!("#[path=\"blocks/block_{i}.rs\"] mod block_{i};\n"));
     }
     generated.push_str(&format!(
@@ -784,6 +864,7 @@ fn digest(bytes: &[u8]) -> String {
 fn compiler_result(
     output: Output,
     blocks: &[CodeBlock],
+    translations: &[Option<translate::Translation>],
     wrappers: &[(usize, usize, tinyexpression_rs::Span)],
 ) -> Result<(), BuildError> {
     if output.status.success() {
@@ -809,7 +890,19 @@ fn compiler_result(
                     .strip_prefix("blocks/block_")
                     .and_then(|s| s.strip_suffix(".rs"))
                     .and_then(|s| s.parse::<usize>().ok());
-                if let Some(b) = block_index.and_then(|i| blocks.get(i)) {
+                let translation = block_index.and_then(|i| translations.get(i)?.as_ref());
+                if let (Some(b), Some(t)) = (block_index.and_then(|i| blocks.get(i)), translation) {
+                    // Issue #264: the translated code maps to the Java node it came from.
+                    location["origin"] = json!("source");
+                    location["translatedFrom"] = json!("java");
+                    let span =
+                        t.java_span(start, end)
+                            .map_or(b.name_span, |s| tinyexpression_rs::Span {
+                                start: b.body_span.start + s[0],
+                                end: b.body_span.start + s[1],
+                            });
+                    location["span"] = json!([span.start, span.end]);
+                } else if let Some(b) = block_index.and_then(|i| blocks.get(i)) {
                     if let (Some(before), Some(through)) = (b.body.get(..start), b.body.get(..end))
                     {
                         location["origin"] = json!("source");

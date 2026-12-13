@@ -5,7 +5,7 @@ use std::{
 use tinyexpression_aot::{check_document, BuildOptions, Builder};
 use tinyexpression_rs::formula_info::{ExecutionBackend, LoaderOptions};
 
-const HELP: &str = "tinyexpression-aot build --allow-rust-code --out NEW_DIRECTORY [--rustc PATH] [--target TRIPLE] [--runtime-cache DIR] [FILE|-]
+const HELP: &str = "tinyexpression-aot build --allow-rust-code [--translate-java] --out NEW_DIRECTORY [--rustc PATH] [--target TRIPLE] [--runtime-cache DIR] [FILE|-]
 tinyexpression-aot build-document --allow-compiler --out NEW_DIRECTORY [--default-backend NAME] [--rustc PATH] [--target TRIPLE] [--runtime-cache DIR] [FILE|-]
 tinyexpression-aot check-document [--default-backend NAME] [FILE|-]
 
@@ -15,6 +15,10 @@ and needs no compiler at runtime. TinyExpression itself still uses the typed-AST
 evaluator; this is not direct machine-code generation for every DSL expression.
 No sandbox: only enable for fully trusted authors. Existing output directories
 are never overwritten. Without --allow-rust-code, nothing is compiled or written.
+
+--translate-java: build also translates the ```java:Class``` blocks to Rust and compiles
+them (issue #264). Only a fixed part of Java is translated (docs/java-to-rust-translation.md);
+anything else is refused with a TJ diagnostic at its position in the Java body.
 
 build-document: builds a FormulaInfo document (every formula and its dependsOn) into one
 program. Every formula is translated to Rust and compiled: the program does not parse
@@ -50,6 +54,9 @@ fn main() {
     let mut valid = document || command.as_deref() == Some("build");
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--translate-java" if command.as_deref() == Some("build") => {
+                options.translate_java = true
+            }
             "--allow-rust-code" if command.as_deref() == Some("build") => {
                 options.allow_rust_code = true
             }

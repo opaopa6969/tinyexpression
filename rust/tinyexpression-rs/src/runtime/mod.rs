@@ -20,6 +20,8 @@ pub mod code_block;
 pub mod codegen;
 pub(crate) mod compile;
 pub mod java;
+#[doc(hidden)]
+pub mod java_body;
 mod ops;
 pub(crate) mod select;
 pub mod trace;
