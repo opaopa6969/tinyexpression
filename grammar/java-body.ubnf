@@ -1,0 +1,210 @@
+// Java code block bodies for the Java → Rust translation (issue #264), in UBNF v2.
+//
+// Derived from the Java language profile of unlaxer-parser
+// (language-profiles/java/Java21.ubnf, "original, deliberately bounded source grammar") and
+// extended to the statements and expressions a ```java:Class``` body of TinyExpression uses:
+// imports, classes with fields and methods, blocks, local variables, if/else, return, throw,
+// expression statements, the Java operator precedence levels below assignment (without the
+// bitwise and shift levels), casts to primitive types, member access, calls, object creation
+// and single-parameter lambdas.
+//
+// This grammar owns the syntax only. Which of these constructs translate, and with which
+// types, is decided by the translator (rust/tinyexpression-aot/src/translate.rs) and listed in
+// docs/java-to-rust-translation.md: a body that parses can still be outside the translatable
+// range and is then rejected with a diagnostic at the Java source position. A body that does
+// not parse is rejected at the position where parsing stopped.
+grammar JavaBody {
+
+  @ubnf: 2
+  @package: org.unlaxer.tinyexpression.translate.generated
+
+  // Whitespace and // and /* */ comments between tokens, as in the Java21 profile.
+  @whitespace: javaStyle
+
+  token EOF = END_OF_INPUT
+  token LETTER ::= CHAR_RANGE('a', 'z') | CHAR_RANGE('A', 'Z') | '_' | '$';
+  token DIGIT ::= CHAR_RANGE('0', '9');
+  token IDENT ::= NEGATIVE_LOOKAHEAD(('abstract' | 'assert' | 'boolean' | 'break' | 'byte' | 'case'
+      | 'catch' | 'char' | 'class' | 'const' | 'continue' | 'default' | 'do' | 'double' | 'else'
+      | 'enum' | 'extends' | 'final' | 'finally' | 'float' | 'for' | 'goto' | 'if' | 'implements'
+      | 'import' | 'instanceof' | 'int' | 'interface' | 'long' | 'native' | 'new' | 'package'
+      | 'private' | 'protected' | 'public' | 'return' | 'short' | 'static' | 'strictfp' | 'super'
+      | 'switch' | 'synchronized' | 'this' | 'throw' | 'throws' | 'transient' | 'try' | 'void'
+      | 'volatile' | 'while' | 'true' | 'false' | 'null') NEGATIVE_LOOKAHEAD(LETTER | DIGIT))
+      LETTER { LETTER | DIGIT };
+  // Decimal literals only; the suffix and the range are checked by the translator.
+  token NUMBER ::= ( DIGIT { DIGIT } '.' { DIGIT } [ EXPONENT ]
+                   | '.' DIGIT { DIGIT } [ EXPONENT ]
+                   | DIGIT { DIGIT } [ EXPONENT ] )
+                   [ 'f' | 'F' | 'd' | 'D' | 'l' | 'L' ] NEGATIVE_LOOKAHEAD(LETTER | DIGIT);
+  token EXPONENT ::= ( 'e' | 'E' ) [ '+' | '-' ] DIGIT { DIGIT };
+  token TEXT_BLOCK ::= '"""' { ' ' | '\t' | '\f' } ( '\r\n' | '\r' | '\n' )
+                       { NEGATIVE_LOOKAHEAD('"""') ( '\\' ANY | ANY ) } '"""';
+  token STRING ::= '"' { '\\' ANY | NEGATION('"\\\r\n') } '"';
+  token CHARACTER ::= '\'' ( '\\' ANY { NEGATION('\'\r\n') } | NEGATION('\'\\\r\n') ) '\'';
+
+  @root
+  @doc('The body of a java code block: imports, then classes')
+  @mapping(CompilationUnit, params=[imports, classes])
+  CompilationUnit ::= { ImportDeclaration @imports } { ClassDeclaration @classes } EOF ;
+
+  @mapping(ImportDeclaration, params=[name, wildcard])
+  ImportDeclaration ::= 'import' [ 'static' ] QualifiedName @name [ ( '.' '*' ) @wildcard ] ';' ;
+
+  QualifiedName ::= IDENT { '.' IDENT } ;
+
+  @mapping(ClassDeclaration, params=[modifiers, name, members])
+  ClassDeclaration ::= { Modifier @modifiers } 'class' IDENT @name '{' { Member @members } '}' ;
+
+  // A rule body that is a bare top-level choice is not re-entered after the first iteration
+  // of a capturing repetition by the pinned ubnfc; the parenthesised choice is.
+  Modifier ::= ( 'public' | 'private' | 'protected' | 'static' | 'final' | Annotation ) ;
+
+  Annotation ::= '@' QualifiedName ;
+
+  Member ::= ( MethodDeclaration | ConstructorDeclaration | FieldDeclaration ) ;
+
+  @mapping(MethodDeclaration, params=[modifiers, type, name, parameters, throws, body])
+  MethodDeclaration ::= { Modifier @modifiers } ( 'void' | TypeRef ) @type IDENT @name
+      '(' [ Parameter @parameters { ',' Parameter @parameters } ] ')'
+      [ 'throws' ( QualifiedName { ',' QualifiedName } ) @throws ] Block @body ;
+
+  @mapping(ConstructorDeclaration, params=[modifiers, name, body])
+  ConstructorDeclaration ::= { Modifier @modifiers } IDENT @name '(' [ Parameter { ',' Parameter } ] ')' Block @body ;
+
+  @mapping(FieldDeclaration, params=[modifiers, type, name, value])
+  FieldDeclaration ::= { Modifier @modifiers } TypeRef @type IDENT @name [ '=' Expression @value ] ';' ;
+
+  @mapping(Parameter, params=[final, type, name])
+  Parameter ::= [ 'final' @final ] TypeRef @type IDENT @name ;
+
+  @mapping(TypeRef, params=[name, dims])
+  TypeRef ::= ( PrimitiveType | QualifiedName ) @name { ( '[' ']' ) @dims } ;
+
+  PrimitiveType ::= 'boolean' | 'byte' | 'short' | 'char' | 'int' | 'long' | 'float' | 'double' ;
+
+  // ── statements ──────────────────────────────────────────────────────────
+
+  @mapping(Block, params=[statements])
+  Block ::= '{' { Statement @statements } '}' ;
+
+  Statement ::= ( Block | IfStatement | ReturnStatement | ThrowStatement | LocalVariable
+                | ExpressionStatement | EmptyStatement ) ;
+
+  @mapping(IfStatement, params=[condition, then, otherwise])
+  IfStatement ::= 'if' '(' Expression @condition ')' Statement @then [ 'else' Statement @otherwise ] ;
+
+  @mapping(ReturnStatement, params=[keyword, value])
+  ReturnStatement ::= 'return' @keyword [ Expression @value ] ';' ;
+
+  @mapping(ThrowStatement, params=[value])
+  ThrowStatement ::= 'throw' Expression @value ';' ;
+
+  @mapping(LocalVariable, params=[final, type, name, value])
+  LocalVariable ::= [ 'final' @final ] ( 'var' | TypeRef ) @type IDENT @name [ '=' Expression @value ] ';' ;
+
+  @mapping(ExpressionStatement, params=[expression])
+  ExpressionStatement ::= Expression @expression ';' ;
+
+  @mapping(EmptyStatement, params=[semicolon])
+  EmptyStatement ::= ';' @semicolon ;
+
+  // ── expressions (Java precedence, highest last) ─────────────────────────
+
+  Expression ::= Lambda | Assignment | Conditional ;
+
+  @mapping(Lambda, params=[parameter, body])
+  Lambda ::= ( IDENT @parameter | '(' IDENT @parameter ')' ) '->' Expression @body ;
+
+  @mapping(Assignment, params=[target, op, value])
+  Assignment ::= Postfix @target AssignOp @op Expression @value ;
+
+  AssignOp ::= '=' | '+=' | '-=' | '*=' | '/=' | '%=' ;
+
+  @mapping(Conditional, params=[condition, then, otherwise])
+  Conditional ::= OrExpression @condition [ '?' Expression @then ':' Conditional @otherwise ] ;
+
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=1)
+  OrExpression ::= AndExpression @left { '||' @op AndExpression @right } ;
+
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=2)
+  AndExpression ::= Equality @left { '&&' @op Equality @right } ;
+
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=3)
+  Equality ::= Relational @left { ( '==' | '!=' ) @op Relational @right } ;
+
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=4)
+  Relational ::= Additive @left { ( '<=' | '>=' | '<' | '>' ) @op Additive @right } ;
+
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=5)
+  Additive ::= Multiplicative @left { ( '+' | '-' ) @op Multiplicative @right } ;
+
+  @mapping(BinaryExpr, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=6)
+  Multiplicative ::= Unary @left { ( '*' | '/' | '%' ) @op Unary @right } ;
+
+  Unary ::= PrefixExpression | Cast | Postfix ;
+
+  @mapping(PrefixExpression, params=[op, operand])
+  PrefixExpression ::= ( '++' | '--' | '!' | '-' | '+' ) @op Unary @operand ;
+
+  @mapping(Cast, params=[type, value])
+  Cast ::= '(' PrimitiveType @type ')' Unary @value ;
+
+  @mapping(Postfix, params=[primary, selectors, suffix])
+  Postfix ::= Primary @primary { Selector @selectors } [ ( '++' | '--' ) @suffix ] ;
+
+  @mapping(Selector, params=[name, arguments])
+  Selector ::= '.' IDENT @name [ Arguments @arguments ] ;
+
+  @mapping(Arguments, params=[values])
+  Arguments ::= '(' [ Expression @values { ',' Expression @values } ] ')' ;
+
+  Primary ::= Literal | ThisRef | NewObject | Call | NameRef | Parenthesized ;
+
+  @mapping(Parenthesized, params=[value])
+  Parenthesized ::= '(' Expression @value ')' ;
+
+  @mapping(ThisRef, params=[keyword])
+  ThisRef ::= 'this' @keyword ;
+
+  @mapping(NewObject, params=[type, arguments])
+  NewObject ::= 'new' QualifiedName @type Arguments @arguments ;
+
+  @mapping(Call, params=[name, arguments])
+  Call ::= IDENT @name Arguments @arguments ;
+
+  @mapping(NameRef, params=[name])
+  NameRef ::= IDENT @name ;
+
+  Literal ::= TextBlockLiteral | StringLiteral | CharLiteral | NumberLiteral | BooleanLiteral | NullLiteral ;
+
+  @mapping(TextBlockLiteral, params=[text])
+  TextBlockLiteral ::= TEXT_BLOCK @text ;
+
+  @mapping(StringLiteral, params=[text])
+  StringLiteral ::= STRING @text ;
+
+  @mapping(CharLiteral, params=[text])
+  CharLiteral ::= CHARACTER @text ;
+
+  @mapping(NumberLiteral, params=[text])
+  NumberLiteral ::= NUMBER @text ;
+
+  @mapping(BooleanLiteral, params=[text])
+  BooleanLiteral ::= ( 'true' | 'false' ) @text ;
+
+  @mapping(NullLiteral, params=[text])
+  NullLiteral ::= 'null' @text ;
+}

@@ -3,6 +3,9 @@
 #   rust/tinyexpression-rs/src/generated/ubnfc               the P4 formula grammar
 #   rust/tinyexpression-rs/src/generated/ubnfc_formula_info  the FormulaInfo document grammar
 #                                                            (grammar/formula-info.ubnf, #180)
+#   rust/tinyexpression-aot/src/generated/java_body          the Java body grammar of the AOT
+#                                                            translator (grammar/java-body.ubnf,
+#                                                            #264)
 #
 #   regenerate-ubnfc.sh --check    compare the vendored tree with a fresh generation (default)
 #   regenerate-ubnfc.sh --write    overwrite the vendored tree
@@ -15,7 +18,8 @@
 # The FormulaInfo grammar has no extern tokens, so its pipeline is just
 #   ubnfc ir --grammar grammar/formula-info.ubnf ; ubnfc-rust --ir ... --no-emit-driver
 # with the generator's Cargo.toml dropped (step 1 below). Its SHA-256 manifest is
-# rust/ubnfc-formula-info-vendored.sha256.
+# rust/ubnfc-formula-info-vendored.sha256. The Java body grammar (java_body_* keys) is
+# generated the same way into the AOT crate; its manifest is rust/ubnfc-java-body-vendored.sha256.
 #
 # The pipeline is exactly ubnfc's own two steps:
 #   ubnfc      ir   --grammar <P4 grammar> --extern-first-chars <ubnfc>/scanners/first-chars.json
@@ -47,6 +51,8 @@ pin="$rust_dir/ubnfc-pin.txt"
 manifest="$rust_dir/ubnfc-vendored.sha256"
 vendored_fi="$rust_dir/tinyexpression-rs/src/generated/ubnfc_formula_info"
 manifest_fi="$rust_dir/ubnfc-formula-info-vendored.sha256"
+vendored_jb="$rust_dir/tinyexpression-aot/src/generated/java_body"
+manifest_jb="$rust_dir/ubnfc-java-body-vendored.sha256"
 mode=${1:---check}
 case "$mode" in --check|--write) ;; *) echo "usage: $0 [--check|--write]" >&2; exit 2 ;; esac
 
@@ -60,6 +66,8 @@ scanners_rel=$(value scanners)
 scanners_sha=$(value scanners_sha256)
 fi_grammar_rel=$(value formula_info_grammar)
 fi_grammar_sha=$(value formula_info_grammar_sha256)
+jb_grammar_rel=$(value java_body_grammar)
+jb_grammar_sha=$(value java_body_grammar_sha256)
 ubnfc_dir=${UBNFC_DIR:-"$repo_dir/../ubnfc"}
 
 test -d "$ubnfc_dir" || {
@@ -78,7 +86,7 @@ export CARGO_TARGET_DIR="$work/target"
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 grammar_manifest() {
-  (cd "$repo_dir" && { find "$(dirname "$grammar_rel")" -type f \( -name '*.ubnf' -o -name '*.json' \); echo "$fi_grammar_rel"; echo scripts/prepare-ubnfc-layout.py; } |
+  (cd "$repo_dir" && { find "$(dirname "$grammar_rel")" -type f \( -name '*.ubnf' -o -name '*.json' \); echo "$fi_grammar_rel"; echo "$jb_grammar_rel"; echo scripts/prepare-ubnfc-layout.py; } |
     LC_ALL=C sort -u | while IFS= read -r f; do echo "$(sha "$f") $f"; done)
 }
 
@@ -96,6 +104,7 @@ check_sha "$repo_dir/$grammar_rel" "$grammar_sha"
 check_sha "$ubnfc_dir/$scanners_rel" "$scanners_sha"
 check_sha "$ubnfc_dir/${scanners_rel%.rs}_tests.rs" "$(value scanners_tests_sha256)"
 check_sha "$repo_dir/$fi_grammar_rel" "$fi_grammar_sha"
+check_sha "$repo_dir/$jb_grammar_rel" "$jb_grammar_sha"
 if [[ "$mode" == --check ]]; then
   diff <(sed -n 's/^grammar_file //p' "$pin") <(grammar_manifest)
 fi
@@ -161,6 +170,14 @@ check_sha "$work/formula-info.ir.json" "$(value formula_info_ir_sha256)"
   --ir "$work/formula-info.ir.json" --out "$work/generated-formula-info" --no-emit-driver >/dev/null)
 rm -f "$work/generated-formula-info/Cargo.toml"
 
+# The Java body grammar of the AOT translator (#264): the same pipeline as FormulaInfo.
+(cd "$ubnfc_dir" && cargo run -q --offline -p ubnfc-front --bin ubnfc -- \
+  ir --grammar "$repo_dir/$jb_grammar_rel" --out "$work/java-body.ir.json" >/dev/null)
+check_sha "$work/java-body.ir.json" "$(value java_body_ir_sha256)"
+(cd "$ubnfc_dir" && cargo run -q --offline -p ubnfc-rust --bin ubnfc-rust -- \
+  --ir "$work/java-body.ir.json" --out "$work/generated-java-body" --no-emit-driver >/dev/null)
+rm -f "$work/generated-java-body/Cargo.toml"
+
 case "$mode" in
   --check)
     # Every comparison runs and reports; any difference fails the check.
@@ -173,6 +190,10 @@ case "$mode" in
       echo "vendored ubnfc FormulaInfo parser: byte-identical" || status=1
     (cd "$vendored_fi" && find . -type f | LC_ALL=C sort | xargs sha256sum) |
       diff - "$manifest_fi" && echo "vendored FormulaInfo manifest: up to date" || status=1
+    diff -r "$work/generated-java-body" "$vendored_jb" &&
+      echo "vendored ubnfc Java body parser: byte-identical" || status=1
+    (cd "$vendored_jb" && find . -type f | LC_ALL=C sort | xargs sha256sum) |
+      diff - "$manifest_jb" && echo "vendored Java body manifest: up to date" || status=1
     exit "$status"
     ;;
   --write)
@@ -194,6 +215,10 @@ PY
     cp -r "$work/generated-formula-info" "$vendored_fi"
     (cd "$vendored_fi" && find . -type f | LC_ALL=C sort | xargs sha256sum) > "$manifest_fi"
     echo "vendored ubnfc FormulaInfo parser: updated"
+    rm -rf "$vendored_jb"
+    cp -r "$work/generated-java-body" "$vendored_jb"
+    (cd "$vendored_jb" && find . -type f | LC_ALL=C sort | xargs sha256sum) > "$manifest_jb"
+    echo "vendored ubnfc Java body parser: updated"
     {
       echo '# Generated by rust/scripts/regenerate-ubnfc.sh --write; do not edit hashes by hand.'
       echo "ubnfc_commit=$ubnfc_commit"
@@ -207,6 +232,9 @@ PY
       echo "formula_info_grammar=$fi_grammar_rel"
       echo "formula_info_grammar_sha256=$(sha "$repo_dir/$fi_grammar_rel")"
       echo "formula_info_ir_sha256=$(sha "$work/formula-info.ir.json")"
+      echo "java_body_grammar=$jb_grammar_rel"
+      echo "java_body_grammar_sha256=$(sha "$repo_dir/$jb_grammar_rel")"
+      echo "java_body_ir_sha256=$(sha "$work/java-body.ir.json")"
     } > "$pin"
     ;;
   *)

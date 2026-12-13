@@ -1,0 +1,232 @@
+[
+ {
+  "name": "int-overflow",
+  "formula": "import TranslatedSemantics#overflow as overflow; external returning as number overflow(1)",
+  "text": "-2.1474836E9"
+ },
+ {
+  "name": "int-division-truncates",
+  "formula": "import TranslatedSemantics#divide as divide; external returning as number divide(7, -2)",
+  "text": "-3.0"
+ },
+ {
+  "name": "int-division-by-zero",
+  "formula": "import TranslatedSemantics#divide as divide; external returning as number divide(1, 0)",
+  "error": "UnsupportedOperationException"
+ },
+ {
+  "name": "int-remainder-sign",
+  "formula": "import TranslatedSemantics#remainder as remainder; external returning as number remainder(-7, 2)",
+  "text": "-1.0"
+ },
+ {
+  "name": "field-state",
+  "formula": "import TranslatedSemantics#accumulate as accumulate; (external returning as number accumulate(5)) + (external returning as number accumulate(5))",
+  "text": "35.0"
+ },
+ {
+  "name": "float-arithmetic",
+  "formula": "import TranslatedSemantics#floatMath as floatMath; external returning as number floatMath(1, 3)",
+  "text": "0.43333334"
+ },
+ {
+  "name": "double-remainder",
+  "formula": "import TranslatedSemantics#doubleMath as doubleMath; external returning as number doubleMath($v)",
+  "request": {
+   "resultType": "double",
+   "numberType": "double",
+   "variables": [
+    {
+     "name": "v",
+     "type": "double",
+     "value": "1.25"
+    }
+   ]
+  },
+  "text": "1.25"
+ },
+ {
+  "name": "double-to-int-saturates",
+  "formula": "import TranslatedSemantics#narrow as narrow; external returning as number narrow(39000000000)",
+  "text": "2.1474836E9"
+ },
+ {
+  "name": "float-to-byte-through-int",
+  "formula": "import TranslatedSemantics#narrowByte as narrowByte; external returning as number narrowByte(300.5)",
+  "text": "44.0"
+ },
+ {
+  "name": "byte-compound-assignment",
+  "formula": "import TranslatedSemantics#shrink as shrink; external returning as number shrink(-126)",
+  "text": "127.0"
+ },
+ {
+  "name": "long-wrapping",
+  "formula": "import TranslatedSemantics#longMath as longMath; external returning as number longMath($v)",
+  "request": {
+   "resultType": "long",
+   "numberType": "long",
+   "variables": [
+    {
+     "name": "v",
+     "type": "long",
+     "value": "9007199254740993"
+    }
+   ]
+  },
+  "text": "-4551638022395781120"
+ },
+ {
+  "name": "mixed-promotion",
+  "formula": "import TranslatedSemantics#mixed as mixed; external returning as number mixed(7, 9, 3)",
+  "text": "8.5"
+ },
+ {
+  "name": "char-arithmetic",
+  "formula": "import TranslatedSemantics#letters as letters; external returning as number letters('ab')",
+  "text": "660299.0"
+ },
+ {
+  "name": "string-conversion",
+  "formula": "import TranslatedSemantics#describe as describe; external returning as string describe(1.5, 2.5, 3, 'true')",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "f=1.5,d=2.5,i=3,b=true,Bnullnull"
+ },
+ {
+  "name": "text-block",
+  "formula": "import TranslatedSemantics#block as block; external returning as string block()",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "first\n  second\tline\nthird joined \n"
+ },
+ {
+  "name": "if-else-negative",
+  "formula": "import TranslatedSemantics#classify as classify; external returning as string classify(-1)",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "negative1.5"
+ },
+ {
+  "name": "if-else-zero",
+  "formula": "import TranslatedSemantics#classify as classify; external returning as string classify(0)",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "zero2.0"
+ },
+ {
+  "name": "conditional-large",
+  "formula": "import TranslatedSemantics#classify as classify; external returning as string classify(101)",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "large1.5"
+ },
+ {
+  "name": "conditional-small",
+  "formula": "import TranslatedSemantics#classify as classify; external returning as string classify(4)",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "small2.0"
+ },
+ {
+  "name": "null-field-concat",
+  "formula": "import TranslatedSemantics#label as label; external returning as string label('a')",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "a"
+ },
+ {
+  "name": "null-field-member",
+  "formula": "import TranslatedSemantics#labelLength as labelLength; external returning as number labelLength()",
+  "error": "UnsupportedOperationException"
+ },
+ {
+  "name": "string-equals-true",
+  "formula": "import TranslatedSemantics#same as same; if(external returning as boolean same('ab', 'ab')){1}else{0}",
+  "text": "1.0"
+ },
+ {
+  "name": "string-equals-empty",
+  "formula": "import TranslatedSemantics#same as same; if(external returning as boolean same('', '')){1}else{0}",
+  "text": "0.0"
+ },
+ {
+  "name": "utf16-length",
+  "formula": "import TranslatedSemantics#units as units; external returning as number units('😀a')",
+  "text": "3.0"
+ },
+ {
+  "name": "any-match",
+  "formula": "import TranslatedSemantics#anyDigit as anyDigit; if(external returning as boolean anyDigit('a1')){1}else{0}",
+  "text": "1.0"
+ },
+ {
+  "name": "none-match",
+  "formula": "import TranslatedSemantics#noSpace as noSpace; if(external returning as boolean noSpace('a b')){1}else{0}",
+  "text": "0.0"
+ },
+ {
+  "name": "context-number",
+  "formula": "import TranslatedSemantics#fromContext as fromContext; var $x as number set 4; external returning as number fromContext(1)",
+  "text": "8.0"
+ },
+ {
+  "name": "context-absent",
+  "formula": "import TranslatedSemantics#fromContext as fromContext; external returning as number fromContext(3)",
+  "text": "3.0"
+ },
+ {
+  "name": "context-boolean-default",
+  "formula": "import TranslatedSemantics#flag as flag; external returning as string flag()",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "flag=false"
+ },
+ {
+  "name": "optional-empty-get",
+  "formula": "import TranslatedSemantics#missing as missing; external returning as number missing()",
+  "error": "UnsupportedOperationException"
+ },
+ {
+  "name": "boxed-int",
+  "formula": "import TranslatedSemantics#boxed as boxed; external returning as object boxed(5)",
+  "request": {
+   "resultType": "object"
+  },
+  "text": "5"
+ },
+ {
+  "name": "boxed-string",
+  "formula": "import TranslatedSemantics#boxed as boxed; external returning as object boxed(-1)",
+  "request": {
+   "resultType": "object"
+  },
+  "text": "non-positive"
+ },
+ {
+  "name": "object-to-string",
+  "formula": "import TranslatedSemantics#objectText as objectText; external returning as string objectText(12)",
+  "request": {
+   "resultType": "string"
+  },
+  "text": "12.0"
+ },
+ {
+  "name": "thrown-exception",
+  "formula": "import TranslatedSemantics#check as check; external returning as number check(-1)",
+  "error": "UnsupportedOperationException"
+ },
+ {
+  "name": "no-exception",
+  "formula": "import TranslatedSemantics#check as check; external returning as number check(2)",
+  "text": "2.0"
+ }
+]

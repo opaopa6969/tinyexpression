@@ -27,9 +27,25 @@ public class NativeBindingConformanceTest {
   public void realJavaCodeMatchesSharedNativeOracle() throws Exception {
     String blocks = "````java:NativeDemo\n" + resource("NativeDemo.java") + "````\n"
         + "```java:NativeSecond\n" + resource("NativeSecond.java") + "```\n";
+    assertOracle(blocks, "cases.json");
+  }
+
+  /**
+   * The Java to Rust translation range (issue #264): Java runs the body that
+   * {@code tinyexpression-aot build --translate-java} translates in
+   * rust/tinyexpression-aot/tests/java_translation.rs, against the same oracle.
+   */
+  @Test
+  public void translationRangeJavaMatchesSharedOracle() throws Exception {
+    String blocks = "```java:TranslatedSemantics\n"
+        + resource("translation/TranslatedSemantics.java") + "```\n";
+    assertOracle(blocks, "translation/cases.json");
+  }
+
+  private static void assertOracle(String blocks, String cases) throws Exception {
     var failures = new java.util.ArrayList<String>();
     try (var service = EvalContextService.builder().codeBlockPolicy(CodeBlockExecutionPolicy.ALLOW).build()) {
-      for (JsonNode row : JSON.readTree(resource("cases.json"))) {
+      for (JsonNode row : JSON.readTree(resource(cases))) {
         ObjectNode request = row.has("request") ? (ObjectNode) row.get("request").deepCopy() : JSON.createObjectNode();
         request.put("formula", blocks + row.get("formula").asText());
         JsonNode actual = JSON.readTree(service.evalContext(request.toString()));

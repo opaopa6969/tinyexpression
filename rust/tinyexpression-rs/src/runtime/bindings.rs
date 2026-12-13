@@ -311,6 +311,9 @@ pub struct CompiledBlock {
 
 /// Owns the exact source and its linked functions. Normal `Program::new` continues
 /// to reject Rust blocks; only this verified, explicit linked-code path accepts them.
+/// A ```` ```java:Class ```` block links like a Rust block: its registration code is the Rust
+/// translation `tinyexpression-aot build --translate-java` compiled from exactly that body
+/// (issue #264).
 pub struct LinkedCode {
     source: String,
     pub(crate) registry: Registry,
@@ -319,8 +322,15 @@ impl LinkedCode {
     pub fn new(source: &str, compiled: &[CompiledBlock]) -> Result<Self, BindingError> {
         let blocks =
             code_blocks::parse(source).map_err(|e| BindingError::new("CB007", e.to_string()))?;
-        if let Some(error) =
-            code_blocks::preflight(&blocks, code_blocks::Target::Rust, true).first()
+        let linked_java = |e: &code_blocks::BlockDiagnostic| {
+            e.code == "CB003"
+                && blocks
+                    .iter()
+                    .any(|b| b.name_span == e.span && b.scheme.eq_ignore_ascii_case("java"))
+        };
+        if let Some(error) = code_blocks::preflight(&blocks, code_blocks::Target::Rust, true)
+            .iter()
+            .find(|e| !linked_java(e))
         {
             return Err(BindingError {
                 code: error.code,

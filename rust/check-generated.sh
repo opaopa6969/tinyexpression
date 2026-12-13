@@ -5,7 +5,8 @@
 # unlaxer-runtime generator, so this script no longer takes an unlaxer-parser checkout and
 # rust/unlaxer-revision.txt is gone. It now checks:
 #   1. src/generated/ubnfc/ and src/generated/ubnfc_formula_info/ (issue #180) against a fresh
-#      ubnfc generation at the pin in rust/ubnfc-pin.txt
+#      ubnfc generation at the pin (and, since issue #264, the AOT translator's Java body parser
+#      rust/tinyexpression-aot/src/generated/java_body/) in rust/ubnfc-pin.txt
 #      (rust/scripts/regenerate-ubnfc.sh --check; the ubnfc checkout is $UBNFC_DIR or
 #      ../ubnfc next to this repository). Where no ubnfc checkout exists (CI: the ubnfc
 #      repository is private) the vendored files are checked against the SHA-256 manifest
@@ -37,6 +38,10 @@ else
     find . -type f | LC_ALL=C sort | xargs sha256sum) |
     diff - "$script_dir/ubnfc-formula-info-vendored.sha256"
   echo "vendored FormulaInfo manifest: matches"
+  (cd "$script_dir/tinyexpression-aot/src/generated/java_body" &&
+    find . -type f | LC_ALL=C sort | xargs sha256sum) |
+    diff - "$script_dir/ubnfc-java-body-vendored.sha256"
+  echo "vendored Java body manifest: matches"
 fi
 python3 "$script_dir/scripts/generate-compat.py" --check
 # The pin that `tinyexpression --version` and te_version() report (issue #181).
