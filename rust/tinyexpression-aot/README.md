@@ -37,6 +37,22 @@ CI / release の CLI archive には `greeting.tiny` も同梱する。
 | `tinyexpression-aot build` | 明示許可を検査してから Rust 本文と runtime を compile/link |
 | 生成された `program` | 固定ソースとネイティブ本文を持つ実行物。DSL は既存 typed-AST 評価器で実行 |
 
+## FormulaInfo 文書（#263 段 1）
+
+FormulaInfo の文書（複数の式と `dependsOn`）を一つの実行ファイルにする。Rust 本文を含まないので
+許可は `--allow-compiler`（コンパイラの起動の許可）で、`--allow-rust-code` とは別。
+
+```sh
+rust/target/release/tinyexpression-aot check-document formulaInfo.txt
+rust/target/release/tinyexpression-aot build-document --allow-compiler --out /tmp/fi-program formulaInfo.txt
+printf '%s' '{"calculators":["base"]}' | /tmp/fi-program/program
+```
+
+`check-document` はコンパイラを起動しない。読み込めない文書（未知の `dependsOn` や組み立てられない式を
+含む、`FI001`）と `dependsOn` の循環（`FI002`）は、build のときに位置付きの診断で断る。
+実行ファイルは `run-context` の要求（`document` を除く）を読み、`--jsonl` で 1 行ずつ処理できる。
+詳細は [FormulaInfo 文書の AOT](https://github.com/opaopa6969/tinyexpression/blob/master/docs/formula-info-aot.md)。
+
 これは **DSL 全式の機械語 lowering ではない**。式の parse を実行時に省くものでもない。
 詳細・Java 対応表・診断・再現情報・未対応事項は
 [AOT 契約](https://github.com/opaopa6969/tinyexpression/blob/master/docs/rust-codeblock-aot.md) を参照。

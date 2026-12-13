@@ -9,10 +9,14 @@ use std::{
 };
 use tinyexpression_rs::{
     code_blocks::{self, CodeBlock, Target},
+    formula_info::{self, LoadedFormula, LoaderOptions},
+    formula_info_span,
     runtime::bindings::BINDING_ABI,
 };
 
 pub const FORMAT: &str = "tinyexpression-rust-aot-v1";
+/// The manifest format of a FormulaInfo document program (issue #263, stage 1).
+pub const DOCUMENT_FORMAT: &str = "tinyexpression-formula-info-aot-v1";
 
 #[derive(Debug)]
 pub struct BuildError {
@@ -42,7 +46,11 @@ impl From<std::io::Error> for BuildError {
 
 #[derive(Clone, Debug)]
 pub struct BuildOptions {
+    /// Trusts the Rust code blocks of a source build (`build --allow-rust-code`).
     pub allow_rust_code: bool,
+    /// Permits a FormulaInfo document build to run the compiler
+    /// (`build-document --allow-compiler`). Checking a document never needs it.
+    pub allow_compiler: bool,
     pub rustc: PathBuf,
     pub target: Option<String>,
     pub opt_level: u8,
@@ -51,6 +59,7 @@ impl Default for BuildOptions {
     fn default() -> Self {
         Self {
             allow_rust_code: false,
+            allow_compiler: false,
             rustc: "rustc".into(),
             target: None,
             opt_level: 1,
@@ -104,6 +113,39 @@ impl Builder {
                 "AOT build requires explicit host permission",
             ));
         }
+        self.emit(Input::Source { source, blocks }, destination)
+    }
+
+    /// Builds a FormulaInfo document (every formula and its `dependsOn`) into one program
+    /// (issue #263, stage 1). [`check_document`] runs first, without the compiler; the compiler
+    /// runs only with [`BuildOptions::allow_compiler`]. The program embeds the document and
+    /// the loader options, loads the document once at start and evaluates `run-context`
+    /// requests with the typed-AST evaluator (see `tinyexpression_rs::api::DocumentProgram`).
+    pub fn build_document(
+        &mut self,
+        document: &str,
+        options: &LoaderOptions,
+        destination: &Path,
+    ) -> Result<Artifact, BuildError> {
+        let plan = check_document(document, options)?;
+        if !self.options.allow_compiler {
+            return Err(BuildError::one(
+                "FI003",
+                "permission",
+                "document build requires explicit permission to run the compiler (--allow-compiler)",
+            ));
+        }
+        self.emit(
+            Input::Document {
+                document,
+                options,
+                plan,
+            },
+            destination,
+        )
+    }
+
+    fn emit(&mut self, input: Input<'_>, destination: &Path) -> Result<Artifact, BuildError> {
         if self.options.opt_level > 3 {
             return Err(BuildError::one(
                 "CB104",
@@ -158,29 +200,72 @@ impl Builder {
             .to_string()
             .as_bytes(),
         );
-        let mut manifest = json!({
-            "format":FORMAT,"bindingAbi":BINDING_ABI,"status":"building",
-            "sourceSha256":digest(source.as_bytes()),"runtimeSha256":runtime_id,
-            "runtimeVersion":tinyexpression_rs::api::VERSION,"ubnfcCommit":tinyexpression_rs::api::UBNFC_COMMIT,
-            "grammarSha256":tinyexpression_rs::api::GRAMMAR_SHA256,
-            "builderVersion":env!("CARGO_PKG_VERSION"),"builderSourceSha256":digest(include_str!("lib.rs").as_bytes()),
-            "rustc":version,"target":target,"optLevel":self.options.opt_level,
-            "runtimeDependencies":[],"runtimeFiles":inventory,
-            "builderDependencies":{"sha2":"0.10.9","serde_json":"1.0.151"},
-            "builderLockSha256":digest(include_bytes!(concat!(env!("OUT_DIR"), "/builder.lock")))
-        });
+        let mut manifest = match &input {
+            Input::Source { source, .. } => json!({
+                "format":FORMAT,"bindingAbi":BINDING_ABI,"status":"building",
+                "sourceSha256":digest(source.as_bytes()),
+            }),
+            Input::Document {
+                document,
+                options,
+                plan,
+            } => json!({
+                "format":DOCUMENT_FORMAT,"status":"building",
+                "documentSha256":digest(document.as_bytes()),
+                "loaderOptions":loader_options_json(options),
+                "formulas":plan.formulas,"executionOrder":plan.order,
+                // Stage 1 of #263: the program parses the embedded formulas at start and
+                // evaluates them with the typed-AST evaluator. No other evaluator exists in it.
+                "evaluation":"typed-ast-evaluator",
+            }),
+        };
+        for (key, value) in [
+            ("runtimeSha256", json!(runtime_id)),
+            ("runtimeVersion", json!(tinyexpression_rs::api::VERSION)),
+            ("ubnfcCommit", json!(tinyexpression_rs::api::UBNFC_COMMIT)),
+            (
+                "grammarSha256",
+                json!(tinyexpression_rs::api::GRAMMAR_SHA256),
+            ),
+            ("builderVersion", json!(env!("CARGO_PKG_VERSION"))),
+            (
+                "builderSourceSha256",
+                json!(digest(include_str!("lib.rs").as_bytes())),
+            ),
+            ("rustc", json!(version)),
+            ("target", json!(target)),
+            ("optLevel", json!(self.options.opt_level)),
+            ("runtimeDependencies", json!([])),
+            ("runtimeFiles", json!(inventory)),
+            (
+                "builderDependencies",
+                json!({"sha2":"0.10.9","serde_json":"1.0.151"}),
+            ),
+            (
+                "builderLockSha256",
+                json!(digest(include_bytes!(concat!(
+                    env!("OUT_DIR"),
+                    "/builder.lock"
+                )))),
+            ),
+        ] {
+            manifest[key] = value;
+        }
         let build_id = digest(manifest.to_string().as_bytes());
         manifest["buildId"] = json!(build_id);
         // Exact fresh destination, never overwrite/clean a caller's existing directory.
         fs::create_dir(destination)?;
         let out = fs::canonicalize(destination)?;
-        fs::write(out.join("source.tiny"), source)?;
+        match &input {
+            Input::Source { source, .. } => fs::write(out.join("source.tiny"), source)?,
+            Input::Document { document, .. } => fs::write(out.join("document.fi"), document)?,
+        }
         fs::write(
             out.join("builder.lock"),
             include_bytes!(concat!(env!("OUT_DIR"), "/builder.lock")),
         )?;
         fs::write(out.join("building.json"), manifest.to_string())?;
-        let result = self.compile(source, &blocks, &out, &target, &runtime_key, &mut manifest);
+        let result = self.compile(&input, &out, &target, &runtime_key, &mut manifest);
         match result {
             Ok(binary) => {
                 manifest["status"] = json!("complete");
@@ -217,13 +302,17 @@ impl Builder {
 
     fn compile(
         &mut self,
-        source: &str,
-        blocks: &[CodeBlock],
+        input: &Input<'_>,
         out: &Path,
         target: &str,
         runtime_key: &str,
         manifest: &mut Value,
     ) -> Result<PathBuf, BuildError> {
+        let no_blocks = Vec::new();
+        let blocks = match input {
+            Input::Source { blocks, .. } => blocks,
+            Input::Document { .. } => &no_blocks,
+        };
         for (path, body) in tinyexpression_rs::runtime_bundle::FILES {
             let path = out.join("runtime").join(path);
             fs::create_dir_all(path.parent().unwrap())?;
@@ -259,24 +348,15 @@ impl Builder {
             });
             manifest["runtimeCacheHit"] = json!(false);
         }
-        fs::create_dir(out.join("blocks"))?;
-        let mut generated =
-            String::from("use tinyexpression_rs::runtime::bindings::{LinkedCode,CompiledBlock};\n");
-        for (i, block) in blocks.iter().enumerate() {
-            fs::write(out.join(format!("blocks/block_{i}.rs")), &block.body)?;
-            generated.push_str(&format!("#[path=\"blocks/block_{i}.rs\"] mod block_{i};\n"));
-        }
-        generated.push_str(&format!(
-            "const SOURCE: &str = {source:?};\nfn main() {{\nlet declarations = [\n"
-        ));
-        let mut wrapper_spans = vec![];
-        for (i, block) in blocks.iter().enumerate() {
-            let start = generated.len();
-            generated.push_str(&format!("CompiledBlock {{ identifier: {:?}, body: {:?}, register: block_{i}::register }},\n", block.identifier, block.body));
-            wrapper_spans.push((start, generated.len(), block.name_span));
-        }
-        generated.push_str("] ;\nlet mut linked = match LinkedCode::new(SOURCE, &declarations) {\nOk(v)=>v, Err(e)=>{println!(\"{}\", e.canonical_json());std::process::exit(4)}};\n");
-        generated.push_str("use std::io::Read;\nlet mut input=String::new();\nif let Err(e)=std::io::stdin().read_to_string(&mut input){eprintln!(\"{e}\");std::process::exit(6)}\nif input.trim().is_empty(){input=\"{}\".into();}\nlet response=linked.evaluate_request(&input);\nprintln!(\"{}\",response.json);\nstd::process::exit(i32::from(response.exit_code));\n}\n");
+        let (generated, wrapper_spans) = match input {
+            Input::Source { source, blocks } => {
+                fs::create_dir(out.join("blocks"))?;
+                source_main(source, blocks, out)?
+            }
+            Input::Document {
+                document, options, ..
+            } => (document_main(document, options), vec![]),
+        };
         fs::write(out.join("main.rs"), generated)?;
         let output = self
             .rustc(out, target)
@@ -300,6 +380,240 @@ impl Builder {
         fs::rename(out.join("program.building"), &binary)?;
         Ok(binary)
     }
+}
+
+enum Input<'a> {
+    Source {
+        source: &'a str,
+        blocks: Vec<CodeBlock>,
+    },
+    Document {
+        document: &'a str,
+        options: &'a LoaderOptions,
+        plan: DocumentPlan,
+    },
+}
+
+type WrapperSpans = Vec<(usize, usize, tinyexpression_rs::Span)>;
+
+/// The `main.rs` of a source build: the Rust bodies as modules, linked to the exact source.
+fn source_main(
+    source: &str,
+    blocks: &[CodeBlock],
+    out: &Path,
+) -> Result<(String, WrapperSpans), BuildError> {
+    let mut generated =
+        String::from("use tinyexpression_rs::runtime::bindings::{LinkedCode,CompiledBlock};\n");
+    for (i, block) in blocks.iter().enumerate() {
+        fs::write(out.join(format!("blocks/block_{i}.rs")), &block.body)?;
+        generated.push_str(&format!("#[path=\"blocks/block_{i}.rs\"] mod block_{i};\n"));
+    }
+    generated.push_str(&format!(
+        "const SOURCE: &str = {source:?};\nfn main() {{\nlet declarations = [\n"
+    ));
+    let mut wrapper_spans = vec![];
+    for (i, block) in blocks.iter().enumerate() {
+        let start = generated.len();
+        generated.push_str(&format!(
+            "CompiledBlock {{ identifier: {:?}, body: {:?}, register: block_{i}::register }},\n",
+            block.identifier, block.body
+        ));
+        wrapper_spans.push((start, generated.len(), block.name_span));
+    }
+    generated.push_str("] ;\nlet mut linked = match LinkedCode::new(SOURCE, &declarations) {\nOk(v)=>v, Err(e)=>{println!(\"{}\", e.canonical_json());std::process::exit(4)}};\n");
+    generated.push_str("use std::io::Read;\nlet mut input=String::new();\nif let Err(e)=std::io::stdin().read_to_string(&mut input){eprintln!(\"{e}\");std::process::exit(6)}\nif input.trim().is_empty(){input=\"{}\".into();}\nlet response=linked.evaluate_request(&input);\nprintln!(\"{}\",response.json);\nstd::process::exit(i32::from(response.exit_code));\n}\n");
+    Ok((generated, wrapper_spans))
+}
+
+/// The `main.rs` of a document build: the document and the loader options as constants, and
+/// `tinyexpression_rs::api::run_document_program` as `main`. Every value is a Rust string
+/// literal written with `{:?}`; nothing of the document becomes Rust code.
+fn document_main(document: &str, options: &LoaderOptions) -> String {
+    let optional = |value: &Option<String>| match value {
+        Some(value) => format!("Some(String::from({value:?}))"),
+        None => "None".to_owned(),
+    };
+    let additional: Vec<String> = options
+        .additional_attributes
+        .iter()
+        .map(|a| format!("String::from({a:?})"))
+        .collect();
+    format!(
+        concat!(
+            "use tinyexpression_rs::formula_info::{{ExecutionBackend, LoaderOptions}};\n",
+            "const DOCUMENT: &str = {document:?};\n",
+            "fn main() -> std::process::ExitCode {{\n",
+            "let options = LoaderOptions {{ multi_tenancy_attribute: {tenancy}, ",
+            "additional_attributes: vec![{additional}], name_attribute: {name}, ",
+            "default_backend: ExecutionBackend::{backend:?} }};\n",
+            "let arguments: Vec<String> = std::env::args().skip(1).collect();\n",
+            "let stdin = std::io::stdin();\nlet stdout = std::io::stdout();\n",
+            "let code = tinyexpression_rs::api::run_document_program(DOCUMENT, &options, ",
+            "&arguments, &mut stdin.lock(), &mut stdout.lock());\n",
+            "std::process::ExitCode::from(code)\n}}\n"
+        ),
+        document = document,
+        tenancy = optional(&options.multi_tenancy_attribute),
+        additional = additional.join(", "),
+        name = optional(&options.name_attribute),
+        backend = options.default_backend,
+    )
+}
+
+fn loader_options_json(options: &LoaderOptions) -> Value {
+    json!({
+        "multiTenancyAttribute":options.multi_tenancy_attribute,
+        "additionalAttributes":options.additional_attributes,
+        "nameAttribute":options.name_attribute,
+        "defaultBackend":options.default_backend.name(),
+    })
+}
+
+/// What [`check_document`] accepted: the formulas (for the manifest) and an execution order in
+/// which every formula comes after the formulas it `dependsOn`.
+#[derive(Clone, Debug)]
+pub struct DocumentPlan {
+    pub formulas: Vec<Value>,
+    pub order: Vec<usize>,
+}
+
+/// Checks a FormulaInfo document for a document build, without the compiler, the file system
+/// or any process (issue #263). Rejected with a diagnostic that carries the document span
+/// (code points) where it can be located:
+///
+/// - `FI001`: the document does not load (`tinyexpression_rs::formula_info::load`: syntax, the
+///   loader errors, and every formula that cannot be built, e.g. a parse error). `kind` and
+///   `javaException` are those of the `load` failure.
+/// - `FI002`: the `dependsOn` references form a cycle (including a formula that depends on
+///   itself), so no execution order exists. Java loads such a document; the builder rejects it.
+///
+/// An unknown `dependsOn` name is a load error (`FI001`, `unknown_depends_on`).
+pub fn check_document(document: &str, options: &LoaderOptions) -> Result<DocumentPlan, BuildError> {
+    let formulas = formula_info::load(document, options).map_err(|error| {
+        let mut diagnostic = json!({
+            "code":"FI001","origin":"load","kind":error.kind(),
+            "javaException":error.java_exception(),"message":error.to_string(),
+        });
+        if let Some(span) = formula_info_span::load_error_span(document, options, &error) {
+            diagnostic["span"] = json!([span.start, span.end]);
+        }
+        BuildError {
+            diagnostics: vec![diagnostic],
+        }
+    })?;
+    let order = execution_order(document, &formulas)?;
+    Ok(DocumentPlan {
+        formulas: formulas
+            .iter()
+            .map(|f| {
+                json!({
+                    "calculatorName":f.info.calculator_name,"name":f.info.name,
+                    "dependsOn":f.info.depends_on,"resultType":f.info.result_type,
+                    "numberType":f.info.number_type,
+                    "executionBackend":f.info.execution_backend.name(),
+                    "hash":f.info.hash,"formulaSpan":[f.info.formula_span.start,f.info.formula_span.end],
+                })
+            })
+            .collect(),
+        order,
+    })
+}
+
+/// The names of `dependsOn`, as the loader wires them (`String.split(",")`, blank names
+/// skipped, the name itself compared unstripped).
+fn depends_on_names(formula: &LoadedFormula) -> Vec<&str> {
+    let Some(value) = formula.info.depends_on.as_deref() else {
+        return vec![];
+    };
+    let mut parts: Vec<&str> = value.split(',').collect();
+    while parts.last() == Some(&"") {
+        parts.pop();
+    }
+    parts
+        .into_iter()
+        .filter(|name| !name.trim().is_empty())
+        .collect()
+}
+
+/// Depth-first, in document order: dependencies first. A reference to a formula still on the
+/// path closes a cycle.
+fn execution_order(document: &str, formulas: &[LoadedFormula]) -> Result<Vec<usize>, BuildError> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Mark {
+        New,
+        Active,
+        Done,
+    }
+    let edges: Vec<Vec<(usize, &str)>> = formulas
+        .iter()
+        .map(|formula| {
+            let mut targets = vec![];
+            for name in depends_on_names(formula) {
+                for (index, other) in formulas.iter().enumerate() {
+                    if other.info.calculator_name.as_deref() == Some(name) {
+                        targets.push((index, name));
+                    }
+                }
+            }
+            targets
+        })
+        .collect();
+    let mut marks = vec![Mark::New; formulas.len()];
+    let mut order = Vec::with_capacity(formulas.len());
+    for root in 0..formulas.len() {
+        if marks[root] != Mark::New {
+            continue;
+        }
+        // (node, next edge) frames; `path` mirrors the active nodes.
+        let mut stack = vec![(root, 0usize)];
+        marks[root] = Mark::Active;
+        while let Some(&mut (node, ref mut next)) = stack.last_mut() {
+            if let Some(&(target, name)) = edges[node].get(*next) {
+                *next += 1;
+                match marks[target] {
+                    Mark::Done => {}
+                    Mark::New => {
+                        marks[target] = Mark::Active;
+                        stack.push((target, 0));
+                    }
+                    Mark::Active => {
+                        let start = stack.iter().position(|(n, _)| *n == target).unwrap();
+                        let mut cycle: Vec<String> = stack[start..]
+                            .iter()
+                            .map(|(n, _)| display_name(&formulas[*n]))
+                            .collect();
+                        cycle.push(display_name(&formulas[target]));
+                        let mut diagnostic = json!({
+                            "code":"FI002","origin":"dependsOn",
+                            "message":format!("dependsOn cycle: {}", cycle.join(" -> ")),
+                            "cycle":cycle,
+                        });
+                        if let Some(span) =
+                            formula_info_span::depends_on_reference_span(document, node, name)
+                        {
+                            diagnostic["span"] = json!([span.start, span.end]);
+                        }
+                        return Err(BuildError {
+                            diagnostics: vec![diagnostic],
+                        });
+                    }
+                }
+            } else {
+                marks[node] = Mark::Done;
+                order.push(node);
+                stack.pop();
+            }
+        }
+    }
+    Ok(order)
+}
+
+fn display_name(formula: &LoadedFormula) -> String {
+    formula
+        .info
+        .calculator_name
+        .clone()
+        .unwrap_or_else(|| "null".to_owned())
 }
 
 fn digest(bytes: &[u8]) -> String {
