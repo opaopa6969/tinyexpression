@@ -16,6 +16,8 @@ enum Node {
     Failure(&'static str),
     Join(Diag, Diag),
     Rule(u32, Diag),
+    /// 子の失敗を `pos` へ移したもの（D-157 の規則の開始位置）。候補と rule path は子のまま。
+    Moved(Diag),
 }
 /// summary の node id 用 hasher（u32 の乗算 hash。SipHash より安い）。
 #[derive(Default)]
@@ -100,6 +102,20 @@ impl Diagnostics {
         }
         self.push(pos, Node::Failure(label))
     }
+    /// 失敗位置を `pos` まで進める。`child` の候補は新しい位置へ運ぶ（Java と同じく、規則の中の
+    /// 失敗を max(consumed, matched) で測る。Classic は到達だけで候補の無い構文エラーを公開しない。
+    /// D-158）。新しい label は足さない。`child` が `pos` に届いていれば何もしない。
+    #[cold]
+    #[inline(never)]
+    pub fn reach(&mut self, pos: usize, child: Diag) -> Diag {
+        if !self.enabled || (child.id != 0 && child.pos as usize >= pos) {
+            return child;
+        }
+        if child.id == 0 {
+            return self.push(pos, Node::Empty);
+        }
+        self.push(pos, Node::Moved(child))
+    }
     #[inline]
     pub fn join(&mut self, a: Diag, b: Diag) -> Diag {
         if a.id == 0 {
@@ -145,6 +161,7 @@ impl Diagnostics {
                     match self.nodes[id.id as usize] {
                         Node::Join(a, b) => depths[&a.id].max(depths[&b.id]),
                         Node::Rule(_, child) => depths[&child.id] + 1,
+                        Node::Moved(child) => depths[&child.id],
                         _ => 0usize,
                     },
                 );
@@ -168,7 +185,7 @@ impl Diagnostics {
                     stack.push((b, false));
                     stack.push((a, false));
                 }
-                Node::Rule(_, child) => {
+                Node::Rule(_, child) | Node::Moved(child) => {
                     stack.push((id, true));
                     stack.push((child, false));
                 }
@@ -183,6 +200,7 @@ impl Diagnostics {
                     deepest.push(rule as usize);
                     id = child;
                 }
+                Node::Moved(child) => id = child,
                 _ => break,
             }
         }
@@ -308,6 +326,8 @@ pub struct DisplayDiagnostics {
     version: u64,
     last_saved: (u64, usize, [u32; 2]),
     floor: usize,
+    // floor より手前の記録を捨てるか。回復を持つ文法では捨てない（D-161）。
+    floored: bool,
     guards: usize,
     work: usize,
     limit: usize,
@@ -372,12 +392,20 @@ impl DisplayDiagnostics {
             version: 0,
             last_saved: (u64::MAX, 0, [0, 0]),
             floor: 0,
+            floored: true,
             guards: 0,
             work: 0,
             limit,
             enabled: true,
             exhausted: false,
         }
+    }
+    /// D-161: floor より手前の記録も残す。回復診断の候補は回復した規則の frame の局所の最遠で
+    /// 決める（D-069）ので、別の候補が先へ進んだ後に回復した規則の失敗も記録が要る。全体の最遠候補は
+    /// leave の切り捨てで従来と同じになる（floor は観測を変えない最適化）。
+    #[allow(dead_code)]
+    pub fn keep_below_floor(&mut self) {
+        self.floored = false;
     }
     /// 記録の有無を切り替える。`false` では frame・log・予算のいずれも触らない。
     #[allow(dead_code)]
@@ -396,6 +424,7 @@ impl DisplayDiagnostics {
         self.version = 0;
         self.last_saved = (u64::MAX, 0, [0, 0]);
         self.floor = 0;
+        self.floored = true;
         self.guards = 0;
         self.work = 0;
         self.limit = limit;
@@ -517,7 +546,7 @@ impl DisplayDiagnostics {
             return DisplaySnapshot::default();
         }
         let frame = self.current;
-        let labels = if self.log.len() > frame.base && frame.far >= self.floor {
+        let labels = if self.log.len() > frame.base && (!self.floored || frame.far >= self.floor) {
             if self.last_saved.0 == self.version && self.last_saved.1 == frame.base {
                 self.last_saved.2
             } else {
@@ -561,7 +590,7 @@ impl DisplayDiagnostics {
     fn open(&mut self, pos: usize) -> Option<(usize, u32)> {
         let frame = &mut self.current;
         frame.reached = frame.reached.max(pos);
-        if pos < self.floor {
+        if self.floored && pos < self.floor {
             return None;
         }
         if self.log.len() == frame.base || pos > frame.far {
@@ -623,7 +652,7 @@ impl DisplayDiagnostics {
         }
         // 手前の位置の記録（大半）は frame を開かずに捨てる。
         self.current.reached = self.current.reached.max(pos);
-        if pos < self.floor {
+        if self.floored && pos < self.floor {
             return;
         }
         self.failures_at(pos, labels);

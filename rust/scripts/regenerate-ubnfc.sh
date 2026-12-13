@@ -86,7 +86,7 @@ export CARGO_TARGET_DIR="$work/target"
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 grammar_manifest() {
-  (cd "$repo_dir" && { find "$(dirname "$grammar_rel")" -type f \( -name '*.ubnf' -o -name '*.json' \); echo "$fi_grammar_rel"; echo "$jb_grammar_rel"; echo scripts/prepare-ubnfc-layout.py; } |
+  (cd "$repo_dir" && { find "$(dirname "$grammar_rel")" -type f \( -name '*.ubnf' -o -name '*.json' \); echo "$fi_grammar_rel"; echo "$jb_grammar_rel"; } |
     LC_ALL=C sort -u | while IFS= read -r f; do echo "$(sha "$f") $f"; done)
 }
 
@@ -109,10 +109,10 @@ if [[ "$mode" == --check ]]; then
   diff <(sed -n 's/^grammar_file //p' "$pin") <(grammar_manifest)
 fi
 
-python3 "$repo_dir/scripts/prepare-ubnfc-layout.py" "$repo_dir/$grammar_rel" "$work/compat/$grammar_rel" >/dev/null
-touch "$work/compat/.git" # preserve the original logical source root
+# The source grammar goes in unchanged: ubnfc resolves `pkg:std/layout` from the grammar's
+# ubnf.json / lock / .ubnf-cache (no fetch) and lowers the named whitespace itself (#249).
 (cd "$ubnfc_dir" && cargo run -q --offline -p ubnfc-front --bin ubnfc -- \
-  ir --grammar "$work/compat/$grammar_rel" \
+  ir --grammar "$repo_dir/$grammar_rel" \
   --extern-first-chars "$ubnfc_dir/scanners/first-chars.json" \
   --out "$work/p4.ir.json" >/dev/null)
 check_sha "$work/p4.ir.json" "$(value ir_sha256)"
@@ -140,7 +140,8 @@ block = block.replace(
 block = block.replace("let mut scanner=RejectExtern;\n", "", 1)
 block = block.replace("&mut scanner", "&mut *scanner")
 # An external scanner may carry state, so it cannot cross the escalation thread boundary
-# (ubnfc issue #35 / D-070). tinyexpression-rs escalates in its own frontend instead.
+# (ubnfc issue #35 / D-070). The P4 frontend itself calls the generated
+# parse_entry_with_options, which keeps the escalation (its scanner is always RejectExtern).
 block = block.replace(
     "/*STACK_ESCALATION*/parse_entry_escalated(grammar,entry,text,options)/*STACK_ESCALATION*/",
     "Ok(result)",

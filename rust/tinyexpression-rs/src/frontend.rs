@@ -3,9 +3,7 @@
 use crate::diagnostic::{ParseDiagnostic, ParseError};
 use crate::generated::ast::Ast;
 use crate::generated::compat;
-use crate::generated::ubnfc::{
-    parse_entry_with_scanner, Diagnostic, DiagnosticKind, ParseOptions, ParseResult,
-};
+use crate::generated::ubnfc::{Diagnostic, DiagnosticKind, ParseOptions, ParseResult};
 use crate::{FrontendError, Span};
 
 #[cfg(test)]
@@ -20,9 +18,11 @@ pub(crate) fn options() -> ParseOptions {
 
 /// Parses `source` from `entry` (`None` is the grammar root) and returns the ubnfc result.
 pub(crate) fn run(entry: Option<&str>, source: &str, options: ParseOptions) -> ParseResult {
-    // All lexical tokens are generated; reject any accidentally reintroduced extern.
-    let mut scanner = crate::generated::ubnfc::api::RejectExtern;
-    parse_entry_with_scanner(GRAMMAR, entry, source, options, &mut scanner)
+    // All lexical tokens are generated, so the generated entry point is used as is: it rejects
+    // any accidentally reintroduced extern token, and when the native stack budget (not
+    // `max_depth`) stopped the parse it parses again on a thread with a larger stack (ubnfc
+    // D-070; not on wasm32, where the budgeted result is returned as before).
+    crate::generated::ubnfc::parse_entry_with_options(GRAMMAR, entry, source, options)
         .expect("the vendored parser knows every entry rule this crate asks for")
 }
 
@@ -107,6 +107,13 @@ fn kind(entry: &Diagnostic) -> &'static str {
         DiagnosticKind::Mapping => "mapping",
         DiagnosticKind::Resource => "resource",
         DiagnosticKind::Recovery => "recovery",
+        // Kinds the P4 / FormulaInfo grammars do not produce (no COMMIT, LABEL,
+        // unique-longest or name snapshots); named as ubnfc's own driver names them.
+        DiagnosticKind::Commit => "commit",
+        DiagnosticKind::Label => "label",
+        DiagnosticKind::Ambiguity => "ambiguity",
+        DiagnosticKind::EmptyChoice => "empty_choice",
+        DiagnosticKind::Name(kind) => kind,
     }
 }
 

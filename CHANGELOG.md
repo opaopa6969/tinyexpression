@@ -59,6 +59,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   an entry is used only when its recorded SHA-256 matches (#265).
 
 ### Changed
+- The production ubnfc parsers (Java `p4/ubnfc/generated`, Rust `tinyexpression-rs/src/generated/ubnfc`,
+  and the FormulaInfo and Java body parsers generated with them) are generated from the P4 source grammar
+  as written (#249): ubnfc `4a77ba86` reads `pkg:std/layout` from the grammar's lock and cache and lowers
+  `layout.SPACES_AND_COMMENTS` itself, so the #248 compatibility adapter `scripts/prepare-ubnfc-layout.py`
+  (and `scripts/test_ubnfc_layout.py`) is removed. Both pins (`UBNFC_PIN`, `rust/ubnfc-pin.txt`) move from
+  `eb219625` to `4a77ba86`, and the vendored files are regenerated. The Rust frontend now calls the
+  generated `parse_entry_with_options`, which parses again on a larger thread stack when the native stack
+  budget (not `max_depth`) stopped it (ubnfc D-070); a program built with `opt_level: 0` needs this for
+  some formulas with the new runtime.
 - **ubnfc is now public** at https://github.com/opaopa6969/ubnfc (history rewritten on 2026-10-23; the
   old private repository is kept as `ubnfc-archive`). The ubnfc pin moves from `f54d6b9` to its
   rewritten counterpart `eb219625a3034c50dd4c98bc986ff42c13170737` in `UBNFC_PIN`,

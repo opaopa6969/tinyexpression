@@ -7,43 +7,54 @@ impl std::fmt::Display for EvalError {fn fmt(&self,f:&mut std::fmt::Formatter<'_
 impl std::error::Error for EvalError {}
 pub type EvalResult=Result<Value,EvalError>;
 pub trait Evaluator {
-fn eval(&mut self,node:&Ast)->EvalResult {match node {Ast::Text(text)=>Ok(Value::Text(text.clone())),Ast::Null=>Ok(Value::Null),
-Ast::g_JavaBodyAST_2e_CompilationUnit(node)=>self.eval_g_JavaBodyAST_2e_CompilationUnit(node),
-Ast::g_JavaBodyAST_2e_ImportDeclaration(node)=>self.eval_g_JavaBodyAST_2e_ImportDeclaration(node),
-Ast::g_JavaBodyAST_2e_ClassDeclaration(node)=>self.eval_g_JavaBodyAST_2e_ClassDeclaration(node),
-Ast::g_JavaBodyAST_2e_MethodDeclaration(node)=>self.eval_g_JavaBodyAST_2e_MethodDeclaration(node),
-Ast::g_JavaBodyAST_2e_ConstructorDeclaration(node)=>self.eval_g_JavaBodyAST_2e_ConstructorDeclaration(node),
-Ast::g_JavaBodyAST_2e_FieldDeclaration(node)=>self.eval_g_JavaBodyAST_2e_FieldDeclaration(node),
-Ast::g_JavaBodyAST_2e_Parameter(node)=>self.eval_g_JavaBodyAST_2e_Parameter(node),
-Ast::g_JavaBodyAST_2e_TypeRef(node)=>self.eval_g_JavaBodyAST_2e_TypeRef(node),
-Ast::g_JavaBodyAST_2e_Block(node)=>self.eval_g_JavaBodyAST_2e_Block(node),
-Ast::g_JavaBodyAST_2e_IfStatement(node)=>self.eval_g_JavaBodyAST_2e_IfStatement(node),
-Ast::g_JavaBodyAST_2e_ReturnStatement(node)=>self.eval_g_JavaBodyAST_2e_ReturnStatement(node),
-Ast::g_JavaBodyAST_2e_ThrowStatement(node)=>self.eval_g_JavaBodyAST_2e_ThrowStatement(node),
-Ast::g_JavaBodyAST_2e_LocalVariable(node)=>self.eval_g_JavaBodyAST_2e_LocalVariable(node),
-Ast::g_JavaBodyAST_2e_ExpressionStatement(node)=>self.eval_g_JavaBodyAST_2e_ExpressionStatement(node),
-Ast::g_JavaBodyAST_2e_EmptyStatement(node)=>self.eval_g_JavaBodyAST_2e_EmptyStatement(node),
-Ast::g_JavaBodyAST_2e_Lambda(node)=>self.eval_g_JavaBodyAST_2e_Lambda(node),
-Ast::g_JavaBodyAST_2e_Assignment(node)=>self.eval_g_JavaBodyAST_2e_Assignment(node),
-Ast::g_JavaBodyAST_2e_Conditional(node)=>self.eval_g_JavaBodyAST_2e_Conditional(node),
-Ast::g_JavaBodyAST_2e_BinaryExpr(node)=>self.eval_g_JavaBodyAST_2e_BinaryExpr(node),
-Ast::g_JavaBodyAST_2e_PrefixExpression(node)=>self.eval_g_JavaBodyAST_2e_PrefixExpression(node),
-Ast::g_JavaBodyAST_2e_Cast(node)=>self.eval_g_JavaBodyAST_2e_Cast(node),
-Ast::g_JavaBodyAST_2e_Postfix(node)=>self.eval_g_JavaBodyAST_2e_Postfix(node),
-Ast::g_JavaBodyAST_2e_Selector(node)=>self.eval_g_JavaBodyAST_2e_Selector(node),
-Ast::g_JavaBodyAST_2e_Arguments(node)=>self.eval_g_JavaBodyAST_2e_Arguments(node),
-Ast::g_JavaBodyAST_2e_Parenthesized(node)=>self.eval_g_JavaBodyAST_2e_Parenthesized(node),
-Ast::g_JavaBodyAST_2e_ThisRef(node)=>self.eval_g_JavaBodyAST_2e_ThisRef(node),
-Ast::g_JavaBodyAST_2e_NewObject(node)=>self.eval_g_JavaBodyAST_2e_NewObject(node),
-Ast::g_JavaBodyAST_2e_Call(node)=>self.eval_g_JavaBodyAST_2e_Call(node),
-Ast::g_JavaBodyAST_2e_NameRef(node)=>self.eval_g_JavaBodyAST_2e_NameRef(node),
-Ast::g_JavaBodyAST_2e_TextBlockLiteral(node)=>self.eval_g_JavaBodyAST_2e_TextBlockLiteral(node),
-Ast::g_JavaBodyAST_2e_StringLiteral(node)=>self.eval_g_JavaBodyAST_2e_StringLiteral(node),
-Ast::g_JavaBodyAST_2e_CharLiteral(node)=>self.eval_g_JavaBodyAST_2e_CharLiteral(node),
-Ast::g_JavaBodyAST_2e_NumberLiteral(node)=>self.eval_g_JavaBodyAST_2e_NumberLiteral(node),
-Ast::g_JavaBodyAST_2e_BooleanLiteral(node)=>self.eval_g_JavaBodyAST_2e_BooleanLiteral(node),
-Ast::g_JavaBodyAST_2e_NullLiteral(node)=>self.eval_g_JavaBodyAST_2e_NullLiteral(node),
-}}
+    /// Called before dispatch, including recursive calls through `eval`.
+    fn on_enter(&mut self, _node: &Ast) {}
+    /// Called after successful dispatch, with the value that `eval` returns.
+    fn on_exit(&mut self, _node: &Ast, _value: &Value) {}
+    fn eval(&mut self, node: &Ast) -> EvalResult {
+        self.on_enter(node);
+        let value = match node {
+            Ast::Text(text) => Value::Text(text.clone()),
+            Ast::Null => Value::Null,
+            Ast::g_JavaBodyAST_2e_CompilationUnit(node) => self.eval_g_JavaBodyAST_2e_CompilationUnit(node)?,
+            Ast::g_JavaBodyAST_2e_ImportDeclaration(node) => self.eval_g_JavaBodyAST_2e_ImportDeclaration(node)?,
+            Ast::g_JavaBodyAST_2e_ClassDeclaration(node) => self.eval_g_JavaBodyAST_2e_ClassDeclaration(node)?,
+            Ast::g_JavaBodyAST_2e_MethodDeclaration(node) => self.eval_g_JavaBodyAST_2e_MethodDeclaration(node)?,
+            Ast::g_JavaBodyAST_2e_ConstructorDeclaration(node) => self.eval_g_JavaBodyAST_2e_ConstructorDeclaration(node)?,
+            Ast::g_JavaBodyAST_2e_FieldDeclaration(node) => self.eval_g_JavaBodyAST_2e_FieldDeclaration(node)?,
+            Ast::g_JavaBodyAST_2e_Parameter(node) => self.eval_g_JavaBodyAST_2e_Parameter(node)?,
+            Ast::g_JavaBodyAST_2e_TypeRef(node) => self.eval_g_JavaBodyAST_2e_TypeRef(node)?,
+            Ast::g_JavaBodyAST_2e_Block(node) => self.eval_g_JavaBodyAST_2e_Block(node)?,
+            Ast::g_JavaBodyAST_2e_IfStatement(node) => self.eval_g_JavaBodyAST_2e_IfStatement(node)?,
+            Ast::g_JavaBodyAST_2e_ReturnStatement(node) => self.eval_g_JavaBodyAST_2e_ReturnStatement(node)?,
+            Ast::g_JavaBodyAST_2e_ThrowStatement(node) => self.eval_g_JavaBodyAST_2e_ThrowStatement(node)?,
+            Ast::g_JavaBodyAST_2e_LocalVariable(node) => self.eval_g_JavaBodyAST_2e_LocalVariable(node)?,
+            Ast::g_JavaBodyAST_2e_ExpressionStatement(node) => self.eval_g_JavaBodyAST_2e_ExpressionStatement(node)?,
+            Ast::g_JavaBodyAST_2e_EmptyStatement(node) => self.eval_g_JavaBodyAST_2e_EmptyStatement(node)?,
+            Ast::g_JavaBodyAST_2e_Lambda(node) => self.eval_g_JavaBodyAST_2e_Lambda(node)?,
+            Ast::g_JavaBodyAST_2e_Assignment(node) => self.eval_g_JavaBodyAST_2e_Assignment(node)?,
+            Ast::g_JavaBodyAST_2e_Conditional(node) => self.eval_g_JavaBodyAST_2e_Conditional(node)?,
+            Ast::g_JavaBodyAST_2e_BinaryExpr(node) => self.eval_g_JavaBodyAST_2e_BinaryExpr(node)?,
+            Ast::g_JavaBodyAST_2e_PrefixExpression(node) => self.eval_g_JavaBodyAST_2e_PrefixExpression(node)?,
+            Ast::g_JavaBodyAST_2e_Cast(node) => self.eval_g_JavaBodyAST_2e_Cast(node)?,
+            Ast::g_JavaBodyAST_2e_Postfix(node) => self.eval_g_JavaBodyAST_2e_Postfix(node)?,
+            Ast::g_JavaBodyAST_2e_Selector(node) => self.eval_g_JavaBodyAST_2e_Selector(node)?,
+            Ast::g_JavaBodyAST_2e_Arguments(node) => self.eval_g_JavaBodyAST_2e_Arguments(node)?,
+            Ast::g_JavaBodyAST_2e_Parenthesized(node) => self.eval_g_JavaBodyAST_2e_Parenthesized(node)?,
+            Ast::g_JavaBodyAST_2e_ThisRef(node) => self.eval_g_JavaBodyAST_2e_ThisRef(node)?,
+            Ast::g_JavaBodyAST_2e_NewObject(node) => self.eval_g_JavaBodyAST_2e_NewObject(node)?,
+            Ast::g_JavaBodyAST_2e_Call(node) => self.eval_g_JavaBodyAST_2e_Call(node)?,
+            Ast::g_JavaBodyAST_2e_NameRef(node) => self.eval_g_JavaBodyAST_2e_NameRef(node)?,
+            Ast::g_JavaBodyAST_2e_TextBlockLiteral(node) => self.eval_g_JavaBodyAST_2e_TextBlockLiteral(node)?,
+            Ast::g_JavaBodyAST_2e_StringLiteral(node) => self.eval_g_JavaBodyAST_2e_StringLiteral(node)?,
+            Ast::g_JavaBodyAST_2e_CharLiteral(node) => self.eval_g_JavaBodyAST_2e_CharLiteral(node)?,
+            Ast::g_JavaBodyAST_2e_NumberLiteral(node) => self.eval_g_JavaBodyAST_2e_NumberLiteral(node)?,
+            Ast::g_JavaBodyAST_2e_BooleanLiteral(node) => self.eval_g_JavaBodyAST_2e_BooleanLiteral(node)?,
+            Ast::g_JavaBodyAST_2e_NullLiteral(node) => self.eval_g_JavaBodyAST_2e_NullLiteral(node)?,
+        };
+        self.on_exit(node, &value);
+        Ok(value)
+    }
 fn eval_g_JavaBodyAST_2e_CompilationUnit(&mut self,node:&g_JavaBodyAST_2e_CompilationUnit)->EvalResult;
 fn eval_g_JavaBodyAST_2e_ImportDeclaration(&mut self,node:&g_JavaBodyAST_2e_ImportDeclaration)->EvalResult;
 fn eval_g_JavaBodyAST_2e_ClassDeclaration(&mut self,node:&g_JavaBodyAST_2e_ClassDeclaration)->EvalResult;

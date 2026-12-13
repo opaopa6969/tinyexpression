@@ -16,6 +16,31 @@ import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.ParseOptions;
 
 /** Real P4 scopes and retained text compared with the old policy and production ubnfc. */
 public class P4LayoutMigrationTest extends P4LayoutTestSupport {
+    /**
+     * The real P4 grammar in its pre-migration spelling (`@whitespace: javaStyle` and the rule-level
+     * `@interleave(profile=javaStyle)`, no package), the baseline the new policy is compared with.
+     * Production ubnfc reads the source grammar itself (#249); this copy exists only in the test.
+     */
+    private Path legacyJavaStyleGrammar() throws Exception {
+        Path source = Path.of("tools/tinyexpression-p4-lsp-vscode/grammar");
+        Path folder = temporary.newFolder("old-layout").toPath();
+        try (var files = Files.list(source.resolve("lexical"))) {
+            Files.createDirectories(folder.resolve("lexical"));
+            for (Path file : (Iterable<Path>) files::iterator)
+                Files.copy(file, folder.resolve("lexical").resolve(file.getFileName().toString()));
+        }
+        String legacy = Files.readString(source.resolve("tinyexpression-p4.ubnf"))
+            .replace("  @import layout from 'pkg:std/layout'\n", "")
+            .replace("@whitespace: layout.SPACES_AND_COMMENTS", "@whitespace: javaStyle")
+            .replace("@whitespace(layout.SPACES_AND_COMMENTS)", "@interleave(profile=javaStyle)");
+        assertFalse("every layout reference is rewritten", legacy.contains("layout"));
+        assertEquals("global policy", 1, legacy.split("@whitespace: javaStyle", -1).length - 1);
+        assertEquals("rule policies", 3, legacy.split("@interleave\\(profile=javaStyle\\)", -1).length - 1);
+        Path old = folder.resolve("tinyexpression-p4.ubnf");
+        Files.writeString(old, legacy);
+        return old;
+    }
+
     @Test public void authoringSnapshotShowsTheExactDefinitionAndPinnedOrigin() throws Exception {
         var snapshot = org.unlaxer.dsl.tooling.VocabularyOrigins.inspect(Path.of(
             "tools/tinyexpression-p4-lsp-vscode/grammar/tinyexpression-p4.ubnf"));
@@ -41,11 +66,7 @@ public class P4LayoutMigrationTest extends P4LayoutTestSupport {
     }
 
     @Test public void realP4KeepsPolicyScopesCursorsAstAndOwnedSourcePositions() throws Exception {
-        Path old = temporary.newFolder("old-layout").toPath().resolve("tinyexpression-p4.ubnf");
-        Path source = Path.of("tools/tinyexpression-p4-lsp-vscode/grammar/tinyexpression-p4.ubnf");
-        Process adapter = new ProcessBuilder("python3", "scripts/prepare-ubnfc-layout.py",
-            source.toString(), old.toString()).inheritIO().start();
-        assertEquals(0, adapter.waitFor());
+        Path old = legacyJavaStyleGrammar();
         Files.writeString(old, Files.readString(old).replace(
             "@package: org.unlaxer.tinyexpression.generated.p4", "@package: org.example.ruletrivia"));
         var grammar = UBNFModuleLoader.load(old).grammars().get(0);

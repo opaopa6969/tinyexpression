@@ -114,10 +114,20 @@ public final class Json {
 
     public static String canonical(ParseResult<?> result) { return write(canonicalValue(result)); }
     public static Object canonicalValue(ParseResult<?> result) { return value(result.ast(), result.nodeSpans()); }
+    /** 包みの値（{@code @nestedCaptures} の mixed の葉、#173）。canonical JSON は中身の値。 */
+    public interface Wrapped { Object value(); }
     private static Object value(Object object, Map<Object, Span> spans) {
         if (object instanceof Optional<?> optional) return value(optional.orElse(null), spans);
+        if (object instanceof Wrapped wrapped) return value(wrapped.value(), spans);
         if (object instanceof List<?> list) return list.stream().map(v -> value(v, spans)).toList();
-        if (object instanceof Enum<?> e) return e.name();
+        if (object instanceof Enum<?> e) {
+            try {
+                var original = e.getDeclaringClass().getField(e.name()).getAnnotation(SourceName.class);
+                return original == null ? e.name() : original.value();
+            } catch (NoSuchFieldException error) {
+                throw new IllegalStateException(error);
+            }
+        }
         if (object == null || !object.getClass().isRecord()) return object;
         Span span = spans.get(object);
         if (span == null) throw new IllegalArgumentException("Missing node span");

@@ -253,6 +253,7 @@ if result.ok || !stack_exhausted {return Ok(result);}
 /*STACK_ESCALATION*/parse_entry_escalated(grammar,entry,text,options)/*STACK_ESCALATION*/
 }
 impl<const DIAG: bool> Session<'_, DIAG> {
+fn ll1_scan(&self,i:usize,p:usize)->Option<Option<usize>> {let _=(i,p);None}
 fn r0_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 self.effect_scope_at(ScanEffect::Enter,"lexical",self.cp(state.consumed),0,"Formula");
 let mut out=self.e0_c(state);
@@ -262,7 +263,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:0,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["FormulaParser"]);}
-self.depth-=1;out.diag=self.diag_rule(0,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(0,out.diag);out
 }
 fn r1_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e41_c(state);
@@ -271,7 +272,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:1,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["CodeBlockParser"]);}
-self.depth-=1;out.diag=self.diag_rule(1,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(1,out.diag);out
 }
 fn r2_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e49_c(state);
@@ -280,7 +281,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:2,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'import'", "'as'", "';'"]);}
-self.depth-=1;out.diag=self.diag_rule(2,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(2,out.diag);out
 }
 fn r3_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e59_c(state);
@@ -289,7 +290,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:3,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["ClassNameParser"]);}
-self.depth-=1;out.diag=self.diag_rule(3,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(3,out.diag);out
 }
 fn r4_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e65_c(state);
@@ -298,7 +299,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:4,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'$'", "';'"]);}
-self.depth-=1;out.diag=self.diag_rule(4,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(4,out.diag);out
 }
 fn r5_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e70_c(state);
@@ -313,7 +314,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:5,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'variable'", "'var'", "'$'", "';'"]);}
-self.depth-=1;out.diag=self.diag_rule(5,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(5,out.diag);out
 }
 fn r6_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e88_c(state);
@@ -328,7 +329,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:6,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'variable'", "'var'", "'$'", "';'"]);}
-self.depth-=1;out.diag=self.diag_rule(6,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(6,out.diag);out
 }
 fn r7_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e106_c(state);
@@ -343,7 +344,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:7,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'variable'", "'var'", "'$'", "';'"]);}
-self.depth-=1;out.diag=self.diag_rule(7,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(7,out.diag);out
 }
 fn r8_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e124_c(state);
@@ -358,7 +359,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:8,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'variable'", "'var'", "'$'", "';'"]);}
-self.depth-=1;out.diag=self.diag_rule(8,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(8,out.diag);out
 }
 fn r9_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e142_c(state);
@@ -367,7 +368,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:9,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'as'", "'number'", "'Number'", "'string'", "'String'", "'boolean'", "'Boolean'", "'object'", "'Object'"]);}
-self.depth-=1;out.diag=self.diag_rule(9,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(9,out.diag);out
 }
 fn r10_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e155_c(state);
@@ -376,7 +377,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:10,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'as'", "'number'", "'Number'", "'float'", "'Float'"]);}
-self.depth-=1;out.diag=self.diag_rule(10,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(10,out.diag);out
 }
 fn r11_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e164_c(state);
@@ -385,7 +386,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:11,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'as'", "'string'", "'String'"]);}
-self.depth-=1;out.diag=self.diag_rule(11,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(11,out.diag);out
 }
 fn r12_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e171_c(state);
@@ -394,7 +395,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:12,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'as'", "'boolean'", "'Boolean'"]);}
-self.depth-=1;out.diag=self.diag_rule(12,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(12,out.diag);out
 }
 fn r13_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e178_c(state);
@@ -403,7 +404,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:13,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'as'", "'object'", "'Object'"]);}
-self.depth-=1;out.diag=self.diag_rule(13,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(13,out.diag);out
 }
 fn r14_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e185_c(state);
@@ -412,7 +413,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:14,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'if'", "'not'", "'exists'"]);}
-self.depth-=1;out.diag=self.diag_rule(14,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(14,out.diag);out
 }
 fn r15_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e189_c(state);
@@ -421,7 +422,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:15,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'description'", "'='"]);}
-self.depth-=1;out.diag=self.diag_rule(15,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(15,out.diag);out
 }
 fn r16_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e193_c(state);
@@ -430,7 +431,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:16,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'@'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(16,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(16,out.diag);out
 }
 fn r17_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e200_c(state);
@@ -439,7 +440,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:17,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'='"]);}
-self.depth-=1;out.diag=self.diag_rule(17,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(17,out.diag);out
 }
 fn r18_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e206_c(state);
@@ -448,7 +449,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:18,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'='"]);}
-self.depth-=1;out.diag=self.diag_rule(18,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(18,out.diag);out
 }
 fn r19_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e210_c(state);
@@ -457,7 +458,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:19,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "')'", "'{'", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(19,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(19,out.diag);out
 }
 fn r20_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 self.effect_scope_at(ScanEffect::Enter,"lexical",self.cp(state.consumed),0,"NumberMethodDeclaration");
@@ -474,7 +475,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:20,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'number'", "'float'", "'('", "')'", "'{'", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(20,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(20,out.diag);out
 }
 fn r21_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 self.effect_scope_at(ScanEffect::Enter,"lexical",self.cp(state.consumed),0,"StringMethodDeclaration");
@@ -491,7 +492,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:21,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'string'", "'('", "')'", "'{'", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(21,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(21,out.diag);out
 }
 fn r22_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 self.effect_scope_at(ScanEffect::Enter,"lexical",self.cp(state.consumed),0,"BooleanMethodDeclaration");
@@ -508,7 +509,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:22,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'boolean'", "'('", "')'", "'{'", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(22,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(22,out.diag);out
 }
 fn r23_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 self.effect_scope_at(ScanEffect::Enter,"lexical",self.cp(state.consumed),0,"ObjectMethodDeclaration");
@@ -525,7 +526,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:23,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'object'", "'('", "')'", "'{'", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(23,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(23,out.diag);out
 }
 fn r24_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e255_c(state);
@@ -534,7 +535,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:24,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["MethodParametersParser"]);}
-self.depth-=1;out.diag=self.diag_rule(24,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(24,out.diag);out
 }
 fn r25_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e261_c(state);
@@ -549,7 +550,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:25,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(25,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(25,out.diag);out
 }
 fn r26_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e268_c(state);
@@ -558,7 +559,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:26,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'number'", "'float'"]);}
-self.depth-=1;out.diag=self.diag_rule(26,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(26,out.diag);out
 }
 fn r27_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e271_c(state);
@@ -567,7 +568,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:27,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'string'"]);}
-self.depth-=1;out.diag=self.diag_rule(27,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(27,out.diag);out
 }
 fn r28_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e273_c(state);
@@ -576,7 +577,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:28,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'boolean'"]);}
-self.depth-=1;out.diag=self.diag_rule(28,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(28,out.diag);out
 }
 fn r29_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e275_c(state);
@@ -585,7 +586,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:29,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'object'"]);}
-self.depth-=1;out.diag=self.diag_rule(29,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(29,out.diag);out
 }
 fn r30_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e277_c(state);
@@ -594,7 +595,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:30,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'number'", "'float'", "'string'", "'boolean'", "'object'"]);}
-self.depth-=1;out.diag=self.diag_rule(30,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(30,out.diag);out
 }
 fn r31_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e282_c(state);
@@ -603,7 +604,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:31,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'external'", "'boolean'", "':'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(31,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(31,out.diag);out
 }
 fn r32_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e303_c(state);
@@ -612,7 +613,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:32,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'external'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(32,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(32,out.diag);out
 }
 fn r33_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e329_c(state);
@@ -621,7 +622,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:33,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'external'", "'string'", "':'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(33,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(33,out.diag);out
 }
 fn r34_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e350_c(state);
@@ -630,7 +631,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:34,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'external'", "'object'", "':'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(34,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(34,out.diag);out
 }
 fn r35_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e371_c(state);
@@ -639,7 +640,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:35,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'call'", "'internal'"]);}
-self.depth-=1;out.diag=self.diag_rule(35,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(35,out.diag);out
 }
 fn r36_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e377_c(state);
@@ -654,7 +655,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:36,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'internal'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(36,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(36,out.diag);out
 }
 fn r37_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e384_c(state);
@@ -663,7 +664,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:37,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'?'", "':'"]);}
-self.depth-=1;out.diag=self.diag_rule(37,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(37,out.diag);out
 }
 fn r38_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e390_c(state);
@@ -672,7 +673,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:38,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["ArgumentExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(38,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(38,out.diag);out
 }
 fn r39_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e395_c(state);
@@ -681,7 +682,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:39,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["ArgumentsParser"]);}
-self.depth-=1;out.diag=self.diag_rule(39,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(39,out.diag);out
 }
 fn r40_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e401_c(state);
@@ -690,7 +691,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:40,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["NumberExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(40,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(40,out.diag);out
 }
 fn r41_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e407_c(state);
@@ -699,7 +700,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:41,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["NumberTermParser"]);}
-self.depth-=1;out.diag=self.diag_rule(41,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(41,out.diag);out
 }
 fn r42_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e413_c(state);
@@ -708,7 +709,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:42,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'+'", "'-'"]);}
-self.depth-=1;out.diag=self.diag_rule(42,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(42,out.diag);out
 }
 fn r43_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e416_c(state);
@@ -717,7 +718,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:43,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'*'", "'/'"]);}
-self.depth-=1;out.diag=self.diag_rule(43,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(43,out.diag);out
 }
 fn r44_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e419_c(state);
@@ -726,7 +727,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:44,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'sin'", "'('", "')'", "'cos'", "'tan'", "'sqrt'", "'min'", "'max'", "'random'", "'abs'", "'round'", "'ceil'", "'floor'", "'pow'", "','", "'log'", "'exp'"]);}
-self.depth-=1;out.diag=self.diag_rule(44,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(44,out.diag);out
 }
 fn r45_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e434_c(state);
@@ -735,7 +736,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:45,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'sin'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(45,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(45,out.diag);out
 }
 fn r46_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e439_c(state);
@@ -744,7 +745,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:46,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'cos'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(46,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(46,out.diag);out
 }
 fn r47_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e444_c(state);
@@ -753,7 +754,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:47,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'tan'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(47,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(47,out.diag);out
 }
 fn r48_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e449_c(state);
@@ -762,7 +763,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:48,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'sqrt'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(48,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(48,out.diag);out
 }
 fn r49_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e454_c(state);
@@ -771,7 +772,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:49,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'min'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(49,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(49,out.diag);out
 }
 fn r50_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e463_c(state);
@@ -780,7 +781,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:50,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'max'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(50,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(50,out.diag);out
 }
 fn r51_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e472_c(state);
@@ -789,7 +790,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:51,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'random'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(51,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(51,out.diag);out
 }
 fn r52_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e476_c(state);
@@ -798,7 +799,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:52,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'abs'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(52,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(52,out.diag);out
 }
 fn r53_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e481_c(state);
@@ -807,7 +808,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:53,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'round'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(53,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(53,out.diag);out
 }
 fn r54_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e486_c(state);
@@ -816,7 +817,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:54,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'ceil'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(54,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(54,out.diag);out
 }
 fn r55_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e491_c(state);
@@ -825,7 +826,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:55,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'floor'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(55,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(55,out.diag);out
 }
 fn r56_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e496_c(state);
@@ -834,7 +835,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:56,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'pow'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(56,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(56,out.diag);out
 }
 fn r57_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e503_c(state);
@@ -843,7 +844,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:57,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'log'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(57,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(57,out.diag);out
 }
 fn r58_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e508_c(state);
@@ -852,7 +853,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:58,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'exp'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(58,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(58,out.diag);out
 }
 fn r59_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e513_c(state);
@@ -861,7 +862,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:59,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'toNum'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(59,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(59,out.diag);out
 }
 fn r60_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e520_c(state);
@@ -870,7 +871,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:60,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "'?'", "':'", "')'", "'match'", "'{'", "','", "'}'", "'if'", "'else'", "'toNum'", "'.length'", "'len'", "'length'", "'external'", "'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(60,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(60,out.diag);out
 }
 fn r61_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e537_c(state);
@@ -879,7 +880,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:61,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'toUpperCase'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(61,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(61,out.diag);out
 }
 fn r62_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e542_c(state);
@@ -888,7 +889,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:62,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'toLowerCase'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(62,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(62,out.diag);out
 }
 fn r63_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e547_c(state);
@@ -897,7 +898,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:63,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'trim'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(63,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(63,out.diag);out
 }
 fn r64_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e552_c(state);
@@ -906,7 +907,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:64,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'length'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(64,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(64,out.diag);out
 }
 fn r65_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e557_c(state);
@@ -915,7 +916,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:65,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'len'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(65,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(65,out.diag);out
 }
 fn r66_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e562_c(state);
@@ -924,7 +925,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:66,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.toUpperCase'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(66,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(66,out.diag);out
 }
 fn r67_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e567_c(state);
@@ -933,7 +934,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:67,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.toLowerCase'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(67,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(67,out.diag);out
 }
 fn r68_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e572_c(state);
@@ -942,7 +943,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:68,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.trim'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(68,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(68,out.diag);out
 }
 fn r69_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e577_c(state);
@@ -951,7 +952,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:69,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.length'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(69,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(69,out.diag);out
 }
 fn r70_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e582_c(state);
@@ -960,7 +961,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:70,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'startsWith'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(70,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(70,out.diag);out
 }
 fn r71_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e593_c(state);
@@ -969,7 +970,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:71,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'endsWith'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(71,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(71,out.diag);out
 }
 fn r72_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e604_c(state);
@@ -978,7 +979,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:72,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'contains'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(72,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(72,out.diag);out
 }
 fn r73_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e615_c(state);
@@ -987,7 +988,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:73,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.in'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(73,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(73,out.diag);out
 }
 fn r74_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e625_c(state);
@@ -996,7 +997,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:74,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.startsWith'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(74,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(74,out.diag);out
 }
 fn r75_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e635_c(state);
@@ -1005,7 +1006,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:75,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.endsWith'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(75,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(75,out.diag);out
 }
 fn r76_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e645_c(state);
@@ -1014,7 +1015,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:76,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'.contains'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(76,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(76,out.diag);out
 }
 fn r77_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e655_c(state);
@@ -1023,7 +1024,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:77,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'toLowerCase'", "'('", "')'", "'toUpperCase'", "'trim'", "'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(77,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(77,out.diag);out
 }
 fn r78_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e660_c(state);
@@ -1032,7 +1033,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:78,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'isPresent'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(78,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(78,out.diag);out
 }
 fn r79_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e665_c(state);
@@ -1041,7 +1042,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:79,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'inTimeRange'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(79,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(79,out.diag);out
 }
 fn r80_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e672_c(state);
@@ -1050,7 +1051,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:80,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'inDayTimeRange'", "'('", "','", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(80,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(80,out.diag);out
 }
 fn r81_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e683_c(state);
@@ -1059,7 +1060,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:81,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'MONDAY'", "'TUESDAY'", "'WEDNESDAY'", "'THURSDAY'", "'FRIDAY'", "'SATURDAY'", "'SUNDAY'"]);}
-self.depth-=1;out.diag=self.diag_rule(81,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(81,out.diag);out
 }
 fn r82_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e691_c(state);
@@ -1068,7 +1069,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:82,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'external'", "'('", "')'", "'toUpperCase'", "'toLowerCase'", "'trim'", "'.toUpperCase'", "'.toLowerCase'", "'.trim'", "'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(82,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(82,out.diag);out
 }
 fn r83_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e707_c(state);
@@ -1077,7 +1078,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:83,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["SliceStartIndexParser"]);}
-self.depth-=1;out.diag=self.diag_rule(83,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(83,out.diag);out
 }
 fn r84_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e709_c(state);
@@ -1086,7 +1087,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:84,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["SliceEndIndexParser"]);}
-self.depth-=1;out.diag=self.diag_rule(84,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(84,out.diag);out
 }
 fn r85_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e711_c(state);
@@ -1095,7 +1096,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:85,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["SliceStepIndexParser"]);}
-self.depth-=1;out.diag=self.diag_rule(85,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(85,out.diag);out
 }
 fn r86_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e713_c(state);
@@ -1104,7 +1105,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:86,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'['", "':'", "']'"]);}
-self.depth-=1;out.diag=self.diag_rule(86,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(86,out.diag);out
 }
 fn r87_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e770_c(state);
@@ -1113,7 +1114,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:87,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'['", "':'", "']'"]);}
-self.depth-=1;out.diag=self.diag_rule(87,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(87,out.diag);out
 }
 fn r88_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e827_c(state);
@@ -1122,7 +1123,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:88,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["SliceExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(88,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(88,out.diag);out
 }
 fn r89_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e830_c(state);
@@ -1131,7 +1132,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:89,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["StringExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(89,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(89,out.diag);out
 }
 fn r90_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e836_c(state);
@@ -1140,7 +1141,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:90,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(90,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(90,out.diag);out
 }
 fn r91_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e840_c(state);
@@ -1149,7 +1150,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:91,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'match'", "'{'", "','", "'}'", "'if'", "'('", "')'", "'else'", "'$'", "'as'", "'external'", "'toUpperCase'", "'toLowerCase'", "'trim'", "'.toUpperCase'", "'.toLowerCase'", "'.trim'"]);}
-self.depth-=1;out.diag=self.diag_rule(91,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(91,out.diag);out
 }
 fn r92_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e857_c(state);
@@ -1158,7 +1159,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:92,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "'string'", "'String'", "')'", "'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(92,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(92,out.diag);out
 }
 fn r93_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e866_c(state);
@@ -1167,7 +1168,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:93,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'$'", "'as'", "'string'", "'String'"]);}
-self.depth-=1;out.diag=self.diag_rule(93,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(93,out.diag);out
 }
 fn r94_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e874_c(state);
@@ -1176,7 +1177,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:94,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(94,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(94,out.diag);out
 }
 fn r95_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e880_c(state);
@@ -1185,7 +1186,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:95,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanAndExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(95,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(95,out.diag);out
 }
 fn r96_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e886_c(state);
@@ -1194,7 +1195,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:96,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanXorExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(96,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(96,out.diag);out
 }
 fn r97_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e892_c(state);
@@ -1203,7 +1204,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:97,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'not'", "'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(97,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(97,out.diag);out
 }
 fn r98_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e897_c(state);
@@ -1212,7 +1213,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:98,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'not'", "'('", "')'", "'if'", "'{'", "'}'", "'else'", "'match'", "','", "'external'", "'.in'", "'.startsWith'", "'.endsWith'", "'.contains'", "'startsWith'", "'endsWith'", "'contains'", "'isPresent'", "'inTimeRange'", "'inDayTimeRange'", "'true'", "'false'", "'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(98,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(98,out.diag);out
 }
 fn r99_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e920_c(state);
@@ -1221,7 +1222,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:99,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanEqualityExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(99,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(99,out.diag);out
 }
 fn r100_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e924_c(state);
@@ -1230,7 +1231,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:100,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanFactorParser"]);}
-self.depth-=1;out.diag=self.diag_rule(100,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(100,out.diag);out
 }
 fn r101_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e929_c(state);
@@ -1239,7 +1240,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:101,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["StringComparisonExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(101,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(101,out.diag);out
 }
 fn r102_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e933_c(state);
@@ -1248,7 +1249,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:102,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'=='", "'!='"]);}
-self.depth-=1;out.diag=self.diag_rule(102,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(102,out.diag);out
 }
 fn r103_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e936_c(state);
@@ -1257,7 +1258,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:103,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["ComparisonExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(103,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(103,out.diag);out
 }
 fn r104_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e940_c(state);
@@ -1266,7 +1267,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:104,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'=='", "'!='", "'<='", "'>='", "'<'", "'>'"]);}
-self.depth-=1;out.diag=self.diag_rule(104,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(104,out.diag);out
 }
 fn r105_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e947_c(state);
@@ -1275,7 +1276,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:105,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["ObjectExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(105,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(105,out.diag);out
 }
 fn r106_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e954_c(state);
@@ -1284,7 +1285,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:106,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'if'", "'('", "')'", "'{'", "'}'", "'else'"]);}
-self.depth-=1;out.diag=self.diag_rule(106,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(106,out.diag);out
 }
 fn r107_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e966_c(state);
@@ -1293,7 +1294,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:107,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BranchExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(107,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(107,out.diag);out
 }
 fn r108_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e975_c(state);
@@ -1302,7 +1303,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:108,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "'?'", "':'", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(108,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(108,out.diag);out
 }
 fn r109_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e983_c(state);
@@ -1311,7 +1312,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:109,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'match'", "'{'", "','", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(109,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(109,out.diag);out
 }
 fn r110_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e994_c(state);
@@ -1320,7 +1321,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:110,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'->'"]);}
-self.depth-=1;out.diag=self.diag_rule(110,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(110,out.diag);out
 }
 fn r111_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e998_c(state);
@@ -1329,7 +1330,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:111,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'default'", "'->'"]);}
-self.depth-=1;out.diag=self.diag_rule(111,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(111,out.diag);out
 }
 fn r112_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1002_c(state);
@@ -1338,7 +1339,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:112,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["NumberCaseValueParser"]);}
-self.depth-=1;out.diag=self.diag_rule(112,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(112,out.diag);out
 }
 fn r113_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1004_c(state);
@@ -1347,7 +1348,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:113,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'match'", "'{'", "','", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(113,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(113,out.diag);out
 }
 fn r114_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1015_c(state);
@@ -1356,7 +1357,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:114,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'->'"]);}
-self.depth-=1;out.diag=self.diag_rule(114,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(114,out.diag);out
 }
 fn r115_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1019_c(state);
@@ -1365,7 +1366,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:115,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'default'", "'->'"]);}
-self.depth-=1;out.diag=self.diag_rule(115,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(115,out.diag);out
 }
 fn r116_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1023_c(state);
@@ -1374,7 +1375,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:116,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["StringCaseValueParser"]);}
-self.depth-=1;out.diag=self.diag_rule(116,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(116,out.diag);out
 }
 fn r117_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1025_c(state);
@@ -1383,7 +1384,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:117,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'match'", "'{'", "','", "'}'"]);}
-self.depth-=1;out.diag=self.diag_rule(117,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(117,out.diag);out
 }
 fn r118_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1036_c(state);
@@ -1392,7 +1393,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:118,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'->'"]);}
-self.depth-=1;out.diag=self.diag_rule(118,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(118,out.diag);out
 }
 fn r119_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1040_c(state);
@@ -1401,7 +1402,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:119,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'default'", "'->'"]);}
-self.depth-=1;out.diag=self.diag_rule(119,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(119,out.diag);out
 }
 fn r120_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1044_c(state);
@@ -1410,7 +1411,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:120,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanCaseValueParser"]);}
-self.depth-=1;out.diag=self.diag_rule(120,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(120,out.diag);out
 }
 fn r121_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1046_c(state);
@@ -1425,7 +1426,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:121,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'$'"]);}
-self.depth-=1;out.diag=self.diag_rule(121,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(121,out.diag);out
 }
 fn r122_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1054_c(state);
@@ -1434,7 +1435,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:122,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'number'", "'Number'", "'float'", "'Float'", "'string'", "'String'", "'boolean'", "'Boolean'", "'object'", "'Object'"]);}
-self.depth-=1;out.diag=self.diag_rule(122,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(122,out.diag);out
 }
 fn r123_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1065_c(state);
@@ -1443,7 +1444,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:123,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(123,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(123,out.diag);out
 }
 fn r124_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1075_c(state);
@@ -1452,7 +1453,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:124,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["NumberRootExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(124,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(124,out.diag);out
 }
 fn r125_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1077_c(state);
@@ -1461,7 +1462,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:125,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["BooleanRootExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(125,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(125,out.diag);out
 }
 fn r126_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1079_c(state);
@@ -1470,7 +1471,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:126,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["StringRootExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(126,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(126,out.diag);out
 }
 fn r127_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1081_c(state);
@@ -1479,7 +1480,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:127,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["ObjectRootExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(127,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(127,out.diag);out
 }
 fn r128_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1083_c(state);
@@ -1488,7 +1489,7 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:128,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["MethodRootExpressionParser"]);}
-self.depth-=1;out.diag=self.diag_rule(128,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(128,out.diag);out
 }
 fn r129_c(&mut self,state:State)->Step { if let Some(limit)=self.enter_rule(state) {return limit;}self.statistics.rule_evaluations+=1;let mark=self.mark();
 let mut out=self.e1085_c(state);
@@ -1497,16 +1498,16 @@ let end=out.state.consumed;
 out.events=self.event(Event::Rule {rule:129,span:[state.consumed,end],child:out.events,caps:(0,0)});
 } else { self.restore(mark); }
 if !out.ok {self.display_failures(state.consumed.max(state.matched),&["'('", "')'"]);}
-self.depth-=1;out.diag=self.diag_rule(129,out.diag);out
+self.depth-=1;if !out.ok {out.diag=self.diag_frame(state,out.diag);}out.diag=self.diag_rule(129,out.diag);out
 }
 fn e0_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:0,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:0,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b0_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b0_c(&mut self,mut state:State)->Step {
@@ -2164,9 +2165,9 @@ fn b41_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e42_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -2221,13 +2222,13 @@ fn b45_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e46_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e47_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e48_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -2432,11 +2433,11 @@ fn b59_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e60_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e61_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -2482,11 +2483,11 @@ fn b62_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e63_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e64_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -2518,11 +2519,11 @@ out
 }
 fn e65_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:65,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:65,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b65_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b65_c(&mut self,mut state:State)->Step {
@@ -2587,33 +2588,33 @@ out
 }
 fn e70_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:70,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:70,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b70_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b70_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e71_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e75_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e76_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e77_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e79_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e85_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e87_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -2760,13 +2761,13 @@ fn b80_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e81_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e82_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e84_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -2875,33 +2876,33 @@ out
 }
 fn e88_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:88,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:88,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b88_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b88_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e89_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e93_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e94_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e95_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e97_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e103_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e105_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3048,13 +3049,13 @@ fn b98_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e99_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e100_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e102_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3163,33 +3164,33 @@ out
 }
 fn e106_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:106,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:106,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b106_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b106_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e107_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e111_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e112_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e113_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e115_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e121_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e123_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3336,13 +3337,13 @@ fn b116_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e117_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e118_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e120_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3451,33 +3452,33 @@ out
 }
 fn e124_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:124,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:124,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b124_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b124_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e125_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e129_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e130_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e131_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e133_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e139_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e141_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3624,13 +3625,13 @@ fn b134_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e135_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e136_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e138_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3747,11 +3748,11 @@ fn b142_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e143_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e145_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -3942,11 +3943,11 @@ fn b155_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e156_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e158_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4077,11 +4078,11 @@ fn b164_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e165_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e167_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4182,11 +4183,11 @@ fn b171_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e172_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e174_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4287,11 +4288,11 @@ fn b178_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e179_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e181_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4392,13 +4393,13 @@ fn b185_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e186_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e187_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e188_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4451,13 +4452,13 @@ fn b189_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e190_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e191_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e192_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4501,29 +4502,29 @@ out
 }
 fn e193_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:193,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:193,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b193_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b193_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e194_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e195_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e196_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e197_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e199_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4612,23 +4613,23 @@ out
 }
 fn e200_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:200,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:200,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b200_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b200_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e201_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e202_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4674,11 +4675,11 @@ fn b203_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e204_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e205_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4708,25 +4709,25 @@ out
 }
 fn e206_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:206,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:206,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b206_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b206_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e207_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e208_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e209_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4768,11 +4769,11 @@ out
 }
 fn e210_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:210,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:210,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b210_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b210_c(&mut self,mut state:State)->Step {
@@ -4836,35 +4837,35 @@ out
 }
 fn e215_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:215,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:215,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b215_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b215_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e216_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e217_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e218_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e219_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e221_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e222_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e223_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e224_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -4991,35 +4992,35 @@ out
 }
 fn e225_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:225,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:225,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b225_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b225_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e226_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e227_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e228_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e229_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e231_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e232_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e233_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e234_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5146,35 +5147,35 @@ out
 }
 fn e235_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:235,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:235,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b235_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b235_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e236_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e237_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e238_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e239_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e241_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e242_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e243_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e244_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5301,35 +5302,35 @@ out
 }
 fn e245_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:245,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:245,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b245_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b245_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e246_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e247_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e248_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e249_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e251_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e252_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e253_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e254_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5456,23 +5457,23 @@ out
 }
 fn e255_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:255,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:255,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b255_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b255_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e256_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e257_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5519,11 +5520,11 @@ fn b258_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e259_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e260_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5554,24 +5555,24 @@ out
 }
 fn e261_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:261,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:261,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b261_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b261_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e262_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e263_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e264_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5631,11 +5632,11 @@ fn b265_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e266_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e267_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5717,9 +5718,9 @@ fn b271_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e272_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5746,9 +5747,9 @@ fn b273_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e274_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5775,9 +5776,9 @@ fn b275_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e276_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5796,11 +5797,11 @@ out
 }
 fn e277_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:277,state,matched_mode:false,version:0};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:277,state,matched_mode:false,version:0});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b277_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b277_c(&mut self,mut state:State)->Step {
@@ -5866,35 +5867,35 @@ out
 }
 fn e282_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:282,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:282,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b282_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b282_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e283_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e284_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e289_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e290_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e292_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e299_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e300_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e302_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -5941,11 +5942,11 @@ fn b285_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e286_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e287_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6042,7 +6043,7 @@ out
 fn e292_c(&mut self,state:State)->Step {
 let mut out=self.b292_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -6071,7 +6072,7 @@ out
 fn e294_c(&mut self,state:State)->Step {
 let mut out=self.b294_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -6079,13 +6080,13 @@ fn b294_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e295_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e296_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e297_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6202,31 +6203,31 @@ out
 }
 fn e303_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:303,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:303,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b303_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b303_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e304_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e305_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e318_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e325_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e326_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e328_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6281,13 +6282,13 @@ fn b307_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e308_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e313_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e314_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6321,11 +6322,11 @@ fn b309_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e310_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e311_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6455,7 +6456,7 @@ out
 fn e318_c(&mut self,state:State)->Step {
 let mut out=self.b318_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -6484,7 +6485,7 @@ out
 fn e320_c(&mut self,state:State)->Step {
 let mut out=self.b320_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -6492,13 +6493,13 @@ fn b320_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e321_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e322_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e323_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6615,35 +6616,35 @@ out
 }
 fn e329_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:329,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:329,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b329_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b329_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e330_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e331_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e336_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e337_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e339_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e346_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e347_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e349_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6690,11 +6691,11 @@ fn b332_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e333_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e334_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6791,7 +6792,7 @@ out
 fn e339_c(&mut self,state:State)->Step {
 let mut out=self.b339_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -6820,7 +6821,7 @@ out
 fn e341_c(&mut self,state:State)->Step {
 let mut out=self.b341_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -6828,13 +6829,13 @@ fn b341_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e342_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e343_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e344_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -6951,35 +6952,35 @@ out
 }
 fn e350_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:350,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:350,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b350_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b350_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e351_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e352_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e357_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e358_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e360_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e367_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e368_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e370_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7026,11 +7027,11 @@ fn b353_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e354_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e355_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7127,7 +7128,7 @@ out
 fn e360_c(&mut self,state:State)->Step {
 let mut out=self.b360_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -7156,7 +7157,7 @@ out
 fn e362_c(&mut self,state:State)->Step {
 let mut out=self.b362_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'#'"]);}
 out
 }
@@ -7164,13 +7165,13 @@ fn b362_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e363_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e364_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e365_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7313,11 +7314,11 @@ fn b372_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e373_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e374_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7382,29 +7383,29 @@ out
 }
 fn e377_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:377,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:377,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b377_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b377_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e378_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e379_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e380_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e381_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e383_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7493,29 +7494,29 @@ out
 }
 fn e384_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:384,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:384,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b384_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b384_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e385_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e386_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e387_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e388_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e389_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7583,11 +7584,11 @@ out
 }
 fn e390_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:390,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:390,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b390_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b390_c(&mut self,mut state:State)->Step {
@@ -7655,23 +7656,23 @@ out
 }
 fn e395_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:395,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:395,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b395_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b395_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e396_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e397_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7718,11 +7719,11 @@ fn b398_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e399_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e400_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7753,23 +7754,23 @@ out
 }
 fn e401_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:401,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:401,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b401_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b401_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e402_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e403_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7816,11 +7817,11 @@ fn b404_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e405_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e406_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7850,23 +7851,23 @@ out
 }
 fn e407_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:407,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:407,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b407_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b407_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e408_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e409_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -7913,11 +7914,11 @@ fn b410_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e411_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e412_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8057,11 +8058,11 @@ out
 }
 fn e419_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:419,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:419,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b419_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b419_c(&mut self,mut state:State)->Step {
@@ -8256,27 +8257,27 @@ out
 }
 fn e434_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:434,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:434,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b434_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b434_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e435_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e436_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e437_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e438_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8333,27 +8334,27 @@ out
 }
 fn e439_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:439,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:439,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b439_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b439_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e440_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e441_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e442_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e443_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8410,27 +8411,27 @@ out
 }
 fn e444_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:444,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:444,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b444_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b444_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e445_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e446_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e447_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e448_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8487,27 +8488,27 @@ out
 }
 fn e449_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:449,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:449,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b449_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b449_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e450_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e451_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e452_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e453_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8564,29 +8565,29 @@ out
 }
 fn e454_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:454,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:454,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b454_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b454_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e455_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e456_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e457_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e458_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e462_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8659,11 +8660,11 @@ fn b459_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e460_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e461_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8707,29 +8708,29 @@ out
 }
 fn e463_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:463,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:463,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b463_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b463_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e464_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e465_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e466_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e467_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e471_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8802,11 +8803,11 @@ fn b468_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e469_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e470_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8858,13 +8859,13 @@ fn b472_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e473_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e474_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e475_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8909,27 +8910,27 @@ out
 }
 fn e476_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:476,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:476,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b476_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b476_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e477_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e478_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e479_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e480_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -8986,27 +8987,27 @@ out
 }
 fn e481_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:481,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:481,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b481_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b481_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e482_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e483_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e484_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e485_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9063,27 +9064,27 @@ out
 }
 fn e486_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:486,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:486,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b486_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b486_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e487_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e488_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e489_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e490_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9140,27 +9141,27 @@ out
 }
 fn e491_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:491,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:491,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b491_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b491_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e492_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e493_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e494_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e495_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9217,31 +9218,31 @@ out
 }
 fn e496_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:496,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:496,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b496_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b496_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e497_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e498_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e499_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e500_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e501_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e502_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9323,27 +9324,27 @@ out
 }
 fn e503_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:503,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:503,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b503_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b503_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e504_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e505_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e506_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e507_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9400,27 +9401,27 @@ out
 }
 fn e508_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:508,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:508,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b508_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b508_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e509_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e510_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e511_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e512_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9477,31 +9478,31 @@ out
 }
 fn e513_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:513,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:513,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b513_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b513_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e514_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e515_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e516_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e517_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e518_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e519_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9583,11 +9584,11 @@ out
 }
 fn e520_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:520,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:520,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b520_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b520_c(&mut self,mut state:State)->Step {
@@ -9761,7 +9762,7 @@ out
 fn e533_c(&mut self,state:State)->Step {
 let mut out=self.b533_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'('", "')'"]);}
 out
 }
@@ -9769,13 +9770,13 @@ fn b533_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e534_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e535_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e536_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9818,27 +9819,27 @@ out
 }
 fn e537_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:537,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:537,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b537_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b537_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e538_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e539_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e540_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e541_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9895,27 +9896,27 @@ out
 }
 fn e542_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:542,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:542,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b542_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b542_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e543_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e544_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e545_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e546_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -9972,27 +9973,27 @@ out
 }
 fn e547_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:547,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:547,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b547_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b547_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e548_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e549_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e550_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e551_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10049,27 +10050,27 @@ out
 }
 fn e552_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:552,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:552,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b552_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b552_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e553_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e554_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e555_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e556_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10126,27 +10127,27 @@ out
 }
 fn e557_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:557,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:557,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b557_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b557_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e558_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e559_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e560_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e561_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10203,27 +10204,27 @@ out
 }
 fn e562_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:562,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:562,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b562_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b562_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e563_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e564_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e565_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e566_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10280,27 +10281,27 @@ out
 }
 fn e567_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:567,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:567,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b567_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b567_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e568_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e569_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e570_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e571_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10357,27 +10358,27 @@ out
 }
 fn e572_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:572,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:572,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b572_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b572_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e573_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e574_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e575_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e576_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10434,27 +10435,27 @@ out
 }
 fn e577_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:577,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:577,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b577_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b577_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e578_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e579_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e580_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e581_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10511,33 +10512,33 @@ out
 }
 fn e582_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:582,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:582,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b582_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b582_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e583_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e584_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e585_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e586_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e587_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e588_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e592_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10635,11 +10636,11 @@ fn b589_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e590_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e591_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10683,33 +10684,33 @@ out
 }
 fn e593_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:593,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:593,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b593_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b593_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e594_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e595_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e596_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e597_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e598_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e599_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e603_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10807,11 +10808,11 @@ fn b600_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e601_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e602_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10855,33 +10856,33 @@ out
 }
 fn e604_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:604,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:604,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b604_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b604_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e605_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e606_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e607_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e608_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e609_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e610_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e614_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -10979,11 +10980,11 @@ fn b611_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e612_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e613_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11027,31 +11028,31 @@ out
 }
 fn e615_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:615,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:615,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b615_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b615_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e616_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e617_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e618_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e619_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e620_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e624_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11136,11 +11137,11 @@ fn b621_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e622_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e623_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11184,31 +11185,31 @@ out
 }
 fn e625_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:625,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:625,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b625_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b625_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e626_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e627_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e628_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e629_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e630_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e634_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11293,11 +11294,11 @@ fn b631_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e632_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e633_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11341,31 +11342,31 @@ out
 }
 fn e635_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:635,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:635,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b635_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b635_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e636_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e637_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e638_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e639_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e640_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e644_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11450,11 +11451,11 @@ fn b641_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e642_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e643_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11498,31 +11499,31 @@ out
 }
 fn e645_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:645,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:645,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b645_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b645_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e646_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e647_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e648_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e649_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e650_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e654_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11607,11 +11608,11 @@ fn b651_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e652_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e653_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11655,11 +11656,11 @@ out
 }
 fn e655_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:655,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:655,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b655_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b655_c(&mut self,mut state:State)->Step {
@@ -11724,27 +11725,27 @@ out
 }
 fn e660_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:660,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:660,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b660_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b660_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e661_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e662_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e663_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e664_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11801,31 +11802,31 @@ out
 }
 fn e665_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:665,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:665,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b665_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b665_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e666_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e667_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e668_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e669_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e670_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e671_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -11907,39 +11908,39 @@ out
 }
 fn e672_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:672,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:672,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b672_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b672_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e673_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e674_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e675_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e676_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e677_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e678_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e679_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e680_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e681_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e682_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12189,11 +12190,11 @@ out
 }
 fn e691_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:691,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:691,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b691_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b691_c(&mut self,mut state:State)->Step {
@@ -12242,7 +12243,7 @@ out
 fn e693_c(&mut self,state:State)->Step {
 let mut out=self.b693_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'$'", "'('", "')'"]);}
 out
 }
@@ -12250,13 +12251,13 @@ fn b693_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e694_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e695_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e696_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12411,21 +12412,21 @@ out
 }
 fn e707_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:707,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:707,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b707_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b707_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e708_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12442,21 +12443,21 @@ out
 }
 fn e709_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:709,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:709,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b709_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b709_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e710_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12473,21 +12474,21 @@ out
 }
 fn e711_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:711,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:711,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b711_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b711_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e712_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12504,11 +12505,11 @@ out
 }
 fn e713_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:713,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:713,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b713_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b713_c(&mut self,mut state:State)->Step {
@@ -12522,14 +12523,14 @@ self.restore(mark);
 st.reset=false;
 let mut cur=Step::yes(st);
 cur.state=st.begin();
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let p0=cur.state;let child=self.e715_c(cur.state);let ev0=child.events;let _=(p0,ev0);cur=self.combine(cur,child);
 if !cur.ok {
 self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p0.consumed.max(p0.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let p4=cur.state;
 let child=self.e716_c(cur.state);let ev3=child.events;let _=(p4,ev3);cur=self.combine(cur,child);
 if !cur.ok {
@@ -12537,7 +12538,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p4.consumed.max(p4.matched),&["'['"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m5=self.mark();let b6=cur;
 let p8=cur.state;
 let child=self.e717_c(cur.state);let ev7=child.events;let _=(p8,ev7);cur=self.combine(cur,child);
@@ -12546,7 +12547,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p8.consumed.max(p8.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let p12=cur.state;
 let child=self.e718_c(cur.state);let ev11=child.events;let _=(p12,ev11);cur=self.combine(cur,child);
 if !cur.ok {
@@ -12554,7 +12555,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p12.consumed.max(p12.matched),&["':'"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m13=self.mark();let b14=cur;
 let p16=cur.state;
 let child=self.e719_c(cur.state);let ev15=child.events;let _=(p16,ev15);cur=self.combine(cur,child);
@@ -12563,15 +12564,15 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p16.consumed.max(p16.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m17=self.mark();let b18=cur;
 'f19: {
 let child=self.e720_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f19;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e721_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f19;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e722_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f19;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 diagnostic=self.diag_join(diagnostic,cur.diag);break 'factored cur;
@@ -12581,7 +12582,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m17);cur=b18;
 'f20: {
 let child=self.e729_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f20;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(145),None);
@@ -12597,11 +12598,11 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m13);cur=b14;
 'f21: {
 let child=self.e735_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f21;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e736_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f21;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e737_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f21;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(148),None);
@@ -12615,7 +12616,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m13);cur=b14;
 'f22: {
 let child=self.e743_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f22;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(151),None);
@@ -12636,7 +12637,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p24.consumed.max(p24.matched),&["':'"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m25=self.mark();let b26=cur;
 let p28=cur.state;
 let child=self.e748_c(cur.state);let ev27=child.events;let _=(p28,ev27);cur=self.combine(cur,child);
@@ -12645,15 +12646,15 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p28.consumed.max(p28.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m29=self.mark();let b30=cur;
 'f31: {
 let child=self.e749_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f31;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e750_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f31;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e751_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f31;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(153),None);
@@ -12665,7 +12666,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m29);cur=b30;
 'f32: {
 let child=self.e757_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f32;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(156),None);
@@ -12680,11 +12681,11 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m25);cur=b26;
 'f33: {
 let child=self.e762_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f33;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e763_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f33;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e764_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f33;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(158),None);
@@ -12697,7 +12698,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m25);cur=b26;
 'f34: {
 let child=self.e769_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f34;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:true,text:false});
 self.retag(ev0,Some(160),None);
@@ -12747,23 +12748,23 @@ fn b714_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e715_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e716_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e717_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e718_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e719_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e720_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e721_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e722_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12878,19 +12879,19 @@ fn b723_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e724_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e725_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e726_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e727_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e728_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e729_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -12980,21 +12981,21 @@ fn b730_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e731_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e732_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e733_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e734_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e735_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e736_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e737_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13097,17 +13098,17 @@ fn b738_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e739_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e740_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e741_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e742_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e743_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13185,21 +13186,21 @@ fn b744_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e745_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e746_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e747_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e748_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e749_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e750_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e751_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13302,17 +13303,17 @@ fn b752_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e753_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e754_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e755_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e756_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e757_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13390,19 +13391,19 @@ fn b758_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e759_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e760_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e761_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e762_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e763_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e764_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13485,7 +13486,7 @@ out
 fn e765_c(&mut self,state:State)->Step {
 let mut out=self.b765_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["':'", "'['", "']'"]);}
 out
 }
@@ -13493,15 +13494,15 @@ fn b765_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e766_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e767_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e768_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e769_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13558,11 +13559,11 @@ out
 }
 fn e770_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:770,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:770,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b770_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b770_c(&mut self,mut state:State)->Step {
@@ -13576,14 +13577,14 @@ self.restore(mark);
 st.reset=false;
 let mut cur=Step::yes(st);
 cur.state=st.begin();
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let p0=cur.state;let child=self.e772_c(cur.state);let ev0=child.events;let _=(p0,ev0);cur=self.combine(cur,child);
 if !cur.ok {
 self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p0.consumed.max(p0.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let p4=cur.state;
 let child=self.e773_c(cur.state);let ev3=child.events;let _=(p4,ev3);cur=self.combine(cur,child);
 if !cur.ok {
@@ -13591,7 +13592,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p4.consumed.max(p4.matched),&["'['"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m5=self.mark();let b6=cur;
 let p8=cur.state;
 let child=self.e774_c(cur.state);let ev7=child.events;let _=(p8,ev7);cur=self.combine(cur,child);
@@ -13600,7 +13601,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p8.consumed.max(p8.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let p12=cur.state;
 let child=self.e775_c(cur.state);let ev11=child.events;let _=(p12,ev11);cur=self.combine(cur,child);
 if !cur.ok {
@@ -13608,7 +13609,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p12.consumed.max(p12.matched),&["':'"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m13=self.mark();let b14=cur;
 let p16=cur.state;
 let child=self.e776_c(cur.state);let ev15=child.events;let _=(p16,ev15);cur=self.combine(cur,child);
@@ -13617,15 +13618,15 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p16.consumed.max(p16.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m17=self.mark();let b18=cur;
 'f19: {
 let child=self.e777_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f19;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e778_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f19;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e779_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f19;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 diagnostic=self.diag_join(diagnostic,cur.diag);break 'factored cur;
@@ -13635,7 +13636,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m17);cur=b18;
 'f20: {
 let child=self.e786_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f20;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(165),None);
@@ -13651,11 +13652,11 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m13);cur=b14;
 'f21: {
 let child=self.e792_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f21;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e793_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f21;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e794_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f21;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(168),None);
@@ -13669,7 +13670,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m13);cur=b14;
 'f22: {
 let child=self.e800_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f22;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(171),None);
@@ -13690,7 +13691,7 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p24.consumed.max(p24.matched),&["':'"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m25=self.mark();let b26=cur;
 let p28=cur.state;
 let child=self.e805_c(cur.state);let ev27=child.events;let _=(p28,ev27);cur=self.combine(cur,child);
@@ -13699,15 +13700,15 @@ self.display_failures(entry.consumed.max(entry.matched),&["':'", "'['", "']'"]);
 self.display_failures(p28.consumed.max(p28.matched),&["__CaptureSite"]);
 diagnostic=self.diag_join(diagnostic,cur.diag);
 } else {
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let m29=self.mark();let b30=cur;
 'f31: {
 let child=self.e806_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f31;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e807_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f31;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e808_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f31;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(173),None);
@@ -13719,7 +13720,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m29);cur=b30;
 'f32: {
 let child=self.e814_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f32;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(176),None);
@@ -13734,11 +13735,11 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m25);cur=b26;
 'f33: {
 let child=self.e819_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f33;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e820_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f33;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 let child=self.e821_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f33;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:false,text:false});
 self.retag(ev0,Some(178),None);
@@ -13751,7 +13752,7 @@ diagnostic=self.diag_join(diagnostic,cur.diag);
 self.restore(m25);cur=b26;
 'f34: {
 let child=self.e826_c(cur.state);cur=self.combine(cur,child);if !cur.ok {break 'f34;}
-let trivia=self.trivia_1::<false>(cur.state);cur=self.combine(cur,trivia);
+let trivia=self.trivia_0::<false>(cur.state);cur=self.combine(cur,trivia);
 cur.state=st.commit(cur.state);
 cur.events=self.event(Event::Values{span:[entry.consumed,cur.state.consumed],child:cur.events,wrap:true,text:false});
 self.retag(ev0,Some(180),None);
@@ -13801,23 +13802,23 @@ fn b771_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e772_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e773_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e774_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e775_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e776_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e777_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e778_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e779_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -13932,19 +13933,19 @@ fn b780_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e781_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e782_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e783_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e784_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e785_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e786_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14034,21 +14035,21 @@ fn b787_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e788_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e789_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e790_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e791_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e792_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e793_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e794_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14151,17 +14152,17 @@ fn b795_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e796_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e797_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e798_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e799_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e800_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14239,21 +14240,21 @@ fn b801_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e802_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e803_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e804_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e805_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e806_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e807_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e808_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14356,17 +14357,17 @@ fn b809_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e810_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e811_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e812_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e813_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e814_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14444,19 +14445,19 @@ fn b815_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e816_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e817_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e818_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e819_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e820_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e821_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14539,7 +14540,7 @@ out
 fn e822_c(&mut self,state:State)->Step {
 let mut out=self.b822_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["':'", "'['", "']'"]);}
 out
 }
@@ -14547,15 +14548,15 @@ fn b822_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e823_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e824_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e825_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e826_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14612,11 +14613,11 @@ out
 }
 fn e827_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:827,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:827,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b827_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b827_c(&mut self,mut state:State)->Step {
@@ -14654,23 +14655,23 @@ out
 }
 fn e830_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:830,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:830,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b830_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b830_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e831_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e832_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14717,11 +14718,11 @@ fn b833_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e834_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e835_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14753,25 +14754,25 @@ out
 }
 fn e836_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:836,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:836,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b836_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b836_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e837_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e838_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e839_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -14814,11 +14815,11 @@ out
 }
 fn e840_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:840,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:840,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b840_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b840_c(&mut self,mut state:State)->Step {
@@ -15049,17 +15050,17 @@ fn b857_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e858_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e859_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e863_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e864_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e865_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15179,15 +15180,15 @@ fn b866_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e867_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e868_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e869_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e870_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15286,23 +15287,23 @@ out
 }
 fn e874_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:874,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:874,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b874_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b874_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e875_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e876_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15349,11 +15350,11 @@ fn b877_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e878_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e879_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15385,23 +15386,23 @@ out
 }
 fn e880_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:880,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:880,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b880_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b880_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e881_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e882_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15448,11 +15449,11 @@ fn b883_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e884_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e885_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15484,23 +15485,23 @@ out
 }
 fn e886_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:886,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:886,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b886_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b886_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e887_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e888_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15547,11 +15548,11 @@ fn b889_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e890_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e891_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15583,27 +15584,27 @@ out
 }
 fn e892_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:892,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:892,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b892_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b892_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e893_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e894_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e895_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e896_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15660,11 +15661,11 @@ out
 }
 fn e897_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:897,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:897,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b897_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b897_c(&mut self,mut state:State)->Step {
@@ -15920,7 +15921,7 @@ out
 fn e916_c(&mut self,state:State)->Step {
 let mut out=self.b916_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'('", "')'"]);}
 out
 }
@@ -15928,13 +15929,13 @@ fn b916_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e917_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e918_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e919_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -15977,25 +15978,25 @@ out
 }
 fn e920_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:920,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:920,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b920_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b920_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e921_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e922_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e923_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -16037,11 +16038,11 @@ out
 }
 fn e924_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:924,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:924,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b924_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b924_c(&mut self,mut state:State)->Step {
@@ -16109,25 +16110,25 @@ out
 }
 fn e929_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:929,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:929,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b929_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b929_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e930_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e931_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e932_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -16212,25 +16213,25 @@ out
 }
 fn e936_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:936,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:936,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b936_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b936_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e937_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e938_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e939_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -16375,11 +16376,11 @@ out
 }
 fn e947_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:947,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:947,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b947_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b947_c(&mut self,mut state:State)->Step {
@@ -16476,41 +16477,41 @@ out
 }
 fn e954_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:954,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:954,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b954_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b954_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e955_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e956_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e957_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e958_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e959_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e960_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e961_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e962_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e963_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e964_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e965_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -16656,11 +16657,11 @@ out
 }
 fn e966_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:966,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:966,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b966_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b966_c(&mut self,mut state:State)->Step {
@@ -16785,33 +16786,33 @@ out
 }
 fn e975_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:975,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:975,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b975_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b975_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e976_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e977_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e978_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e979_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e980_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e981_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e982_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -16905,33 +16906,33 @@ out
 }
 fn e983_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:983,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:983,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b983_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b983_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e984_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e985_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e986_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e987_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e991_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e992_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e993_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17004,11 +17005,11 @@ fn b988_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e989_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e990_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17077,25 +17078,25 @@ out
 }
 fn e994_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:994,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:994,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b994_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b994_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e995_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e996_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e997_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17138,25 +17139,25 @@ out
 }
 fn e998_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:998,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:998,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b998_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b998_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e999_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1000_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1001_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17200,21 +17201,21 @@ out
 }
 fn e1002_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1002,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1002,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1002_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1002_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1003_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17232,33 +17233,33 @@ out
 }
 fn e1004_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1004,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1004,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1004_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1004_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1005_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1006_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1007_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1008_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1012_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1013_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1014_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17331,11 +17332,11 @@ fn b1009_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1010_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1011_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17404,25 +17405,25 @@ out
 }
 fn e1015_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1015,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1015,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1015_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1015_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1016_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1017_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1018_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17465,25 +17466,25 @@ out
 }
 fn e1019_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1019,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1019,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1019_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1019_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1020_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1021_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1022_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17527,21 +17528,21 @@ out
 }
 fn e1023_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1023,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1023,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1023_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1023_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1024_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17559,33 +17560,33 @@ out
 }
 fn e1025_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1025,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1025,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1025_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1025_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1026_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1027_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1028_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1029_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1033_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1034_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1035_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17658,11 +17659,11 @@ fn b1030_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1031_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1032_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17731,25 +17732,25 @@ out
 }
 fn e1036_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1036,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1036,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1036_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1036_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1037_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1038_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1039_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17792,25 +17793,25 @@ out
 }
 fn e1040_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1040,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1040,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1040_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1040_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1041_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1042_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1043_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17854,21 +17855,21 @@ out
 }
 fn e1044_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1044,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1044,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1044_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1044_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1045_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17886,24 +17887,24 @@ out
 }
 fn e1046_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1046,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1046,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1046_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1046_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1047_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1048_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1049_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -17963,11 +17964,11 @@ fn b1050_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1051_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1053_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18181,11 +18182,11 @@ out
 }
 fn e1065_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1065,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1065,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1065_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1065_c(&mut self,mut state:State)->Step {
@@ -18271,7 +18272,7 @@ out
 fn e1071_c(&mut self,state:State)->Step {
 let mut out=self.b1071_c(state);
 if out.ok {
-out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
+out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:false,text:false});
 } else {self.display_failures(state.consumed.max(state.matched),&["'('", "')'"]);}
 out
 }
@@ -18279,13 +18280,13 @@ fn b1071_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1072_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1073_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1074_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18329,21 +18330,21 @@ out
 }
 fn e1075_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1075,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1075,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1075_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1075_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1076_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18361,21 +18362,21 @@ out
 }
 fn e1077_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1077,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1077,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1077_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1077_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1078_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18393,21 +18394,21 @@ out
 }
 fn e1079_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1079,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1079,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1079_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1079_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1080_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18425,21 +18426,21 @@ out
 }
 fn e1081_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1081,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1081,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1081_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1081_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1082_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18457,21 +18458,21 @@ out
 }
 fn e1083_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1083,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1083,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1083_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1083_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1084_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18489,25 +18490,25 @@ out
 }
 fn e1085_c(&mut self,state:State)->Step {
 let mark=self.mark();
-let key=Key {expression:1085,state,matched_mode:false,version:self.scope.state_version()};if let Some(hit)=self.lookup(key) {return hit;}
+let key=self.memo_key(Key {expression:1085,state,matched_mode:false,version:self.scope.state_version()});if let Some(hit)=self.lookup(key.as_ref()) {return hit;}
 self.display_enter(state.consumed.max(state.matched));let mut out=self.b1085_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.event(Event::Values{span:[state.consumed,out.state.consumed],child:out.events,wrap:true,text:false});
 } else {self.restore(mark);self.display_failures(state.consumed.max(state.matched),&[]);}
-if (out.ok && true) || (!out.ok && true) {self.store(key,out,mark);}self.display_leave();
+if (out.ok && true) || (!out.ok && true) {self.store(key.as_ref(),out,mark);}self.display_leave();
 out
 }
 fn b1085_c(&mut self,mut state:State)->Step {
 state.reset=false;
 let mut out=Step::yes(state);
 out.state=state.begin();
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1086_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1087_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 let child=self.e1088_c(out.state);out=self.combine(out,child);if !out.ok {out.state=state;return out;}
-let trivia=self.trivia_1::<false>(out.state);out=self.combine(out,trivia);
+let trivia=self.trivia_0::<false>(out.state);out=self.combine(out,trivia);
 out.state=if out.ok {state.commit(out.state)} else {state};
 out
 }
@@ -18559,9 +18560,9 @@ let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
-let d7=self.diag_rule(128,d6);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(t1,d5);let d6=self.diag_rule(36,d6);
+let d7=self.diag_frame(t1,d6);let d7=self.diag_rule(128,d7);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'", "'internal'", "'('", "')'", "'('", "')'", "MethodRootExpressionParser", "__CaptureSite"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 Step {ok:false,state,events:EventId(0),diag:d7}
@@ -18572,7 +18573,7 @@ if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
 let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
-let d3=self.diag_rule(129,d2);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(129,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('", "'('", "')'", "'('", "')'"]);
 Step {ok:false,state,events:EventId(0),diag:d3}
 }
@@ -18580,13 +18581,13 @@ fn guard_e66_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e66_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.begin().position::<false>(),"variable");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"var");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(5,d2);
+let d5=self.diag_frame(state,d2);let d5=self.diag_rule(5,d5);
 self.display_failures(t1.consumed.max(t1.matched),&["'var'", "'variable'", "'var'", "'variable'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'variable'", "'var'", "'var'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'var'", "'$'", "';'"]);}
@@ -18596,13 +18597,13 @@ fn guard_e67_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e67_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.begin().position::<false>(),"variable");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"var");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(6,d2);
+let d5=self.diag_frame(state,d2);let d5=self.diag_rule(6,d5);
 self.display_failures(t1.consumed.max(t1.matched),&["'var'", "'variable'", "'var'", "'variable'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'variable'", "'var'", "'var'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'var'", "'$'", "';'"]);}
@@ -18612,13 +18613,13 @@ fn guard_e68_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e68_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.begin().position::<false>(),"variable");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"var");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(7,d2);
+let d5=self.diag_frame(state,d2);let d5=self.diag_rule(7,d5);
 self.display_failures(t1.consumed.max(t1.matched),&["'var'", "'variable'", "'var'", "'variable'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'variable'", "'var'", "'var'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'var'", "'$'", "';'"]);}
@@ -18628,13 +18629,13 @@ fn guard_e69_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e69_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.begin().position::<false>(),"variable");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"var");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(8,d2);
+let d5=self.diag_frame(state,d2);let d5=self.diag_rule(8,d5);
 self.display_failures(t1.consumed.max(t1.matched),&["'var'", "'variable'", "'var'", "'variable'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'variable'", "'var'", "'var'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'variable'", "'var'", "'$'", "';'"]);}
@@ -18650,7 +18651,7 @@ d1=self.diag_join(d1,d2);
 let d3=self.diag_fail(state.begin().position::<false>(),"float");
 d1=self.diag_join(d1,d3);
 self.display_failures(state.begin().consumed.max(state.begin().matched),&["'number'", "'number'", "'float'", "'float'"]);
-let d4=self.diag_rule(26,d1);
+let d4=self.diag_frame(state,d1);let d4=self.diag_rule(26,d4);
 self.display_failures(state.consumed.max(state.matched),&["'number'", "'float'"]);
 Step {ok:false,state,events:EventId(0),diag:d4}
 }
@@ -18658,9 +18659,9 @@ fn guard_e279_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e279_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"string");
-let d3=self.diag_rule(27,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(27,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'string'", "'string'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'string'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18669,9 +18670,9 @@ fn guard_e280_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e280_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"boolean");
-let d3=self.diag_rule(28,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(28,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'boolean'", "'boolean'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'boolean'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18680,9 +18681,9 @@ fn guard_e281_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e281_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"object");
-let d3=self.diag_rule(29,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(29,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'object'", "'object'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'object'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18691,7 +18692,7 @@ fn guard_e372_c(&mut self,state:State)->Step {
 if !self.can_replay(0) {return self.e372_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"call");
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'"]);}
@@ -18701,9 +18702,9 @@ fn guard_e420_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e420_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"sin");
-let d3=self.diag_rule(45,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(45,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'sin'", "'sin'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'sin'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18712,9 +18713,9 @@ fn guard_e421_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e421_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"cos");
-let d3=self.diag_rule(46,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(46,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'cos'", "'cos'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'cos'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18723,9 +18724,9 @@ fn guard_e422_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e422_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"tan");
-let d3=self.diag_rule(47,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(47,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'tan'", "'tan'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'tan'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18734,9 +18735,9 @@ fn guard_e423_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e423_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"sqrt");
-let d3=self.diag_rule(48,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(48,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'sqrt'", "'sqrt'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'sqrt'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18745,9 +18746,9 @@ fn guard_e424_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e424_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"min");
-let d3=self.diag_rule(49,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(49,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'min'", "'min'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'min'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18756,9 +18757,9 @@ fn guard_e425_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e425_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"max");
-let d3=self.diag_rule(50,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(50,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'max'", "'max'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'max'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18767,9 +18768,9 @@ fn guard_e426_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e426_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"random");
-let d3=self.diag_rule(51,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(51,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'random'", "'random'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'random'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18778,9 +18779,9 @@ fn guard_e427_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e427_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"abs");
-let d3=self.diag_rule(52,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(52,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'abs'", "'abs'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'abs'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18789,9 +18790,9 @@ fn guard_e428_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e428_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"round");
-let d3=self.diag_rule(53,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(53,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'round'", "'round'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'round'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18800,9 +18801,9 @@ fn guard_e429_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e429_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"ceil");
-let d3=self.diag_rule(54,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(54,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'ceil'", "'ceil'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'ceil'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18811,9 +18812,9 @@ fn guard_e430_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e430_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"floor");
-let d3=self.diag_rule(55,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(55,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'floor'", "'floor'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'floor'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18822,9 +18823,9 @@ fn guard_e431_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e431_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"pow");
-let d3=self.diag_rule(56,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(56,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'pow'", "'pow'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'pow'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18833,9 +18834,9 @@ fn guard_e432_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e432_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"log");
-let d3=self.diag_rule(57,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(57,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'log'", "'log'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'log'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18844,9 +18845,9 @@ fn guard_e433_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e433_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"exp");
-let d3=self.diag_rule(58,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(58,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'exp'", "'exp'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'exp'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18855,9 +18856,9 @@ fn guard_e521_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e521_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
-let d3=self.diag_rule(108,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(108,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "'?'", "':'", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18866,9 +18867,9 @@ fn guard_e522_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e522_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"match");
-let d3=self.diag_rule(109,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(109,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'match'", "'match'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'match'", "'{'", "','", "'}'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18877,9 +18878,9 @@ fn guard_e523_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e523_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"if");
-let d3=self.diag_rule(106,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(106,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'if'", "'if'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'if'", "'('", "')'", "'{'", "'}'", "'else'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18889,50 +18890,50 @@ if !self.can_replay(2) {return self.e524_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
 let mut d1=Diag::NONE;
-let t2=self.trivia_1::<false>(state.begin().entered(true,true)).state;
+let t2=self.trivia_0::<false>(state.begin().entered(true,true)).state;
 let d3=self.diag_fail(t2.position::<false>(),"sin");
-let d4=self.diag_rule(45,d3);
+let d4=self.diag_frame(state.begin(),d3);let d4=self.diag_rule(45,d4);
 d1=self.diag_join(d1,d4);
 let d5=self.diag_fail(t2.position::<false>(),"cos");
-let d6=self.diag_rule(46,d5);
+let d6=self.diag_frame(state.begin(),d5);let d6=self.diag_rule(46,d6);
 d1=self.diag_join(d1,d6);
 let d7=self.diag_fail(t2.position::<false>(),"tan");
-let d8=self.diag_rule(47,d7);
+let d8=self.diag_frame(state.begin(),d7);let d8=self.diag_rule(47,d8);
 d1=self.diag_join(d1,d8);
 let d9=self.diag_fail(t2.position::<false>(),"sqrt");
-let d10=self.diag_rule(48,d9);
+let d10=self.diag_frame(state.begin(),d9);let d10=self.diag_rule(48,d10);
 d1=self.diag_join(d1,d10);
 let d11=self.diag_fail(t2.position::<false>(),"min");
-let d12=self.diag_rule(49,d11);
+let d12=self.diag_frame(state.begin(),d11);let d12=self.diag_rule(49,d12);
 d1=self.diag_join(d1,d12);
 let d13=self.diag_fail(t2.position::<false>(),"max");
-let d14=self.diag_rule(50,d13);
+let d14=self.diag_frame(state.begin(),d13);let d14=self.diag_rule(50,d14);
 d1=self.diag_join(d1,d14);
 let d15=self.diag_fail(t2.position::<false>(),"random");
-let d16=self.diag_rule(51,d15);
+let d16=self.diag_frame(state.begin(),d15);let d16=self.diag_rule(51,d16);
 d1=self.diag_join(d1,d16);
 let d17=self.diag_fail(t2.position::<false>(),"abs");
-let d18=self.diag_rule(52,d17);
+let d18=self.diag_frame(state.begin(),d17);let d18=self.diag_rule(52,d18);
 d1=self.diag_join(d1,d18);
 let d19=self.diag_fail(t2.position::<false>(),"round");
-let d20=self.diag_rule(53,d19);
+let d20=self.diag_frame(state.begin(),d19);let d20=self.diag_rule(53,d20);
 d1=self.diag_join(d1,d20);
 let d21=self.diag_fail(t2.position::<false>(),"ceil");
-let d22=self.diag_rule(54,d21);
+let d22=self.diag_frame(state.begin(),d21);let d22=self.diag_rule(54,d22);
 d1=self.diag_join(d1,d22);
 let d23=self.diag_fail(t2.position::<false>(),"floor");
-let d24=self.diag_rule(55,d23);
+let d24=self.diag_frame(state.begin(),d23);let d24=self.diag_rule(55,d24);
 d1=self.diag_join(d1,d24);
 let d25=self.diag_fail(t2.position::<false>(),"pow");
-let d26=self.diag_rule(56,d25);
+let d26=self.diag_frame(state.begin(),d25);let d26=self.diag_rule(56,d26);
 d1=self.diag_join(d1,d26);
 let d27=self.diag_fail(t2.position::<false>(),"log");
-let d28=self.diag_rule(57,d27);
+let d28=self.diag_frame(state.begin(),d27);let d28=self.diag_rule(57,d28);
 d1=self.diag_join(d1,d28);
 let d29=self.diag_fail(t2.position::<false>(),"exp");
-let d30=self.diag_rule(58,d29);
+let d30=self.diag_frame(state.begin(),d29);let d30=self.diag_rule(58,d30);
 d1=self.diag_join(d1,d30);
-let d31=self.diag_rule(44,d1);
+let d31=self.diag_frame(state,d1);let d31=self.diag_rule(44,d31);
 self.display_failures(t2.consumed.max(t2.matched),&["'sin'", "'sin'", "'cos'", "'cos'", "'tan'", "'tan'", "'sqrt'", "'sqrt'", "'min'", "'min'", "'max'", "'max'", "'random'", "'random'", "'abs'", "'abs'", "'round'", "'round'", "'ceil'", "'ceil'", "'floor'", "'floor'", "'pow'", "'pow'", "'log'", "'log'", "'exp'", "'exp'"]);
 if state.begin().consumed.max(state.begin().matched)==t2.consumed.max(t2.matched) {self.display_failures(t2.consumed.max(t2.matched),&["'sin'", "'('", "')'", "'cos'", "'('", "')'", "'tan'", "'('", "')'", "'sqrt'", "'('", "')'", "'min'", "'('", "')'", "'max'", "'('", "')'", "'random'", "'('", "')'", "'abs'", "'('", "')'", "'round'", "'('", "')'", "'ceil'", "'('", "')'", "'floor'", "'('", "')'", "'pow'", "'('", "','", "')'", "'log'", "'('", "')'", "'exp'", "'('", "')'"]);}
 if state.consumed.max(state.matched)==t2.consumed.max(t2.matched) {self.display_failures(t2.consumed.max(t2.matched),&["'sin'", "'('", "')'", "'cos'", "'tan'", "'sqrt'", "'min'", "'max'", "'random'", "'abs'", "'round'", "'ceil'", "'floor'", "'pow'", "','", "'log'", "'exp'"]);}
@@ -18942,9 +18943,9 @@ fn guard_e525_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e525_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toNum");
-let d3=self.diag_rule(59,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(59,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toNum'", "'toNum'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toNum'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18953,10 +18954,10 @@ fn guard_e526_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e526_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(69,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(69,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.length'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -18965,9 +18966,9 @@ fn guard_e527_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e527_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"len");
-let d3=self.diag_rule(65,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(65,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'len'", "'len'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'len'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18976,9 +18977,9 @@ fn guard_e528_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e528_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"length");
-let d3=self.diag_rule(64,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(64,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'length'", "'length'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'length'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18987,9 +18988,9 @@ fn guard_e529_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e529_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"external");
-let d3=self.diag_rule(32,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(32,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'external'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -18998,9 +18999,9 @@ fn guard_e531_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e531_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(121,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19009,14 +19010,14 @@ fn guard_e532_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e532_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'"]);}
@@ -19026,7 +19027,7 @@ fn guard_e533_c(&mut self,state:State)->Step {
 if !self.can_replay(0) {return self.e533_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "')'"]);}
@@ -19036,9 +19037,9 @@ fn guard_e656_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e656_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toLowerCase");
-let d3=self.diag_rule(62,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(62,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'toLowerCase'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19047,9 +19048,9 @@ fn guard_e657_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e657_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toUpperCase");
-let d3=self.diag_rule(61,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(61,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toUpperCase'", "'toUpperCase'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toUpperCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19058,9 +19059,9 @@ fn guard_e658_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e658_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"trim");
-let d3=self.diag_rule(63,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(63,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'trim'", "'trim'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'trim'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19069,9 +19070,9 @@ fn guard_e659_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e659_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(121,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19080,9 +19081,9 @@ fn guard_e692_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e692_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"external");
-let d3=self.diag_rule(33,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(33,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'external'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'string'", "':'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19091,7 +19092,7 @@ fn guard_e693_c(&mut self,state:State)->Step {
 if !self.can_replay(0) {return self.e693_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'('", "')'"]);}
@@ -19101,9 +19102,9 @@ fn guard_e697_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e697_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
-let d3=self.diag_rule(90,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(90,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19112,9 +19113,9 @@ fn guard_e698_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e698_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toUpperCase");
-let d3=self.diag_rule(61,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(61,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toUpperCase'", "'toUpperCase'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toUpperCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19123,9 +19124,9 @@ fn guard_e699_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e699_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toLowerCase");
-let d3=self.diag_rule(62,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(62,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'toLowerCase'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19134,9 +19135,9 @@ fn guard_e700_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e700_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"trim");
-let d3=self.diag_rule(63,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(63,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'trim'", "'trim'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'trim'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19145,10 +19146,10 @@ fn guard_e701_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e701_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(66,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(66,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.toUpperCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -19157,10 +19158,10 @@ fn guard_e702_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e702_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(67,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(67,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.toLowerCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -19169,10 +19170,10 @@ fn guard_e703_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e703_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(68,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(68,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.trim'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -19181,9 +19182,9 @@ fn guard_e705_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e705_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(121,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19192,14 +19193,14 @@ fn guard_e706_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e706_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'"]);}
@@ -19209,9 +19210,9 @@ fn guard_e841_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e841_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"match");
-let d3=self.diag_rule(113,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(113,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'match'", "'match'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'match'", "'{'", "','", "'}'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19220,9 +19221,9 @@ fn guard_e842_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e842_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"if");
-let d3=self.diag_rule(106,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(106,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'if'", "'if'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'if'", "'('", "')'", "'{'", "'}'", "'else'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19231,9 +19232,9 @@ fn guard_e843_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e843_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
-let d3=self.diag_rule(92,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(92,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "'string'", "'String'", "')'", "'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19242,9 +19243,9 @@ fn guard_e844_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e844_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(93,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(93,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'as'", "'string'", "'String'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19253,9 +19254,9 @@ fn guard_e846_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e846_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
-let d3=self.diag_rule(90,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(90,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19264,9 +19265,9 @@ fn guard_e847_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e847_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"external");
-let d3=self.diag_rule(33,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(33,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'external'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'string'", "':'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19275,9 +19276,9 @@ fn guard_e848_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e848_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toUpperCase");
-let d3=self.diag_rule(61,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(61,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toUpperCase'", "'toUpperCase'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toUpperCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19286,9 +19287,9 @@ fn guard_e849_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e849_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"toLowerCase");
-let d3=self.diag_rule(62,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(62,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'toLowerCase'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19297,9 +19298,9 @@ fn guard_e850_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e850_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"trim");
-let d3=self.diag_rule(63,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(63,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'trim'", "'trim'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'trim'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19308,10 +19309,10 @@ fn guard_e851_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e851_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(66,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(66,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.toUpperCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -19320,10 +19321,10 @@ fn guard_e852_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e852_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(67,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(67,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.toLowerCase'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -19332,10 +19333,10 @@ fn guard_e853_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e853_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
-let d4=self.diag_rule(68,d3);
+let d3=self.diag_frame(t1,d2);let d3=self.diag_rule(121,d3);
+let d4=self.diag_frame(state,d3);let d4=self.diag_rule(68,d4);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'", "'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.trim'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d4}
@@ -19344,9 +19345,9 @@ fn guard_e855_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e855_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(121,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19355,14 +19356,14 @@ fn guard_e856_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e856_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'"]);}
@@ -19372,9 +19373,9 @@ fn guard_e898_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e898_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"not");
-let d3=self.diag_rule(97,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(97,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'not'", "'not'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'not'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19383,9 +19384,9 @@ fn guard_e899_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e899_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"if");
-let d3=self.diag_rule(106,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(106,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'if'", "'if'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'if'", "'('", "')'", "'{'", "'}'", "'else'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19394,9 +19395,9 @@ fn guard_e900_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e900_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"match");
-let d3=self.diag_rule(117,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(117,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'match'", "'match'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'match'", "'{'", "','", "'}'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19405,9 +19406,9 @@ fn guard_e901_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e901_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"external");
-let d3=self.diag_rule(31,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(31,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'external'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'boolean'", "':'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19416,22 +19417,22 @@ fn guard_e903_c(&mut self,state:State)->Step {
 if !self.can_replay(3) {return self.e903_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"toLowerCase");
-let d4=self.diag_rule(62,d3);
+let d4=self.diag_frame(t1.begin(),d3);let d4=self.diag_rule(62,d4);
 d2=self.diag_join(d2,d4);
 let d5=self.diag_fail(t1.position::<false>(),"toUpperCase");
-let d6=self.diag_rule(61,d5);
+let d6=self.diag_frame(t1.begin(),d5);let d6=self.diag_rule(61,d6);
 d2=self.diag_join(d2,d6);
 let d7=self.diag_fail(t1.position::<false>(),"trim");
-let d8=self.diag_rule(63,d7);
+let d8=self.diag_frame(t1.begin(),d7);let d8=self.diag_rule(63,d8);
 d2=self.diag_join(d2,d8);
 let d9=self.diag_fail(t1.position::<false>(),"$");
-let d10=self.diag_rule(121,d9);
+let d10=self.diag_frame(t1.begin(),d9);let d10=self.diag_rule(121,d10);
 d2=self.diag_join(d2,d10);
-let d11=self.diag_rule(77,d2);
-let d12=self.diag_rule(74,d11);
+let d11=self.diag_frame(t1,d2);let d11=self.diag_rule(77,d11);
+let d12=self.diag_frame(state,d11);let d12=self.diag_rule(74,d12);
 self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'toLowerCase'", "'toUpperCase'", "'toUpperCase'", "'trim'", "'trim'", "'$'", "'$'", "'toLowerCase'", "'('", "')'", "'toUpperCase'", "'trim'", "'$'", "__CaptureSite"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'('", "')'", "'toUpperCase'", "'('", "')'", "'trim'", "'('", "')'", "'$'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.startsWith'", "'('", "')'"]);}
@@ -19441,22 +19442,22 @@ fn guard_e904_c(&mut self,state:State)->Step {
 if !self.can_replay(3) {return self.e904_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"toLowerCase");
-let d4=self.diag_rule(62,d3);
+let d4=self.diag_frame(t1.begin(),d3);let d4=self.diag_rule(62,d4);
 d2=self.diag_join(d2,d4);
 let d5=self.diag_fail(t1.position::<false>(),"toUpperCase");
-let d6=self.diag_rule(61,d5);
+let d6=self.diag_frame(t1.begin(),d5);let d6=self.diag_rule(61,d6);
 d2=self.diag_join(d2,d6);
 let d7=self.diag_fail(t1.position::<false>(),"trim");
-let d8=self.diag_rule(63,d7);
+let d8=self.diag_frame(t1.begin(),d7);let d8=self.diag_rule(63,d8);
 d2=self.diag_join(d2,d8);
 let d9=self.diag_fail(t1.position::<false>(),"$");
-let d10=self.diag_rule(121,d9);
+let d10=self.diag_frame(t1.begin(),d9);let d10=self.diag_rule(121,d10);
 d2=self.diag_join(d2,d10);
-let d11=self.diag_rule(77,d2);
-let d12=self.diag_rule(75,d11);
+let d11=self.diag_frame(t1,d2);let d11=self.diag_rule(77,d11);
+let d12=self.diag_frame(state,d11);let d12=self.diag_rule(75,d12);
 self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'toLowerCase'", "'toUpperCase'", "'toUpperCase'", "'trim'", "'trim'", "'$'", "'$'", "'toLowerCase'", "'('", "')'", "'toUpperCase'", "'trim'", "'$'", "__CaptureSite"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'('", "')'", "'toUpperCase'", "'('", "')'", "'trim'", "'('", "')'", "'$'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.endsWith'", "'('", "')'"]);}
@@ -19466,22 +19467,22 @@ fn guard_e905_c(&mut self,state:State)->Step {
 if !self.can_replay(3) {return self.e905_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"toLowerCase");
-let d4=self.diag_rule(62,d3);
+let d4=self.diag_frame(t1.begin(),d3);let d4=self.diag_rule(62,d4);
 d2=self.diag_join(d2,d4);
 let d5=self.diag_fail(t1.position::<false>(),"toUpperCase");
-let d6=self.diag_rule(61,d5);
+let d6=self.diag_frame(t1.begin(),d5);let d6=self.diag_rule(61,d6);
 d2=self.diag_join(d2,d6);
 let d7=self.diag_fail(t1.position::<false>(),"trim");
-let d8=self.diag_rule(63,d7);
+let d8=self.diag_frame(t1.begin(),d7);let d8=self.diag_rule(63,d8);
 d2=self.diag_join(d2,d8);
 let d9=self.diag_fail(t1.position::<false>(),"$");
-let d10=self.diag_rule(121,d9);
+let d10=self.diag_frame(t1.begin(),d9);let d10=self.diag_rule(121,d10);
 d2=self.diag_join(d2,d10);
-let d11=self.diag_rule(77,d2);
-let d12=self.diag_rule(76,d11);
+let d11=self.diag_frame(t1,d2);let d11=self.diag_rule(77,d11);
+let d12=self.diag_frame(state,d11);let d12=self.diag_rule(76,d12);
 self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'toLowerCase'", "'toUpperCase'", "'toUpperCase'", "'trim'", "'trim'", "'$'", "'$'", "'toLowerCase'", "'('", "')'", "'toUpperCase'", "'trim'", "'$'", "__CaptureSite"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'toLowerCase'", "'('", "')'", "'toUpperCase'", "'('", "')'", "'trim'", "'('", "')'", "'$'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'.contains'", "'('", "')'"]);}
@@ -19491,9 +19492,9 @@ fn guard_e906_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e906_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"startsWith");
-let d3=self.diag_rule(70,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(70,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'startsWith'", "'startsWith'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'startsWith'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19502,9 +19503,9 @@ fn guard_e907_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e907_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"endsWith");
-let d3=self.diag_rule(71,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(71,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'endsWith'", "'endsWith'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'endsWith'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19513,9 +19514,9 @@ fn guard_e908_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e908_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"contains");
-let d3=self.diag_rule(72,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(72,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'contains'", "'contains'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'contains'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19524,9 +19525,9 @@ fn guard_e909_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e909_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"isPresent");
-let d3=self.diag_rule(78,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(78,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'isPresent'", "'isPresent'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'isPresent'", "'('", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19535,9 +19536,9 @@ fn guard_e910_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e910_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"inTimeRange");
-let d3=self.diag_rule(79,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(79,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'inTimeRange'", "'inTimeRange'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'inTimeRange'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19546,9 +19547,9 @@ fn guard_e911_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e911_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"inDayTimeRange");
-let d3=self.diag_rule(80,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(80,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'inDayTimeRange'", "'inDayTimeRange'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'inDayTimeRange'", "'('", "','", "')'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19557,9 +19558,9 @@ fn guard_e914_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e914_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(121,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19568,14 +19569,14 @@ fn guard_e915_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e915_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'"]);}
@@ -19585,7 +19586,7 @@ fn guard_e916_c(&mut self,state:State)->Step {
 if !self.can_replay(0) {return self.e916_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "')'"]);}
@@ -19595,9 +19596,9 @@ fn guard_e951_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e951_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"external");
-let d3=self.diag_rule(34,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(34,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'external'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'external'", "'object'", "':'", "'('", "')'", "'('", "')'", "'external'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19606,9 +19607,9 @@ fn guard_e952_c(&mut self,state:State)->Step {
 if !self.can_replay(1) {return self.e952_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"$");
-let d3=self.diag_rule(121,d2);
+let d3=self.diag_frame(state,d2);let d3=self.diag_rule(121,d3);
 self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'$'", "'$'"]);}
 Step {ok:false,state,events:EventId(0),diag:d3}
@@ -19617,14 +19618,14 @@ fn guard_e953_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e953_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'", "'('", "')'"]);}
@@ -19634,14 +19635,14 @@ fn guard_e974_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e974_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'", "'('", "')'"]);}
@@ -19651,14 +19652,14 @@ fn guard_e1070_c(&mut self,state:State)->Step {
 if !self.can_replay(2) {return self.e1070_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let mut d2=Diag::NONE;
 let d3=self.diag_fail(t1.position::<false>(),"call");
 d2=self.diag_join(d2,d3);
 let d4=self.diag_fail(t1.begin().position::<false>(),"internal");
 d2=self.diag_join(d2,d4);
-let d5=self.diag_rule(35,d2);
-let d6=self.diag_rule(36,d5);
+let d5=self.diag_frame(t1,d2);let d5=self.diag_rule(35,d5);
+let d6=self.diag_frame(state,d5);let d6=self.diag_rule(36,d6);
 self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'call'", "'call'", "'internal'"]);
 if t1.begin().consumed.max(t1.begin().matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'call'", "'internal'", "'internal'", "'internal'"]);}
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'internal'", "'('", "')'", "'('", "')'"]);}
@@ -19668,7 +19669,7 @@ fn guard_e1071_c(&mut self,state:State)->Step {
 if !self.can_replay(0) {return self.e1071_c(state);}
 if !DIAG {return Step {ok:false,state,events:EventId(0),diag:Diag::NONE};}
 self.display_reach(state.consumed.max(state.matched));
-let t1=self.trivia_1::<false>(state.entered(true,true)).state;
+let t1=self.trivia_0::<false>(state.entered(true,true)).state;
 let d2=self.diag_fail(t1.position::<false>(),"(");
 self.display_failures(t1.consumed.max(t1.matched),&["'('", "'('"]);
 if state.consumed.max(state.matched)==t1.consumed.max(t1.matched) {self.display_failures(t1.consumed.max(t1.matched),&["'('", "')'"]);}
@@ -19699,69 +19700,81 @@ fn token_7<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'
 let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_8<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"+",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"-",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"e",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"E",min:0,max:0,children:&[]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"+",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"-",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:" ",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:9,max:13,children:&[]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_9<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"//",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EXCEPT,text:"\r\n",min:0,max:0,children:&[]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_10<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"/*",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::NOT,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"*/",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"*/",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_11<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:" ",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:9,max:13,children:&[]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"//",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EXCEPT,text:"\r\n",min:0,max:0,children:&[]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"/*",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::NOT,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"*/",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"*/",min:0,max:0,children:&[]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_12<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"+",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"-",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"e",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"E",min:0,max:0,children:&[]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"+",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"-",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:1,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_13<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_14<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_15<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_16<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_17<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\\",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EXCEPT,text:"\"\\",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\"",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"'",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\\",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EXCEPT,text:"'\\",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"'",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_18<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:":",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_19<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::NOT,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LOOK,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_20<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_21<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::CAPTURE,text:"fence",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:4,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"`",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:":",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::NOT,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::BACKREF,text:"fence",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::EOL,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::BACKREF,text:"fence",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_22<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_23<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_24<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
-let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
-};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_25<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
 let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_26<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+fn token_17<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
 let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_27<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+fn token_18<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
 let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
-fn token_28<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+fn token_19<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
 let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_20<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_21<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\\",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EXCEPT,text:"\"\\",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\"",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"'",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\\",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EXCEPT,text:"'\\",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"'",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_22<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:":",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_23<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::NOT,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LOOK,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_24<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"```",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_25<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::CAPTURE,text:"fence",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:4,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"`",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:":",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::NOT,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::BACKREF,text:"fence",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::EOL,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::ANY,text:"",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::BOL,text:"",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::BACKREF,text:"fence",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::EOF,text:"",min:0,max:0,children:&[]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_26<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_27<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_28<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn token_29<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_30<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:".",min:0,max:0,children:&[]},lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::REPEAT,text:"",min:0,max:-1,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_31<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:48,max:57,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_32<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
+let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:97,max:122,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::RANGE,text:"",min:65,max:90,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"_",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
+};if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
+fn token_33<const MATCH:bool>(&mut self,state:State,label:&'static str,display:&'static str)->Step {let _=label;let out={
 let start=state.position::<MATCH>();let end=lexical_program::LexicalExpression {op:lexical_program::Op::SCOPE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::CHOICE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r\n",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\r",min:0,max:0,children:&[]}]},lexical_program::LexicalExpression {op:lexical_program::Op::SEQUENCE,text:"",min:0,max:0,children:&[lexical_program::LexicalExpression {op:lexical_program::Op::LITERAL,text:"\n",min:0,max:0,children:&[]}]}]}]}.match_at(self.text,start);let end=if state.invert {if end.is_none() {Some(start)} else {None}} else {end};match end {Some(end)=>{let mut next=state;if end>start {next.advance::<MATCH>(end-start);}let mut step=Step::yes(next);step.events=self.event(Event::Token {text_span:None,content_span:None,expr:usize::MAX,rule:usize::MAX,span:[start,end]});step},None=>self.fail(state,start,label)}
 };if !out.ok {self.display_fail(state.consumed.max(state.matched),display);}out}
 fn trivia_0<const MATCH:bool>(&mut self,state:State)->Step {
@@ -19805,47 +19818,7 @@ if out.position::<MATCH>()==origin {self.trivia_skip.insert(0,MATCH,origin,(u32:
 else if let (Ok(dc),Ok(dm))=(u32::try_from(out.consumed.saturating_sub(origin)),u32::try_from(out.matched.saturating_sub(origin))) {
 if dc!=u32::MAX {self.trivia_skip.insert(0,MATCH,origin,(dc,dm));}}}
 out}
-fn trivia_1<const MATCH:bool>(&mut self,state:State)->Step {
-self.display_reach(state.consumed.max(state.matched));let mut out=Step::yes(state);loop {let before=out.state.position::<MATCH>();
-if !matches!(self.text.as_bytes().get(before),Some(9|10|11|12|13|32|47)) {self.display_failures(out.state.consumed.max(out.state.matched),&["' '", "'//'", "'/*'", "'*/'"]);break;}
-{let start=out.state.position::<MATCH>();let mut p=start;
-while let Some((c,n))=self.input.cp_at(p) {if ![9, 10, 11, 12, 13, 32].contains(&(c as u64)) {break;}p+=n;}
-if p>start {out.state.advance::<MATCH>(p-start);continue;}
-self.display_fail(out.state.consumed.max(out.state.matched),"' '");
-}
-{let start=out.state.position::<MATCH>();let mut p=start;
-if self.input.starts_with(p,"//") {p+=2;while let Some((c,n))=self.input.cp_at(p) {if matches!(c,'\n'|'\r') {break;}p+=n;}let end=if self.input.starts_with(p,"\r\n") {p+2} else {self.input.cp_at(p).map_or(p,|(_,n)|p+n)};out.state.advance::<MATCH>(p-start);if !MATCH {out.state.matched=end;}continue;}
-self.display_fail(out.state.consumed.max(out.state.matched),"'//'");
-}
-{let start=out.state.position::<MATCH>();let mut p=start;
-if self.input.starts_with(p,"/*") {let body=p+2;if let Some(n)=self.text[body..].find("*/") {p=body+n+2;out.state.advance::<MATCH>(p-start);continue;}}
-if self.input.starts_with(start,"/*") {self.display_fail(self.text.len(),"'*/'");self.display_fail(self.text.len(),"WildCardStringParser");} else {self.display_fail(out.state.consumed.max(out.state.matched),"'/*'");self.display_fail(out.state.consumed.max(out.state.matched),"'*/'");}
-}
-if out.state.position::<MATCH>()==before {break;}}
-self.display_reach(out.state.consumed.max(out.state.matched));out}
-fn skip_1<const MATCH:bool>(&self,state:State)->State {let origin=state.position::<MATCH>();
-if self.lex_enabled {if let Some((dc,dm))=self.trivia_skip.get(0,MATCH,origin) {
-if dc==u32::MAX {return state;}
-let mut hit=state;if MATCH {hit.matched=origin+dm as usize;} else {hit.consumed=origin+dc as usize;hit.matched=origin+dm as usize;}
-return hit;}}
-let mut out=state;loop {let before=out.position::<MATCH>();
-if !matches!(self.text.as_bytes().get(before),Some(9|10|11|12|13|32|47)) {break;}
-{let start=out.position::<MATCH>();let mut p=start;
-while let Some((c,n))=self.input.cp_at(p) {if ![9, 10, 11, 12, 13, 32].contains(&(c as u64)) {break;}p+=n;}
-if p>start {out.advance::<MATCH>(p-start);continue;}
-}
-{let start=out.position::<MATCH>();let mut p=start;
-if self.input.starts_with(p,"//") {p+=2;while let Some((c,n))=self.input.cp_at(p) {if matches!(c,'\n'|'\r') {break;}p+=n;}let end=if self.input.starts_with(p,"\r\n") {p+2} else {self.input.cp_at(p).map_or(p,|(_,n)|p+n)};out.advance::<MATCH>(p-start);if !MATCH {out.matched=end;}continue;}
-}
-{let start=out.position::<MATCH>();let mut p=start;
-if self.input.starts_with(p,"/*") {let body=p+2;if let Some(n)=self.text[body..].find("*/") {p=body+n+2;out.advance::<MATCH>(p-start);continue;}}
-}
-if out.position::<MATCH>()==before {break;}}
-if self.lex_enabled {
-if out.position::<MATCH>()==origin {self.trivia_skip.insert(0,MATCH,origin,(u32::MAX,0));}
-else if let (Ok(dc),Ok(dm))=(u32::try_from(out.consumed.saturating_sub(origin)),u32::try_from(out.matched.saturating_sub(origin))) {
-if dc!=u32::MAX {self.trivia_skip.insert(0,MATCH,origin,(dc,dm));}}}
-out}
+pub(crate) fn stream_next(_: &str, _: usize, _: usize) -> Option<RawLexeme> { None }
 }
 
 // ---- vendored addition: rust/scripts/regenerate-ubnfc.sh ----
