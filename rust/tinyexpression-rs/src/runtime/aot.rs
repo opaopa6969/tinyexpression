@@ -5,7 +5,6 @@
 //! same build.
 
 pub use super::code_block::external_error as code_block_external_error;
-pub use super::java;
 pub use super::ops::*;
 pub use super::{
     calculator_result, java_string, Context, ErrorKind, EvalError, ExternalCall, ExternalError,
@@ -41,4 +40,24 @@ pub fn java_string_or_empty(value: &Value) -> String {
     } else {
         java_string(value)
     }
+}
+
+/// `Math.min(double, double)`.
+pub fn math_min(a: f64, b: f64) -> f64 {
+    super::java::math_min(a, b)
+}
+
+/// `Math.max(double, double)`.
+pub fn math_max(a: f64, b: f64) -> f64 {
+    super::java::math_max(a, b)
+}
+
+/// `Math.pow(double, double)`.
+pub fn math_pow(base: f64, exponent: f64) -> f64 {
+    super::java::math_pow(base, exponent)
+}
+
+/// `Double.parseDouble`, `None` where Java throws.
+pub fn parse_double(input: &str) -> Option<f64> {
+    super::java::parse_double(input)
 }

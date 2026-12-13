@@ -6,7 +6,7 @@
 //! into a real program, run without any compiler on `PATH`, and must give the Java fields and
 //! the Java evaluation (value, type or exception) of every formula.
 mod common;
-use common::{outcome, run, run_with, Temp};
+use common::{assert_generated_only, outcome, run, run_with, Temp};
 use serde_json::{json, Value};
 use std::{fs, path::Path};
 use tinyexpression_aot::{check_document, BuildOptions, Builder};
@@ -42,37 +42,6 @@ fn java_driver_options() -> LoaderOptions {
 fn request() -> String {
     let stub = |class: &str| json!({"class":class,"method":"check","arity":1,"result":{"type":"boolean","value":false}});
     json!({"externals":[stub("CheckDigits"), stub("sample.v1.CheckAlphabets")]}).to_string()
-}
-
-/// The generated program reaches the runtime only through the evaluation primitives
-/// (`runtime::aot`) and the request loop (`api::run_native_document_program`): no parser, no
-/// loader, no `Program`, no tree walker or closure compiler.
-pub fn assert_generated_only(main_rs: &str) {
-    for forbidden in [
-        "formula_info::",
-        "Program",
-        "eval_tree",
-        "compile",
-        "tinyexpression_rs::parse",
-        "run_document_program",
-        "generated::",
-        "Ast",
-    ] {
-        assert!(
-            !main_rs.contains(forbidden),
-            "generated main.rs uses {forbidden}"
-        );
-    }
-    let mut rest = main_rs;
-    while let Some(at) = rest.find("tinyexpression_rs::") {
-        rest = &rest[at + "tinyexpression_rs::".len()..];
-        assert!(
-            rest.starts_with("runtime::aot") || rest.starts_with("api::NativeFormula")
-                || rest.starts_with("api::run_native_document_program"),
-            "generated main.rs uses tinyexpression_rs::{}",
-            &rest[..rest.len().min(40)]
-        );
-    }
 }
 
 #[test]

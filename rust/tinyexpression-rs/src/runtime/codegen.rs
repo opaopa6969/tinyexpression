@@ -343,9 +343,9 @@ impl Generator<'_> {
             Ast::ExpExpr { arg, .. } => self.math1(Math1::Exp, arg)?,
             Ast::MinExpr { first, rest, .. } | Ast::MaxExpr { first, rest, .. } => {
                 let function = if matches!(node, Ast::MinExpr { .. }) {
-                    "rt::java::math_min"
+                    "rt::math_min"
                 } else {
-                    "rt::java::math_max"
+                    "rt::math_max"
                 };
                 let first = self.node(first)?;
                 let mut body = format!("let mut acc = rt::number_arg(&{first}(x)?)?;\n");
@@ -367,7 +367,7 @@ impl Generator<'_> {
                 let base = self.node(base)?;
                 let exponent = self.node(exponent)?;
                 self.code(&format!(
-                    "let b = rt::number_arg(&{base}(x)?)?;\nlet e = rt::number_arg(&{exponent}(x)?)?;\nOk(rt::cast_double({}, rt::java::math_pow(b, e)))",
+                    "let b = rt::number_arg(&{base}(x)?)?;\nlet e = rt::number_arg(&{exponent}(x)?)?;\nOk(rt::cast_double({}, rt::math_pow(b, e)))",
                     nt_lit(nt)
                 ))
             }
@@ -380,7 +380,7 @@ impl Generator<'_> {
                 let fallback = self.node(defaultValue)?;
                 let nt = nt_lit(nt);
                 self.code(&format!(
-                    "let text = {text}(x)?;\nmatch rt::java::parse_double(&text) {{\n\
+                    "let text = {text}(x)?;\nmatch rt::parse_double(&text) {{\n\
                      Some(parsed) => Ok(rt::cast_double({nt}, parsed)),\n\
                      None => {{ let value = {fallback}(x)?;\n\
                      let value = if rt::is_number(&value) {{ rt::double_value(&value) }} else {{ 0.0 }};\n\
@@ -1108,5 +1108,46 @@ impl Generator<'_> {
             nt_lit(nt)
         );
         Ok(self.code(&body))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The guard of the range (`FI004`): a constant the generator cannot write as Rust is
+    /// rejected with its span, never replaced by something else.
+    #[test]
+    fn constants_that_cannot_be_written_are_rejected() {
+        let span = Span { start: 3, end: 7 };
+        let object = Value::Object(super::super::HostObject::new("a.B", "b"));
+        assert_eq!(value_lit(&object, span).unwrap_err().span, span);
+        let parse_error: EvalError = crate::parse("1 +").unwrap_err().into();
+        assert!(parse_error.diagnostic.is_some());
+        assert_eq!(error_lit(&parse_error, span).unwrap_err().span, span);
+        assert!(r_lit(&Err(parse_error), span).is_err());
+        // What can be written is exact: bits for floating point, escapes for text.
+        assert_eq!(
+            value_lit(&Value::Number(0.1), span).unwrap(),
+            "rt::Value::Number(f32::from_bits(0x3dcccccd))"
+        );
+        assert_eq!(
+            value_lit(&Value::String("a\"\n😀".into()), span).unwrap(),
+            "rt::Value::String(String::from(\"a\\\"\\n😀\"))"
+        );
+        assert_eq!(
+            error_lit(&ops::err(ErrorKind::Arithmetic, "/ by zero"), span).unwrap(),
+            "rt::EvalError { kind: rt::ErrorKind::Arithmetic, message: String::from(\"/ by zero\"), diagnostic: None }"
+        );
+    }
+
+    #[test]
+    fn generated_code_has_no_parser_or_tree() {
+        let program =
+            Program::new("$a * 2 + 1", super::super::Options::new(ResultType::Float)).unwrap();
+        let module = generate(&program).unwrap();
+        assert!(module.contains("pub fn eval("));
+        assert!(!module.contains("Ast"));
+        assert!(!module.contains("Program"));
     }
 }

@@ -90,3 +90,27 @@ pub fn outcome(formula: &serde_json::Value) -> (String, String) {
         other => panic!("unknown value kind {other}: {value}"),
     }
 }
+
+/// The generated program reaches the runtime only through the evaluation primitives
+/// (`runtime::aot`) and the request loop (`api::NativeFormula`,
+/// `api::run_native_document_program`): no parser, no loader, no `Program`, no tree walker or
+/// closure compiler. Every runtime path in the generated code starts with `tinyexpression_rs::`
+/// (each formula module imports `runtime::aot as rt`); string constants (the document, the
+/// FormulaInfo fields) are data and are not looked at.
+pub fn assert_generated_only(main_rs: &str) {
+    let mut paths = 0;
+    let mut rest = main_rs;
+    while let Some(at) = rest.find("tinyexpression_rs::") {
+        rest = &rest[at + "tinyexpression_rs::".len()..];
+        paths += 1;
+        assert!(
+            rest.starts_with("runtime::aot as rt;")
+                || rest.starts_with("api::NativeFormula")
+                || rest.starts_with("api::run_native_document_program("),
+            "generated main.rs uses tinyexpression_rs::{}",
+            &rest[..rest.len().min(40)]
+        );
+    }
+    assert!(paths > 0);
+    assert!(!main_rs.contains("extern crate"));
+}

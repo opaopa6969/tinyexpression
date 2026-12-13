@@ -138,7 +138,35 @@ impl Builder {
         self.emit(
             Input::Document {
                 document,
-                options,
+                options: Some(options),
+                plan,
+            },
+            destination,
+        )
+    }
+
+    /// Builds already loaded formulas into one program, as [`Builder::build_document`] builds a
+    /// document's (the same generated code, request loop and checks after loading: `dependsOn`
+    /// cycles and the code-generation range). For formulas a FormulaInfo value cannot hold
+    /// verbatim; the program has no document (a request's `document` never matches) and the
+    /// diagnostics have no document span.
+    pub fn build_formulas(
+        &mut self,
+        formulas: &[LoadedFormula],
+        destination: &Path,
+    ) -> Result<Artifact, BuildError> {
+        let plan = plan_formulas("", formulas)?;
+        if !self.options.allow_compiler {
+            return Err(BuildError::one(
+                "FI003",
+                "permission",
+                "document build requires explicit permission to run the compiler (--allow-compiler)",
+            ));
+        }
+        self.emit(
+            Input::Document {
+                document: "",
+                options: None,
                 plan,
             },
             destination,
@@ -212,7 +240,7 @@ impl Builder {
             } => json!({
                 "format":DOCUMENT_FORMAT,"status":"building",
                 "documentSha256":digest(document.as_bytes()),
-                "loaderOptions":loader_options_json(options),
+                "loaderOptions":options.map(loader_options_json),
                 "formulas":plan.formulas,"executionOrder":plan.order,
                 // Stage 2 of #263: every formula is generated Rust code. The program has no
                 // formula parser and no AST evaluator path, and nothing falls back to one.
@@ -387,7 +415,8 @@ enum Input<'a> {
     },
     Document {
         document: &'a str,
-        options: &'a LoaderOptions,
+        /// `None` for [`Builder::build_formulas`].
+        options: Option<&'a LoaderOptions>,
         plan: DocumentPlan,
     },
 }
@@ -503,9 +532,14 @@ pub fn check_document(document: &str, options: &LoaderOptions) -> Result<Documen
             diagnostics: vec![diagnostic],
         }
     })?;
-    let order = execution_order(document, &formulas)?;
+    plan_formulas(document, &formulas)
+}
+
+/// The checks after loading: `dependsOn` cycles (`FI002`) and code generation (`FI004`).
+fn plan_formulas(document: &str, formulas: &[LoadedFormula]) -> Result<DocumentPlan, BuildError> {
+    let order = execution_order(document, formulas)?;
     let mut modules = Vec::with_capacity(formulas.len());
-    for formula in &formulas {
+    for formula in formulas {
         let module = codegen::generate(&formula.program).map_err(|unsupported| {
             let span = formula_span(document, formula, unsupported.span);
             BuildError {
@@ -547,6 +581,10 @@ fn formula_span(
     formula: &LoadedFormula,
     span: tinyexpression_rs::Span,
 ) -> tinyexpression_rs::Span {
+    if document.is_empty() {
+        // build_formulas: no document, the span is the formula's own.
+        return span;
+    }
     let value = formula.info.formula_span;
     let raw: String = document
         .chars()
