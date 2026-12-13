@@ -3,6 +3,12 @@
 set -euo pipefail
 cd /home/opa/tinyexpression
 
+# The server listens on 127.0.0.1 unless TINYEXPR_BIND says otherwise (#95). The volta gateway
+# reaches this host over the LAN (volta.service.json: host 192.168.1.50, port 9237), so this
+# launcher keeps listening on every interface as before. Authentication stays with the gateway
+# (minRole MEMBER); set TINYEXPR_AUTH_TOKEN to also require a Bearer token on /mcp.
+export TINYEXPR_BIND="${TINYEXPR_BIND:-0.0.0.0}"
+
 # Try JAVA_HOME, then common Java 21+ locations
 if [ -z "${JAVA_HOME:-}" ]; then
   for candidate in \

@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+- MCP server (#95): listens on `127.0.0.1` by default; `TINYEXPR_BIND` (e.g. `0.0.0.0`) opts in to other
+  interfaces. With `TINYEXPR_AUTH_TOKEN` set, `/mcp` requires `Authorization: Bearer <token>` (401
+  otherwise; `/healthz` stays open). The server refuses to start (exit code 2, nothing bound) when it would
+  listen on a non-loopback address with `TINYEXPR_ALLOW_JAVA_CODE=true` and no token. `run.sh` and
+  `deploy/tinyexpression-mcp.service` set `TINYEXPR_BIND=0.0.0.0`, so the deployment the volta gateway
+  reaches over the LAN keeps its address.
+
 ### Added
 - `tinyexpression-aot build --allow-rust-code --translate-java`: the body of a ```` ```java:Class ```` code block
   translated to Rust and compiled like a Rust block (#264). Only a fixed range is translated

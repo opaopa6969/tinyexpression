@@ -5,6 +5,8 @@ Description=tinyexpression MCP server
 Type=simple
 WorkingDirectory=/home/opa/tinyexpression
 Environment=PORT=9237
+# The gateway connects over the LAN (volta.service.json); the default is 127.0.0.1 (#95).
+Environment=TINYEXPR_BIND=0.0.0.0
 EnvironmentFile=-/home/opa/volta-secrets/tinyexpression.env
 ExecStart=/home/opa/tinyexpression/run.sh
 Restart=on-failure

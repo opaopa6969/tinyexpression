@@ -25,8 +25,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -43,12 +45,32 @@ public class McpServer {
 
     static final long MAX_REQUEST_BODY_BYTES = 16L * 1024 * 1024;
 
+    /** Where the server listens unless {@code TINYEXPR_BIND} says otherwise: this host only (#95). */
+    static final String DEFAULT_BIND = "127.0.0.1";
+
     private final HttpServer server;
     private final boolean allowJavaCode;
+    /** The Bearer token every {@code /mcp} request must carry; {@code null}: no authentication. */
+    private final String authToken;
 
+    /** Listens on {@link #DEFAULT_BIND} without authentication. */
     public McpServer(int port, boolean allowJavaCode) throws IOException {
+        this(DEFAULT_BIND, port, allowJavaCode, null);
+    }
+
+    /**
+     * Listens on {@code bind} (a blank value is {@link #DEFAULT_BIND}). With a non-blank
+     * {@code authToken}, {@code /mcp} requires {@code Authorization: Bearer <authToken>}
+     * ({@code /healthz} stays open). An address other than loopback with the JAVA_CODE backends
+     * allowed and no token is refused before anything is bound (#95): anyone who can reach it could
+     * run code.
+     */
+    public McpServer(String bind, int port, boolean allowJavaCode, String authToken) throws IOException {
         this.allowJavaCode = allowJavaCode;
-        this.server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
+        this.authToken = authToken == null || authToken.isBlank() ? null : authToken;
+        InetAddress address = InetAddress.getByName(bind == null || bind.isBlank() ? DEFAULT_BIND : bind.trim());
+        checkExposure(address, allowJavaCode, this.authToken);
+        this.server = HttpServer.create(new InetSocketAddress(address, port), 0);
         this.server.createContext("/mcp", new McpHandler());
         this.server.createContext("/healthz", new HealthHandler());
         this.server.setExecutor(requestExecutor());
@@ -70,9 +92,50 @@ public class McpServer {
         }
     }
 
+    /**
+     * Refuses to expose the JAVA_CODE backends without authentication: a listening address other
+     * than loopback, {@code allowJavaCode} and no token (#95).
+     */
+    static void checkExposure(InetAddress address, boolean allowJavaCode, String authToken) {
+        if (!address.isLoopbackAddress() && allowJavaCode && authToken == null) {
+            throw new IllegalStateException("refusing to listen on " + address.getHostAddress()
+                    + " with TINYEXPR_ALLOW_JAVA_CODE=true and no TINYEXPR_AUTH_TOKEN: anyone who can"
+                    + " reach the server could run Java code. Set TINYEXPR_AUTH_TOKEN, bind to"
+                    + " 127.0.0.1 (unset TINYEXPR_BIND) or disable TINYEXPR_ALLOW_JAVA_CODE.");
+        }
+    }
+
+    /**
+     * The server {@link #main} starts: {@code PORT} (9237), {@code TINYEXPR_BIND} (127.0.0.1;
+     * {@code 0.0.0.0} listens on every interface), {@code TINYEXPR_AUTH_TOKEN} (unset: no
+     * authentication) and {@code TINYEXPR_ALLOW_JAVA_CODE} (false).
+     */
+    static McpServer fromEnvironment(Map<String, String> env) throws IOException {
+        int port = Integer.parseInt(env.getOrDefault("PORT", "9237"));
+        boolean allowJavaCode = "true".equalsIgnoreCase(env.getOrDefault("TINYEXPR_ALLOW_JAVA_CODE", "false"));
+        return new McpServer(env.getOrDefault("TINYEXPR_BIND", DEFAULT_BIND), port, allowJavaCode,
+                env.get("TINYEXPR_AUTH_TOKEN"));
+    }
+
     public void start() { server.start(); }
     public void stop() { server.stop(0); }
     public int getAddress() { return server.getAddress().getPort(); }
+    /** The bound address and port. */
+    public InetSocketAddress boundAddress() { return server.getAddress(); }
+    public boolean requiresAuthentication() { return authToken != null; }
+
+    /** {@code Authorization: Bearer <token>}, compared in constant time. */
+    private boolean authorized(HttpExchange ex) {
+        if (authToken == null) {
+            return true;
+        }
+        String header = ex.getRequestHeaders().getFirst("Authorization");
+        if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            return false;
+        }
+        return MessageDigest.isEqual(header.substring(7).trim().getBytes(StandardCharsets.UTF_8),
+                authToken.getBytes(StandardCharsets.UTF_8));
+    }
 
     // ─── /healthz ────────────────────────────────────────────────
 
@@ -93,6 +156,11 @@ public class McpServer {
     private class McpHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange ex) throws IOException {
+            if (!authorized(ex)) {
+                ex.getResponseHeaders().set("WWW-Authenticate", "Bearer realm=\"tinyexpression-mcp\"");
+                sendJson(ex, 401, MAPPER.writeValueAsString(errorResp(null, -32001, "Unauthorized")));
+                return;
+            }
             if (!"POST".equalsIgnoreCase(ex.getRequestMethod())) {
                 sendJson(ex, 405, MAPPER.writeValueAsString(errorResp(null, -32601, "Method not allowed")));
                 return;
@@ -981,12 +1049,18 @@ public class McpServer {
     // ─── main ────────────────────────────────────────────────────
 
     public static void main(String[] args) throws Exception {
-        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "9237"));
-        boolean allowJavaCode = "true".equalsIgnoreCase(System.getenv().getOrDefault("TINYEXPR_ALLOW_JAVA_CODE", "false"));
-
-        var srv = new McpServer(port, allowJavaCode);
+        McpServer srv;
+        try {
+            srv = fromEnvironment(System.getenv());
+        } catch (IllegalStateException refused) {
+            System.err.println("tinyexpression MCP server: " + refused.getMessage());
+            System.exit(2);
+            return;
+        }
         srv.start();
-        System.err.println("tinyexpression MCP server listening on port " + port
-                + " (allowJavaCode=" + allowJavaCode + ")");
+        InetSocketAddress bound = srv.boundAddress();
+        System.err.println("tinyexpression MCP server listening on " + bound.getAddress().getHostAddress()
+                + ":" + bound.getPort() + " (allowJavaCode=" + srv.allowJavaCode
+                + ", authentication=" + (srv.requiresAuthentication() ? "bearer" : "none") + ")");
     }
 }

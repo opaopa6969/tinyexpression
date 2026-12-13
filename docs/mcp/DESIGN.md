@@ -108,6 +108,13 @@ e2e テスト（housing-stock MCP と同パターン）:
 
 - **デフォルトバックエンド**: `AST_EVALUATOR`（コード生成・コンパイルなし）
 - **JAVA_CODE 系**: 環境変数 `TINYEXPR_ALLOW_JAVA_CODE=true` の時のみ許可
+- **bind**（#95）: 既定は `127.0.0.1`。`TINYEXPR_BIND`（例 `0.0.0.0`）で明示したときだけ外に開く。
+  本番は volta gateway が LAN 越しに `192.168.1.50:9237` へ接続するので、`run.sh` と
+  `deploy/tinyexpression-mcp.service` が `TINYEXPR_BIND=0.0.0.0` を指定している
+- **認証**（#95）: `TINYEXPR_AUTH_TOKEN` を設定したときは、`/mcp` に `Authorization: Bearer <token>` が要る
+  （ないか違えば 401）。`/healthz` は認証なし。未設定なら認証なし（本番は gateway の `minRole:MEMBER`）
+- **起動の拒否**（#95）: loopback 以外に bind し、token がなく、`TINYEXPR_ALLOW_JAVA_CODE=true` のときは、
+  何も bind せずに起動を断る（終了コード 2）
 - **Java コードブロック**: 常に無効
 - **external Java メソッド**: 常に無効
 - **JVM オプション**: `--add-opens=java.base/java.lang=ALL-UNNAMED`（AST_EVALUATOR のリフレクション用。安全のため付与）
