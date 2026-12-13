@@ -354,6 +354,10 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
   // =========================================================================
 
   private EmbeddedLanguageDiagnostics embeddedDiagnostics;
+  /** Rust compile diagnostics (issue #265); null unless enabled by initialization options. */
+  private AotCompilerDiagnostics aotDiagnostics;
+  /** The parser/semantic diagnostics last published per document, without compiler ones. */
+  private final Map<String, List<Diagnostic>> publishedParserDiagnostics = new HashMap<>();
   private final Map<String, Integer> embeddedVersions = new java.util.concurrent.ConcurrentHashMap<>();
 
   /** Explicit opt-in. The default released server keeps its existing parser/backend behavior. */
@@ -392,6 +396,16 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
         embeddedDiagnostics = null;
       }
     }
+    try {
+      if (aotDiagnostics != null) aotDiagnostics.close();
+      aotDiagnostics = AotCompilerDiagnostics.Settings.parse(options)
+          .map(settings -> new AotCompilerDiagnostics(settings, this, this::republishWithCompilerDiagnostics))
+          .orElse(null);
+    } catch (IllegalArgumentException invalid) {
+      return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
+          new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(
+              org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InvalidParams, invalid.getMessage(), null)));
+    }
 
     ServerCapabilities cap = new ServerCapabilities();
     cap.setTextDocumentSync(TextDocumentSyncKind.Full);
@@ -422,8 +436,18 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
     cap.setWorkspaceSymbolProvider(true);
     cap.setDocumentFormattingProvider(true);
 
-    cap.setExperimental(Map.of("embeddedLanguageDiagnostics", Map.of(
-        "enabled", embeddedDiagnostics != null, "fullDocument", true, "executesUserCode", false)));
+    Map<String, Object> aot = new LinkedHashMap<>();
+    aot.put("enabled", aotDiagnostics != null);
+    // The compiler runs only when enabled, on didOpen and didSave of a document with a Rust code
+    // block; an edit cancels the running build and drops its result.
+    aot.put("startsCompiler", aotDiagnostics != null);
+    aot.put("triggers", List.of("didOpen", "didSave"));
+    aot.put("cancelOnChange", true);
+    if (aotDiagnostics != null) aot.put("timeoutMillis", aotDiagnostics.settings().timeout().toMillis());
+    cap.setExperimental(Map.of(
+        "embeddedLanguageDiagnostics", Map.of(
+            "enabled", embeddedDiagnostics != null, "fullDocument", true, "executesUserCode", false),
+        AotCompilerDiagnostics.OPTION, aot));
     return CompletableFuture.completedFuture(new InitializeResult(cap));
   }
 
@@ -855,9 +879,34 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
         diagnostics.add(diagnostic);
       }
     }
+    publishedParserDiagnostics.put(uri, List.copyOf(diagnostics));
+    if (aotDiagnostics != null) diagnostics.addAll(aotDiagnostics.current(uri));
     var published = new PublishDiagnosticsParams(uri, diagnostics);
     if (embeddedDiagnostics != null) published.setVersion(embeddedVersions.getOrDefault(uri, 0));
+    else if (aotDiagnostics != null && aotDiagnostics.version(uri) != null) published.setVersion(aotDiagnostics.version(uri));
     extClient.publishDiagnostics(published);
+  }
+
+  /** A build finished for the current text of {@code uri}: publish its errors with the rest. */
+  private synchronized void republishWithCompilerDiagnostics(String uri) {
+    if (extClient == null || aotDiagnostics == null) return;
+    List<Diagnostic> diagnostics = new ArrayList<>(publishedParserDiagnostics.getOrDefault(uri, List.of()));
+    diagnostics.addAll(aotDiagnostics.current(uri));
+    var published = new PublishDiagnosticsParams(uri, diagnostics);
+    if (embeddedDiagnostics != null) published.setVersion(embeddedVersions.getOrDefault(uri, 0));
+    else if (aotDiagnostics.version(uri) != null) published.setVersion(aotDiagnostics.version(uri));
+    extClient.publishDiagnostics(published);
+  }
+
+  @Override
+  public CompletableFuture<Object> shutdown() {
+    AotCompilerDiagnostics aot;
+    synchronized (this) {
+      aot = aotDiagnostics;
+      aotDiagnostics = null;
+    }
+    if (aot != null) aot.close();
+    return super.shutdown();
   }
 
   private List<SemanticIssue> computeStrictMatchSemanticIssues(
@@ -1602,13 +1651,25 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
           if (server.embeddedVersions.containsKey(uri) && version <= server.embeddedVersions.get(uri)) return;
           server.embeddedVersions.put(uri, version);
         }
+        if (server.aotDiagnostics != null) {
+          server.aotDiagnostics.changed(params.getTextDocument().getUri(),
+              params.getTextDocument().getVersion(), params.getTextDocument().getText());
+        }
         server.parseDocument(params.getTextDocument().getUri(), params.getTextDocument().getText());
+        if (server.aotDiagnostics != null) server.aotDiagnostics.saved(params.getTextDocument().getUri());
       }
     }
 
     @Override
     public void didChange(DidChangeTextDocumentParams params) {
       synchronized (server) {
+        if (server.aotDiagnostics != null && !params.getContentChanges().isEmpty()) {
+          // Cancels a running build and drops the result of the previous text before anything
+          // is published for the new one.
+          Integer version = params.getTextDocument().getVersion();
+          server.aotDiagnostics.changed(params.getTextDocument().getUri(), version == null ? 0 : version,
+              params.getContentChanges().get(params.getContentChanges().size() - 1).getText());
+        }
         if (server.embeddedDiagnostics != null) {
           String uri = params.getTextDocument().getUri();
           Integer version = params.getTextDocument().getVersion();
@@ -1628,6 +1689,8 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
         String closedUri = params.getTextDocument().getUri();
         server.extDocuments.remove(closedUri);
         server.incrementalCaches.remove(closedUri);
+        server.publishedParserDiagnostics.remove(closedUri);
+        if (server.aotDiagnostics != null) server.aotDiagnostics.closedDocument(closedUri);
         if (server.embeddedDiagnostics != null) {
           server.embeddedVersions.remove(closedUri);
           if (server.extClient != null) server.extClient.publishDiagnostics(new PublishDiagnosticsParams(closedUri, List.of()));
@@ -1638,6 +1701,7 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
     @Override
     public void didSave(DidSaveTextDocumentParams params) {
       synchronized (server) {
+        if (server.aotDiagnostics != null) server.aotDiagnostics.saved(params.getTextDocument().getUri());
         if (server.embeddedDiagnostics != null) {
           String uri = params.getTextDocument().getUri();
           var state = server.extDocuments.get(uri);

@@ -21,6 +21,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   permitted build starts a compiler. `api::DocumentProgram` / `api::run_document_program` keep the
   stage-1 typed-AST document program as a library API. See `docs/formula-info-aot.md`.
 
+- AOT results in the existing Java LSP and DAP (#265, `docs/aot-editor-and-debugger.md`). The LSP compiles
+  the Rust code blocks of a document with `tinyexpression-aot build --allow-rust-code` on open and save, and
+  publishes the compiler errors at their place in the source (code points mapped to UTF-16, each FormulaInfo
+  formula at its own offset), only when the `aotCompilerDiagnostics` initialization option enables it
+  (VS Code: machine-scoped `tinyExpressionP4Lsp.aotCompilerDiagnostics.*`); otherwise no compiler is started.
+  An edit, close or shutdown kills the running build and drops its result, a result is published only for
+  the version it was built from, and a build over `timeoutMillis` is killed (`AOT_TIMEOUT`). The DAP
+  `launch` takes `aotProgram` (a `tinyexpression-aot` output directory built from exactly the launched
+  source), runs it once and stops with reason `exception` at the formula that failed; a `capabilities`
+  event withdraws stepping, evaluate, setVariable and breakpoints, which are refused. Both are tested over
+  the real protocol with the server in its own JVM, and with the real `tinyexpression-aot` and `rustc` in CI.
+- `tinyexpression-aot --runtime-cache DIR`: reuses the compiled runtime library across builds and processes;
+  an entry is used only when its recorded SHA-256 matches (#265).
+
 ### Changed
 - **ubnfc is now public** at https://github.com/opaopa6969/ubnfc (history rewritten on 2026-10-23; the
   old private repository is kept as `ubnfc-archive`). The ubnfc pin moves from `f54d6b9` to its

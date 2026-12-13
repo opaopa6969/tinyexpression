@@ -5,8 +5,8 @@ use std::{
 use tinyexpression_aot::{check_document, BuildOptions, Builder};
 use tinyexpression_rs::formula_info::{ExecutionBackend, LoaderOptions};
 
-const HELP: &str = "tinyexpression-aot build --allow-rust-code --out NEW_DIRECTORY [--rustc PATH] [--target TRIPLE] [FILE|-]
-tinyexpression-aot build-document --allow-compiler --out NEW_DIRECTORY [--default-backend NAME] [--rustc PATH] [--target TRIPLE] [FILE|-]
+const HELP: &str = "tinyexpression-aot build --allow-rust-code --out NEW_DIRECTORY [--rustc PATH] [--target TRIPLE] [--runtime-cache DIR] [FILE|-]
+tinyexpression-aot build-document --allow-compiler --out NEW_DIRECTORY [--default-backend NAME] [--rustc PATH] [--target TRIPLE] [--runtime-cache DIR] [FILE|-]
 tinyexpression-aot check-document [--default-backend NAME] [FILE|-]
 
 build: builds trusted Rust code blocks into a native program. Requires rustc at build time,
@@ -27,7 +27,9 @@ nothing is compiled or written. The program reads a run-context request without
 check-document: the document check of build-document only. Never runs a compiler and
 writes nothing.
 
---default-backend NAME: the executionBackend of a formula without one (as `tinyexpression run`).";
+--default-backend NAME: the executionBackend of a formula without one (as `tinyexpression run`).
+--runtime-cache DIR: keeps the compiled runtime library in DIR for later builds (by any
+process). An entry is reused only when its recorded SHA-256 matches; programs are never cached.";
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -64,6 +66,10 @@ fn main() {
             }
             "--rustc" if !check_only => match args.next() {
                 Some(p) => options.rustc = p.into(),
+                None => valid = false,
+            },
+            "--runtime-cache" if !check_only => match args.next() {
+                Some(p) => options.runtime_cache = Some(p.into()),
                 None => valid = false,
             },
             "--target" if !check_only => {

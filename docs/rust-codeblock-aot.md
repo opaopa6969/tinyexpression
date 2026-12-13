@@ -7,7 +7,8 @@ tinyexpression #229。Rust 本文を実際に型検査・リンクして、元�
 
 Rust にも同じ信頼が必要。**AOT は sandbox ではない**。許可された本文は build 時に
 `include!` 等でファイルを読み、実行時に I/O・通信・任意のプロセス操作もできる。
-parse / check / IDE / 通常 eval は compiler を起動しない。ソース内の宣言、Java の
+parse / check / 通常 eval は compiler を起動しない。IDE（Java の LSP）が compiler を起動するのは、
+ユーザーが `aotCompilerDiagnostics` を明示に有効にしたときだけ（#265、`docs/aot-editor-and-debugger.md`）。ソース内の宣言、Java の
 グローバル設定、JSON リクエストから Rust の実行許可を得ることはできない。
 
 ## 使い方と境界

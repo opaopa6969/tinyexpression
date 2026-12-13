@@ -238,6 +238,19 @@
                 "default": false,
                 "description": "Explicitly allow embedded Java compilation/execution in this isolated debug-adapter process. Disabled by default because Java blocks execute arbitrary code."
               },
+              "aotProgram": {
+                "type": "string",
+                "description": "Run a program built by tinyexpression-aot (its output directory) instead of the interpreter. \"program\" must be the exact source it was built from. The session runs the program once and stops where a formula fails; stepping, breakpoints, evaluate and setVariable are not available."
+              },
+              "aotRequest": {
+                "type": "object",
+                "description": "The run-context request given to the aotProgram (variables, externals, seed, ...). \"variables\" and \"calculatorName\" are added to it."
+              },
+              "timeoutMillis": {
+                "type": "number",
+                "default": 30000,
+                "description": "With aotProgram: a run that takes longer is stopped."
+              },
               "variables": {
                 "type": "object",
                 "description": "Typed variable values injected into CalculationContext and used by the selected backend, parity probe, Variables view, and Debug Console.",
@@ -300,6 +313,25 @@
           "type": "boolean",
           "default": false,
           "description": "Diagnose and complete embedded Java in every FormulaInfo section without executing user code. Requires the explicitly built embedded-languages server profile and JDK 21.0.9. Changing this setting restarts the server."
+        },
+        "tinyExpressionP4Lsp.aotCompilerDiagnostics.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "Compile the Rust code blocks of a document with tinyexpression-aot on open and save, and show the compiler errors at their place. Starts the Rust compiler on the trusted Rust bodies (no sandbox); off by default and only settable in user settings. Changing this setting restarts the server."
+        },
+        "tinyExpressionP4Lsp.aotCompilerDiagnostics.command": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Path to the tinyexpression-aot executable used when aotCompilerDiagnostics.enabled is on."
+        },
+        "tinyExpressionP4Lsp.aotCompilerDiagnostics.timeoutMillis": {
+          "type": "number",
+          "default": 180000,
+          "minimum": 1,
+          "scope": "machine",
+          "description": "A Rust compile that runs longer is stopped and reported as a warning. The first build of a session also compiles the runtime library."
         },
         "tinyExpressionP4Lsp.server.javaPath": {
           "type": "string",

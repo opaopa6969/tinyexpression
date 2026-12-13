@@ -1,4 +1,5 @@
-//! Build-only tools for trusted authors. Never called by parse/check/eval or IDE APIs.
+//! Build-only tools for trusted authors. Never called by parse/check/eval; the editor runs the
+//! CLI only when its user enabled `aotCompilerDiagnostics` (issue #265).
 //! This is not a sandbox: permitted source can use the permissions of the compiler/runner.
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -54,6 +55,12 @@ pub struct BuildOptions {
     pub rustc: PathBuf,
     pub target: Option<String>,
     pub opt_level: u8,
+    /// A directory that keeps the compiled runtime rlib between builds of different processes
+    /// (`--runtime-cache DIR`, issue #265: the editor checks Rust bodies on every save). An
+    /// entry is named by the runtime key (runtime sources, rustc, target, options) and reused
+    /// only when its recorded SHA-256 matches; otherwise the runtime is compiled again and the
+    /// entry replaced. Formula programs are never cached. `None` keeps the cache in memory.
+    pub runtime_cache: Option<PathBuf>,
 }
 impl Default for BuildOptions {
     fn default() -> Self {
@@ -63,6 +70,7 @@ impl Default for BuildOptions {
             rustc: "rustc".into(),
             target: None,
             opt_level: 1,
+            runtime_cache: None,
         }
     }
 }
@@ -353,8 +361,20 @@ impl Builder {
             .as_ref()
             .filter(|r| r.key == runtime_key)
             .filter(|r| fs::read(&r.path).is_ok_and(|b| digest(&b) == r.hash));
+        let stored = self
+            .options
+            .runtime_cache
+            .as_deref()
+            .map(|dir| stored_runtime(dir, runtime_key));
         if let Some(cache) = cached {
             fs::copy(&cache.path, &rlib)?;
+            manifest["runtimeCacheHit"] = json!(true);
+        } else if let Some(hash) = stored.as_ref().and_then(|s| s.read_into(&rlib)) {
+            self.runtime = Some(RuntimeCache {
+                key: runtime_key.into(),
+                hash,
+                path: rlib.clone(),
+            });
             manifest["runtimeCacheHit"] = json!(true);
         } else {
             let output = self
@@ -370,9 +390,13 @@ impl Builder {
                 .output()
                 .map_err(|e| BuildError::one("CB102", "toolchain", e))?;
             compiler_result(output, blocks, &[])?;
+            let bytes = fs::read(&rlib)?;
+            if let Some(stored) = &stored {
+                stored.write(&bytes)?;
+            }
             self.runtime = Some(RuntimeCache {
                 key: runtime_key.into(),
-                hash: digest(&fs::read(&rlib)?),
+                hash: digest(&bytes),
                 path: rlib.clone(),
             });
             manifest["runtimeCacheHit"] = json!(false);
@@ -406,6 +430,58 @@ impl Builder {
         });
         fs::rename(out.join("program.building"), &binary)?;
         Ok(binary)
+    }
+}
+
+/// One entry of [`BuildOptions::runtime_cache`]: `<key>.rlib` and its `<key>.sha256`.
+struct StoredRuntime {
+    rlib: PathBuf,
+    sha256: PathBuf,
+}
+
+fn stored_runtime(dir: &Path, key: &str) -> StoredRuntime {
+    StoredRuntime {
+        rlib: dir.join(format!("{key}.rlib")),
+        sha256: dir.join(format!("{key}.sha256")),
+    }
+}
+
+impl StoredRuntime {
+    /// Copies the entry to `destination` when it is complete and its hash matches.
+    fn read_into(&self, destination: &Path) -> Option<String> {
+        let expected = fs::read_to_string(&self.sha256).ok()?;
+        let bytes = fs::read(&self.rlib).ok()?;
+        let hash = digest(&bytes);
+        if hash != expected.trim() {
+            return None;
+        }
+        fs::write(destination, &bytes).ok()?;
+        Some(hash)
+    }
+
+    /// Replaces the entry. Each file is written under a unique name and renamed, and the hash
+    /// last, so a reader sees either no entry or a complete one (a mismatch is rebuilt).
+    fn write(&self, bytes: &[u8]) -> std::io::Result<()> {
+        if let Some(dir) = self.rlib.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        // Unique per process and per write: builders of one process may write concurrently.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let unique = format!(
+            ".{}-{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        for (path, body) in [
+            (&self.rlib, bytes.to_vec()),
+            (&self.sha256, digest(bytes).into_bytes()),
+        ] {
+            let mut temporary = path.as_os_str().to_owned();
+            temporary.push(&unique);
+            fs::write(&temporary, body)?;
+            fs::rename(&temporary, path)?;
+        }
+        Ok(())
     }
 }
 

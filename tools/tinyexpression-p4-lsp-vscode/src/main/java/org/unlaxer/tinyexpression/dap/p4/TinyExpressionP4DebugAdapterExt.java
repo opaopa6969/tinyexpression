@@ -56,6 +56,12 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   private final java.util.Map<String, Object> injectedVariables = new java.util.LinkedHashMap<>();
 
+  // ── AOT program mode (issue #265): "aotProgram" in launch.json ──
+
+  private volatile AotProgramSession aotSession;
+  private String aotRequest = "";
+  private volatile AotProgramSession.Outcome aotOutcome;
+
   // =========================================================================
   // initialize — advertise editable CalculationContext variables
   // =========================================================================
@@ -80,6 +86,16 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     // Reset the process-global policy on every launch, including launches that later fail
     // validation, so a previous trusted session cannot leak its opt-in to the next one.
     JavaCodeBlockPolicy.setEnabled(Boolean.TRUE.equals(effectiveArgs.get("allowJavaCodeBlocks")));
+    aotSession = null;
+    aotOutcome = null;
+    if (effectiveArgs.get("aotProgram") != null) {
+      try {
+        launchAot(effectiveArgs);
+      } catch (RuntimeException invalid) {
+        return CompletableFuture.failedFuture(invalid);
+      }
+      return CompletableFuture.completedFuture(null);
+    }
     Object program = effectiveArgs.get("program");
     if (program == null || String.valueOf(program).isBlank()) {
       program = effectiveArgs.get("formulaSource");
@@ -145,6 +161,12 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<Void> configurationDone(
       org.eclipse.lsp4j.debug.ConfigurationDoneArguments args) {
+    if (aotSession != null) {
+      AotProgramSession session = aotSession;
+      // The program runs off the message thread so that disconnect/terminate can stop it.
+      CompletableFuture.runAsync(() -> runAot(session));
+      return CompletableFuture.completedFuture(null);
+    }
     CompletableFuture<Void> base = super.configurationDone(args);
     return base.thenRun(this::runP4Probe);
   }
@@ -155,6 +177,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   @Override
   public CompletableFuture<VariablesResponse> variables(VariablesArguments args) {
+    if (aotSession != null) return CompletableFuture.completedFuture(aotVariables());
     return super.variables(args).thenApply(response -> {
       List<Variable> vars = new ArrayList<>(Arrays.asList(response.getVariables()));
 
@@ -179,6 +202,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   @Override
   public CompletableFuture<SetVariableResponse> setVariable(SetVariableArguments args) {
+    if (aotSession != null) return unsupportedInAot("setVariable");
     String requestedName = args.getName();
     String name = requestedName != null && requestedName.startsWith("$")
         ? requestedName.substring(1) : requestedName;
@@ -211,6 +235,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<org.eclipse.lsp4j.debug.EvaluateResponse> evaluate(
       org.eclipse.lsp4j.debug.EvaluateArguments args) {
+    if (aotSession != null) return unsupportedInAot("evaluate");
     String expression = args.getExpression();
     if (expression == null || expression.isBlank()) {
       org.eclipse.lsp4j.debug.EvaluateResponse response = new org.eclipse.lsp4j.debug.EvaluateResponse();
@@ -226,6 +251,276 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     response.setResult(result);
     response.setVariablesReference(0);
     return CompletableFuture.completedFuture(response);
+  }
+
+  // =========================================================================
+  // AOT program mode (issue #265)
+  //
+  // launch.json: "aotProgram" is the output directory of tinyexpression-aot build or
+  // build-document, "program" the source it was built from. The program runs once on
+  // configurationDone with one request ("aotRequest", plus "variables" and "calculatorName").
+  // A failure stops with reason "exception" at the failing formula. Nothing is stepped:
+  // the capabilities event withdraws what this mode cannot do, and those requests fail.
+  // =========================================================================
+
+  private void launchAot(Map<String, Object> args) {
+    String program = args.get("program") == null ? "" : String.valueOf(args.get("program"));
+    if (program.isBlank()) {
+      throw new IllegalArgumentException("aotProgram needs \"program\": the source it was built from");
+    }
+    String source = readProgram(program);
+    java.time.Duration timeout = AotProgramSession.DEFAULT_TIMEOUT;
+    Object millis = args.get("timeoutMillis");
+    if (millis != null) {
+      if (!(millis instanceof Number number) || number.doubleValue() <= 0
+          || number.doubleValue() != Math.rint(number.doubleValue())) {
+        throw new IllegalArgumentException("timeoutMillis must be a positive integer");
+      }
+      timeout = java.time.Duration.ofMillis(number.longValue());
+    }
+    AotProgramSession session =
+        AotProgramSession.open(String.valueOf(args.get("aotProgram")), source, timeout);
+    injectedVariables.clear();
+    if (args.get("variables") instanceof Map<?, ?> variables) {
+      for (Map.Entry<?, ?> entry : variables.entrySet()) {
+        if (entry.getKey() instanceof String key && entry.getValue() != null) {
+          injectedVariables.put(key.startsWith("$") ? key.substring(1) : key, entry.getValue());
+        }
+      }
+    }
+    String calculatorName = String.valueOf(args.getOrDefault("calculatorName", "")).strip();
+    aotRequest = AotProgramSession.request(args.get("aotRequest"), injectedVariables, calculatorName,
+        AotProgramSession.DOCUMENT_FORMAT.equals(session.format()));
+    pendingProgram = program;
+    launchArguments = new java.util.LinkedHashMap<>(args);
+    aotSession = session;
+    if (client != null) {
+      org.eclipse.lsp4j.debug.CapabilitiesEventArguments event =
+          new org.eclipse.lsp4j.debug.CapabilitiesEventArguments();
+      event.setCapabilities(aotCapabilities());
+      client.capabilities(event);
+      client.initialized();
+    }
+  }
+
+  /** What an AOT program session can do: run, stop at its failure, terminate. */
+  static Capabilities aotCapabilities() {
+    Capabilities capabilities = new Capabilities();
+    capabilities.setSupportsConfigurationDoneRequest(true);
+    capabilities.setSupportsExceptionInfoRequest(true);
+    capabilities.setSupportsTerminateRequest(true);
+    capabilities.setSupportsSetVariable(false);
+    capabilities.setSupportsEvaluateForHovers(false);
+    capabilities.setSupportsStepBack(false);
+    capabilities.setSupportsStepInTargetsRequest(false);
+    capabilities.setSupportsGotoTargetsRequest(false);
+    capabilities.setSupportsRestartFrame(false);
+    capabilities.setSupportsConditionalBreakpoints(false);
+    capabilities.setSupportsHitConditionalBreakpoints(false);
+    capabilities.setSupportsFunctionBreakpoints(false);
+    capabilities.setSupportsDataBreakpoints(false);
+    capabilities.setSupportsInstructionBreakpoints(false);
+    capabilities.setSupportsLogPoints(false);
+    capabilities.setSupportsCompletionsRequest(false);
+    capabilities.setSupportsReadMemoryRequest(false);
+    capabilities.setSupportsDisassembleRequest(false);
+    capabilities.setSupportsSteppingGranularity(false);
+    return capabilities;
+  }
+
+  private void runAot(AotProgramSession session) {
+    AotProgramSession.Outcome outcome;
+    try {
+      aotOutput("console", "Running the AOT program " + session.binary() + "\n");
+      outcome = session.run(aotRequest);
+    } catch (Exception failure) {
+      if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+      outcome = new AotProgramSession.Outcome(false, -1, "", "ProgramFailure",
+          "could not run the AOT program: " + failure.getMessage(), java.util.Optional.empty());
+    }
+    if (aotSession != session) return; // a new launch replaced this one
+    aotOutcome = outcome;
+    if (!outcome.response().isEmpty()) aotOutput("stdout", outcome.response() + "\n");
+    if (outcome.ok() || outcome.location().isEmpty()) {
+      if (!outcome.ok()) aotOutput("stderr", outcome.errorKind() + ": " + outcome.message() + "\n");
+      aotFinish(outcome.exitCode());
+      return;
+    }
+    AotProgramSession.Location location = outcome.location().get();
+    int[] start = session.lineColumn(location.start());
+    org.eclipse.lsp4j.debug.OutputEventArguments located = new org.eclipse.lsp4j.debug.OutputEventArguments();
+    located.setCategory("stderr");
+    located.setOutput(location.name() + " failed: " + outcome.errorKind() + ": " + outcome.message() + "\n");
+    located.setSource(aotSource());
+    located.setLine(start[0]);
+    located.setColumn(start[1]);
+    if (client != null) client.output(located);
+    org.eclipse.lsp4j.debug.StoppedEventArguments stopped = new org.eclipse.lsp4j.debug.StoppedEventArguments();
+    stopped.setReason("exception");
+    stopped.setDescription(location.name() + " failed");
+    stopped.setText(outcome.errorKind() + ": " + outcome.message());
+    stopped.setThreadId(1);
+    stopped.setAllThreadsStopped(true);
+    if (client != null) client.stopped(stopped);
+  }
+
+  private void aotOutput(String category, String text) {
+    if (client == null) return;
+    org.eclipse.lsp4j.debug.OutputEventArguments event = new org.eclipse.lsp4j.debug.OutputEventArguments();
+    event.setCategory(category);
+    event.setOutput(text);
+    client.output(event);
+  }
+
+  private void aotFinish(int exitCode) {
+    if (client == null) return;
+    org.eclipse.lsp4j.debug.ExitedEventArguments exited = new org.eclipse.lsp4j.debug.ExitedEventArguments();
+    exited.setExitCode(exitCode);
+    client.exited(exited);
+    client.terminated(new org.eclipse.lsp4j.debug.TerminatedEventArguments());
+  }
+
+  private org.eclipse.lsp4j.debug.Source aotSource() {
+    org.eclipse.lsp4j.debug.Source source = new org.eclipse.lsp4j.debug.Source();
+    source.setPath(pendingProgram);
+    source.setName(Path.of(pendingProgram).getFileName().toString());
+    return source;
+  }
+
+  private static <T> CompletableFuture<T> unsupportedInAot(String request) {
+    return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
+        new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(
+            org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InvalidRequest,
+            request + " is not supported for an AOT program (see the capabilities event)", null)));
+  }
+
+  private VariablesResponse aotVariables() {
+    List<Variable> variables = new ArrayList<>();
+    AotProgramSession.Outcome outcome = aotOutcome;
+    if (outcome != null) {
+      outcome.location().ifPresent(location -> variables.add(makeVar("formula", location.name())));
+      if (outcome.errorKind() != null) variables.add(makeVar("errorKind", outcome.errorKind()));
+      if (outcome.message() != null) variables.add(makeVar("message", outcome.message()));
+      variables.add(makeVar("exitCode", String.valueOf(outcome.exitCode())));
+      variables.add(makeVar("response", outcome.response()));
+    }
+    for (Map.Entry<String, Object> entry : injectedVariables.entrySet()) {
+      variables.add(makeVar("$" + entry.getKey(), String.valueOf(entry.getValue())));
+    }
+    VariablesResponse response = new VariablesResponse();
+    response.setVariables(variables.toArray(new Variable[0]));
+    return response;
+  }
+
+  @Override
+  public CompletableFuture<org.eclipse.lsp4j.debug.StackTraceResponse> stackTrace(
+      org.eclipse.lsp4j.debug.StackTraceArguments args) {
+    if (aotSession == null) return super.stackTrace(args);
+    org.eclipse.lsp4j.debug.StackTraceResponse response = new org.eclipse.lsp4j.debug.StackTraceResponse();
+    AotProgramSession.Outcome outcome = aotOutcome;
+    if (outcome == null || outcome.location().isEmpty()) {
+      response.setStackFrames(new org.eclipse.lsp4j.debug.StackFrame[0]);
+      response.setTotalFrames(0);
+      return CompletableFuture.completedFuture(response);
+    }
+    AotProgramSession.Location location = outcome.location().get();
+    int[] start = aotSession.lineColumn(location.start());
+    int[] end = aotSession.lineColumn(location.end());
+    org.eclipse.lsp4j.debug.StackFrame frame = new org.eclipse.lsp4j.debug.StackFrame();
+    frame.setId(0);
+    frame.setName(location.name() + " (" + outcome.errorKind() + ")");
+    frame.setSource(aotSource());
+    frame.setLine(start[0]);
+    frame.setColumn(start[1]);
+    frame.setEndLine(end[0]);
+    frame.setEndColumn(end[1]);
+    response.setStackFrames(new org.eclipse.lsp4j.debug.StackFrame[] {frame});
+    response.setTotalFrames(1);
+    return CompletableFuture.completedFuture(response);
+  }
+
+  @Override
+  public CompletableFuture<org.eclipse.lsp4j.debug.ScopesResponse> scopes(
+      org.eclipse.lsp4j.debug.ScopesArguments args) {
+    if (aotSession == null) return super.scopes(args);
+    org.eclipse.lsp4j.debug.Scope scope = new org.eclipse.lsp4j.debug.Scope();
+    scope.setName("AOT program");
+    scope.setVariablesReference(1);
+    scope.setExpensive(false);
+    org.eclipse.lsp4j.debug.ScopesResponse response = new org.eclipse.lsp4j.debug.ScopesResponse();
+    response.setScopes(new org.eclipse.lsp4j.debug.Scope[] {scope});
+    return CompletableFuture.completedFuture(response);
+  }
+
+  @Override
+  public CompletableFuture<org.eclipse.lsp4j.debug.ExceptionInfoResponse> exceptionInfo(
+      org.eclipse.lsp4j.debug.ExceptionInfoArguments args) {
+    AotProgramSession.Outcome outcome = aotOutcome;
+    if (aotSession == null || outcome == null || outcome.ok()) return unsupportedInAot("exceptionInfo");
+    org.eclipse.lsp4j.debug.ExceptionInfoResponse response = new org.eclipse.lsp4j.debug.ExceptionInfoResponse();
+    response.setExceptionId(outcome.errorKind() == null ? "error" : outcome.errorKind());
+    response.setDescription(outcome.message());
+    response.setBreakMode(org.eclipse.lsp4j.debug.ExceptionBreakMode.ALWAYS);
+    return CompletableFuture.completedFuture(response);
+  }
+
+  @Override
+  public CompletableFuture<org.eclipse.lsp4j.debug.SetBreakpointsResponse> setBreakpoints(
+      org.eclipse.lsp4j.debug.SetBreakpointsArguments args) {
+    if (aotSession == null) return super.setBreakpoints(args);
+    org.eclipse.lsp4j.debug.SourceBreakpoint[] requested = args.getBreakpoints();
+    int count = requested == null ? 0 : requested.length;
+    org.eclipse.lsp4j.debug.Breakpoint[] breakpoints = new org.eclipse.lsp4j.debug.Breakpoint[count];
+    for (int i = 0; i < count; i++) {
+      org.eclipse.lsp4j.debug.Breakpoint breakpoint = new org.eclipse.lsp4j.debug.Breakpoint();
+      breakpoint.setVerified(false);
+      breakpoint.setLine(requested[i].getLine());
+      breakpoint.setMessage("An AOT program runs to the end; it stops only where a formula fails");
+      breakpoints[i] = breakpoint;
+    }
+    org.eclipse.lsp4j.debug.SetBreakpointsResponse response = new org.eclipse.lsp4j.debug.SetBreakpointsResponse();
+    response.setBreakpoints(breakpoints);
+    return CompletableFuture.completedFuture(response);
+  }
+
+  @Override
+  public CompletableFuture<Void> next(org.eclipse.lsp4j.debug.NextArguments args) {
+    if (aotSession != null) return unsupportedInAot("next");
+    return super.next(args);
+  }
+
+  @Override
+  public CompletableFuture<org.eclipse.lsp4j.debug.ContinueResponse> continue_(
+      org.eclipse.lsp4j.debug.ContinueArguments args) {
+    if (aotSession == null) return super.continue_(args);
+    AotProgramSession.Outcome outcome = aotOutcome;
+    if (outcome == null) return unsupportedInAot("continue before the program finished");
+    org.eclipse.lsp4j.debug.ContinueResponse response = new org.eclipse.lsp4j.debug.ContinueResponse();
+    response.setAllThreadsContinued(true);
+    aotFinish(outcome.exitCode());
+    return CompletableFuture.completedFuture(response);
+  }
+
+  @Override
+  public CompletableFuture<Void> terminate(org.eclipse.lsp4j.debug.TerminateArguments args) {
+    AotProgramSession session = aotSession;
+    if (session == null) {
+      return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
+          new org.eclipse.lsp4j.jsonrpc.messages.ResponseError(
+              org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode.InvalidRequest,
+              "terminate is supported only for an AOT program session", null)));
+    }
+    session.kill();
+    aotSession = null;
+    if (client != null) client.terminated(new org.eclipse.lsp4j.debug.TerminatedEventArguments());
+    return CompletableFuture.completedFuture(null);
+  }
+
+  @Override
+  public CompletableFuture<Void> disconnect(org.eclipse.lsp4j.debug.DisconnectArguments args) {
+    AotProgramSession session = aotSession;
+    if (session != null) session.kill();
+    return super.disconnect(args);
   }
 
   // =========================================================================

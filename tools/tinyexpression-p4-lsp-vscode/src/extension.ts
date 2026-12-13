@@ -115,6 +115,16 @@ export async function activate(
       useBundledVariables: catalog.useBundledVariables,
       embeddedLanguageDiagnostics: vscode.workspace.getConfiguration("tinyExpressionP4Lsp").get<boolean>("embeddedLanguageDiagnostics", false)
     };
+    // Issue #265: Rust compile diagnostics start the compiler, so they are sent only when the
+    // user turned them on (machine-scoped settings: a workspace cannot enable them).
+    const aot = vscode.workspace.getConfiguration("tinyExpressionP4Lsp.aotCompilerDiagnostics");
+    if (aot.get<boolean>("enabled", false)) {
+      initializationOptions.aotCompilerDiagnostics = {
+        enabled: true,
+        command: aot.get<string>("command", ""),
+        timeoutMillis: aot.get<number>("timeoutMillis", 180000)
+      };
+    }
     if (catalog.catalogPath.length > 0) {
       initializationOptions.catalogPath = catalog.catalogPath;
     }
@@ -313,7 +323,8 @@ function registerCatalogFeatures(context: vscode.ExtensionContext, restartClient
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("tinyExpressionP4Lsp.catalog") || event.affectsConfiguration("tinyExpressionP4Lsp.embeddedLanguageDiagnostics")) {
+      if (event.affectsConfiguration("tinyExpressionP4Lsp.catalog") || event.affectsConfiguration("tinyExpressionP4Lsp.embeddedLanguageDiagnostics")
+          || event.affectsConfiguration("tinyExpressionP4Lsp.aotCompilerDiagnostics")) {
         updateCatalogStatus();
         void restartClient();
       }

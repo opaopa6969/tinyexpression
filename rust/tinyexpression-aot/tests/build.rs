@@ -214,3 +214,64 @@ fn cli_permission_and_real_binary_end_to_end() {
         }
     }
 }
+
+/// `--runtime-cache` (issue #265): another process reuses the runtime rlib only when the
+/// recorded hash matches; a damaged entry is compiled again and replaced.
+#[test]
+fn runtime_cache_is_shared_between_processes_and_verified() {
+    let tmp = Temp::new();
+    let cache = tmp.0.join("runtime-cache");
+    // The CLI's options (opt-level 1): the runtime key includes them.
+    let options = BuildOptions {
+        allow_rust_code: true,
+        runtime_cache: Some(cache.clone()),
+        ..BuildOptions::default()
+    };
+    let first = Builder::new(options.clone())
+        .build(&source(BODY), &tmp.0.join("first"))
+        .unwrap();
+    assert_eq!(manifest(&first.directory)["runtimeCacheHit"], false);
+    let entries: Vec<_> = fs::read_dir(&cache)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(entries.len(), 2, "{entries:?}");
+    assert!(entries.iter().all(|e| !e.ends_with(".tmp")));
+
+    // A new process (the CLI an editor runs) with the same cache does not compile the runtime.
+    let second = tmp.0.join("second");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_tinyexpression-aot"))
+        .args(["build", "--allow-rust-code", "--runtime-cache"])
+        .arg(&cache)
+        .arg("--out")
+        .arg(&second)
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(source(BODY).as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    assert_eq!(manifest(&second)["runtimeCacheHit"], true);
+    assert_eq!(run(&second.join("program"), "{}").1["text"], "42.0");
+
+    // A damaged entry is not used.
+    let rlib = cache.join(entries.iter().find(|e| e.ends_with(".rlib")).unwrap());
+    fs::write(&rlib, b"corrupt").unwrap();
+    let third = Builder::new(options)
+        .build(&source(BODY), &tmp.0.join("third"))
+        .unwrap();
+    assert_eq!(manifest(&third.directory)["runtimeCacheHit"], false);
+    assert_eq!(run(&third.binary, "{}").1["text"], "42.0");
+    assert_ne!(fs::read(&rlib).unwrap(), b"corrupt");
+}

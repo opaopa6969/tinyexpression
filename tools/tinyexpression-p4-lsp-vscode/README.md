@@ -19,6 +19,8 @@ for TinyExpression formulas using the P4 grammar (UBNF-generated, type-safe).
   - `_tinyP4AstNodePath` — breadth-first path through the AST
   - `parity.*` — 6-backend evaluation comparison (JAVA_CODE / AST_EVALUATOR / DSL_JAVA_CODE / P4_AST / P4_DSL)
 
+- **AOT (issue #265, opt-in)** — Rust code block compile errors as diagnostics at their place in the source (only when `aotCompilerDiagnostics` is enabled; built on open/save, cancelled by edits, with a time limit), and a debug session that runs a `tinyexpression-aot` program and stops at the formula that failed (`aotProgram` in `launch.json`). See [docs/aot-editor-and-debugger.md](../../docs/aot-editor-and-debugger.md).
+
 Opt-in embedded Java diagnostics and EOF completion in the existing **Java** LSP consumer are described in [EMBEDDED-LANGUAGES.md](EMBEDDED-LANGUAGES.md). That document distinguishes the current Tiny grammar adaptation from the fixed-revision Java/Rust bridge fixtures; it does not claim a Rust Tiny LSP consumer.
 
 ## Requirements
@@ -108,6 +110,9 @@ packaging (`cd playground && npm ci && npm run build:wasm && npm run build`); `n
 | `tinyExpressionP4Lsp.catalog.overridePath` | *(empty)* | A catalog JSON (e.g. a playground export) merged over the bundled catalog; relative to the workspace folder; a change restarts the server |
 | `tinyExpressionP4Lsp.catalog.path` | *(empty)* | Variables from `.tecatalog` files / a catalog `.json` instead of the bundled ones |
 | `tinyExpressionP4Lsp.catalog.useBundledDefault` | `true` | Use the bundled catalog's variables when `catalog.path` is empty |
+| `tinyExpressionP4Lsp.aotCompilerDiagnostics.enabled` | `false` | Compile Rust code blocks with `tinyexpression-aot` on open/save and show the compiler errors (starts the compiler; user settings only) |
+| `tinyExpressionP4Lsp.aotCompilerDiagnostics.command` | *(empty)* | Path to `tinyexpression-aot` (required when enabled; user settings only) |
+| `tinyExpressionP4Lsp.aotCompilerDiagnostics.timeoutMillis` | `180000` | A longer compile is stopped and reported as a warning |
 
 `runtimeMode` selects execution semantics. `steppingMode` selects the structural view and is
 normally `ast` for both P4 backends. AST mapping errors terminate the debug session explicitly;
