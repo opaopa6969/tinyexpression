@@ -58,9 +58,7 @@ pub fn generate(program: &Program) -> Result<String, Unsupported> {
         "#![allow(unused_variables, unused_mut, unused_parens, clippy::all)]\n\
          use tinyexpression_rs::runtime::aot as rt;\n",
     );
-    module.push_str(
-        "pub fn eval(context: &mut rt::Context, host: &mut rt::Host<'_>) -> rt::R {\n",
-    );
+    module.push_str("pub fn eval(context: &mut rt::Context, host: &mut rt::Host<'_>) -> rt::R {\n");
     match root {
         Some(root) => {
             let _ = writeln!(
@@ -72,7 +70,10 @@ pub fn generate(program: &Program) -> Result<String, Unsupported> {
     }
     for (slot, (_, body)) in generator.methods.iter().enumerate() {
         let body = body.as_deref().unwrap_or("rt_null");
-        let _ = writeln!(module, "fn m{slot}(x: &mut rt::Exec<'_, '_, '_>) -> rt::R {{ {body}(x) }}");
+        let _ = writeln!(
+            module,
+            "fn m{slot}(x: &mut rt::Exec<'_, '_, '_>) -> rt::R {{ {body}(x) }}"
+        );
     }
     module.push_str("#[allow(dead_code)] fn rt_null(_x: &mut rt::Exec<'_, '_, '_>) -> rt::R { Ok(rt::Value::Null) }\n");
     module.push_str(&generator.out);
@@ -80,6 +81,7 @@ pub fn generate(program: &Program) -> Result<String, Unsupported> {
 }
 
 type Gen = Result<String, Unsupported>;
+type Params = Vec<(String, Declared)>;
 
 struct Generator<'p> {
     program: &'p Program,
@@ -89,7 +91,7 @@ struct Generator<'p> {
     declared: HashMap<String, Declared>,
     method_index: Option<HashMap<String, usize>>,
     /// (parameters, body function) per method slot.
-    methods: Vec<(Vec<(String, Declared)>, Option<String>)>,
+    methods: Vec<(Params, Option<String>)>,
     out: String,
     next: usize,
 }
@@ -426,9 +428,10 @@ impl Generator<'_> {
                     _ => None,
                 };
                 match name {
-                    Some(name) => {
-                        self.code(&format!("Ok(rt::Value::Boolean(x.scope.exists({})))", s(&name)))
-                    }
+                    Some(name) => self.code(&format!(
+                        "Ok(rt::Value::Boolean(x.scope.exists({})))",
+                        s(&name)
+                    )),
                     None => self.constant(&Ok(Value::Boolean(false)), span)?,
                 }
             }
@@ -477,7 +480,12 @@ impl Generator<'_> {
                     None => "None".to_owned(),
                 };
                 let indexes = match indexes {
-                    Ok((a, b, c)) => format!("Ok::<_, rt::EvalError>(({}, {}, {}))", option(a), option(b), option(c)),
+                    Ok((a, b, c)) => format!(
+                        "Ok::<_, rt::EvalError>(({}, {}, {}))",
+                        option(a),
+                        option(b),
+                        option(c)
+                    ),
                     Err(error) => format!(
                         "Err::<(Option<i32>, Option<i32>, Option<i32>), rt::EvalError>({})",
                         error_lit(&error, span)?
@@ -565,7 +573,9 @@ impl Generator<'_> {
                             s(name)
                         )),
                         None => self.constant(
-                            &Ok(Value::Boolean(ops::to_boolean(&Value::String(text.clone())))),
+                            &Ok(Value::Boolean(ops::to_boolean(&Value::String(
+                                text.clone(),
+                            )))),
                             span,
                         )?,
                     }
@@ -948,7 +958,9 @@ impl Generator<'_> {
 
     fn equality_string(&mut self, operand: &AstValue) -> Gen {
         match operand {
-            AstValue::Text { text, .. } => Ok(self.str_code(&format!("Ok(String::from({}))", s(text)))),
+            AstValue::Text { text, .. } => {
+                Ok(self.str_code(&format!("Ok(String::from({}))", s(text))))
+            }
             AstValue::Node(node) => match node.as_ref() {
                 Ast::VariableRefExpr { name, .. } => match ops::variable_ref_name(name) {
                     Some(name) => Ok(self.str_code(&format!(
@@ -977,10 +989,10 @@ impl Generator<'_> {
                     return Ok(self.bool_code("Ok(false)"));
                 }
                 match ops::exact_variable(stripped) {
-                    Some(name) => Ok(self.bool_code(&format!(
-                        "Ok(rt::to_boolean(&x.scope.any({})))",
-                        s(name)
-                    ))),
+                    Some(name) => {
+                        Ok(self
+                            .bool_code(&format!("Ok(rt::to_boolean(&x.scope.any({})))", s(name))))
+                    }
                     None => {
                         let value = ops::to_boolean(&Value::String(stripped.to_owned()));
                         Ok(self.bool_code(&format!("Ok({value})")))

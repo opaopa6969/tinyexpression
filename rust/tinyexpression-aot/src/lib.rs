@@ -15,7 +15,7 @@ use tinyexpression_rs::{
 };
 
 pub const FORMAT: &str = "tinyexpression-rust-aot-v1";
-/// The manifest format of a FormulaInfo document program (issue #263, stage 1).
+/// The manifest format of a FormulaInfo document program (issue #263).
 pub const DOCUMENT_FORMAT: &str = "tinyexpression-formula-info-aot-v1";
 
 #[derive(Debug)]
@@ -117,10 +117,11 @@ impl Builder {
     }
 
     /// Builds a FormulaInfo document (every formula and its `dependsOn`) into one program
-    /// (issue #263, stage 1). [`check_document`] runs first, without the compiler; the compiler
-    /// runs only with [`BuildOptions::allow_compiler`]. The program embeds the document and
-    /// the loader options, loads the document once at start and evaluates `run-context`
-    /// requests with the typed-AST evaluator (see `tinyexpression_rs::api::DocumentProgram`).
+    /// (issue #263). [`check_document`] runs first, without the compiler, and translates every
+    /// formula to Rust (`tinyexpression_rs::runtime::codegen`); the compiler runs only with
+    /// [`BuildOptions::allow_compiler`]. The program answers `run-context` requests with the
+    /// generated code (`tinyexpression_rs::api::run_native_document_program`): it does not
+    /// parse formulas or evaluate an AST.
     pub fn build_document(
         &mut self,
         document: &str,

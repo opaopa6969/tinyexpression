@@ -17,7 +17,8 @@ fn ast_kinds() -> BTreeSet<String> {
     body.lines()
         .filter_map(|line| {
             let line = line.trim();
-            let name = line.strip_prefix("r#")?.strip_suffix(" {")?;
+            let rest = line.strip_prefix("r#")?;
+            let name = &rest[..rest.find(" {")?];
             Some(name.to_owned())
         })
         .collect()
@@ -30,7 +31,7 @@ fn documented_kinds() -> BTreeSet<String> {
     .unwrap();
     let start = doc.find("## 変換できる式の範囲").unwrap();
     let section = &doc[start..];
-    let section = &section[..section[3..].find("\n## ").unwrap()];
+    let section = &section[..3 + section[3..].find("\n## ").unwrap()];
     let table = &section[..section.find("範囲の外になる式").unwrap()];
     table
         .split('`')

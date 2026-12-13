@@ -218,8 +218,8 @@ Java / Rust 共通の本文・位置保存 API と `rustcodeblock` のビルド�
 別ツールの [tinyexpression-aot](rust/tinyexpression-aot/README.md) は、明示許可した Rust 本文を
 ネイティブ実行物へ組み込める。信頼された作者専用であり sandbox ではない。
 通常評価へ渡した未リンクの Rust ブロックは引き続き `CB005` で明示的に拒否する。
-同じツールの `build-document --allow-compiler` は FormulaInfo の文書全体を一つの実行ファイルにする
-（[FormulaInfo 文書の AOT](docs/formula-info-aot.md)、#263 段 1）。
+同じツールの `build-document --allow-compiler` は、FormulaInfo の文書全体の式を Rust のコードへ変換し、
+一つの実行ファイルにする（[FormulaInfo 文書の AOT](docs/formula-info-aot.md)、#263）。
 
 ---
 

@@ -17,12 +17,12 @@ No sandbox: only enable for fully trusted authors. Existing output directories
 are never overwritten. Without --allow-rust-code, nothing is compiled or written.
 
 build-document: builds a FormulaInfo document (every formula and its dependsOn) into one
-program. The document is checked first (as check-document); a document that does not load
-or has a dependsOn cycle is rejected with a located diagnostic. Without --allow-compiler,
+program. Every formula is translated to Rust and compiled: the program does not parse
+formulas or evaluate an AST. The document is checked first (as check-document); a document
+that does not load, has a dependsOn cycle or a formula outside the translatable range
+(docs/formula-info-aot.md) is rejected with a located diagnostic. Without --allow-compiler,
 nothing is compiled or written. The program reads a run-context request without
-\"document\" on stdin (or one per line with --jsonl; --describe prints the loaded fields)
-and evaluates the formulas with the typed-AST evaluator; the formulas are parsed when the
-program starts.
+\"document\" on stdin (or one per line with --jsonl; --describe prints the fields).
 
 check-document: the document check of build-document only. Never runs a compiler and
 writes nothing.

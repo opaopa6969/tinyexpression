@@ -12,9 +12,9 @@
 //! (`external ...` invocations), [`Clock`] (`inTimeRange`/`inDayTimeRange`) and
 //! [`RandomSource`] (`random()`). The defaults behave like a Java host with nothing registered.
 
-mod ast_meta;
 #[doc(hidden)]
 pub mod aot;
+mod ast_meta;
 pub mod bindings;
 pub mod code_block;
 pub mod codegen;

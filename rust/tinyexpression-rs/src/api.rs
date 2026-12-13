@@ -533,7 +533,10 @@ fn document_request(
             formulas
                 .iter()
                 .copied()
-                .filter(|f| f.calculator_name().is_some_and(|name| wanted.contains(&name)))
+                .filter(|f| {
+                    f.calculator_name()
+                        .is_some_and(|name| wanted.contains(&name))
+                })
                 .collect()
         }
         Some(_) => return usage("calculators must be an array of strings".to_owned()),
@@ -568,7 +571,13 @@ pub fn run_document_program(
             return response.exit_code;
         }
     };
-    serve(&program.document, &all(&program.formulas), mode, input, output)
+    serve(
+        &program.document,
+        &all(&program.formulas),
+        mode,
+        input,
+        output,
+    )
 }
 
 /// The `main` of a program built by `tinyexpression-aot build-document` (issue #263, stage 2):
@@ -593,10 +602,8 @@ pub fn run_native_document_program(
     let Some(mode) = mode(arguments, output) else {
         return EXIT_USAGE;
     };
-    let formulas: Vec<&dyn DocumentFormula> = formulas
-        .iter()
-        .map(|f| f as &dyn DocumentFormula)
-        .collect();
+    let formulas: Vec<&dyn DocumentFormula> =
+        formulas.iter().map(|f| f as &dyn DocumentFormula).collect();
     serve(document, &formulas, mode, input, output)
 }
 
