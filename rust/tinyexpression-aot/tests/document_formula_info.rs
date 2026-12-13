@@ -44,6 +44,37 @@ fn request() -> String {
     json!({"externals":[stub("CheckDigits"), stub("sample.v1.CheckAlphabets")]}).to_string()
 }
 
+/// The generated program reaches the runtime only through the evaluation primitives
+/// (`runtime::aot`) and the request loop (`api::run_native_document_program`): no parser, no
+/// loader, no `Program`, no tree walker or closure compiler.
+pub fn assert_generated_only(main_rs: &str) {
+    for forbidden in [
+        "formula_info::",
+        "Program",
+        "eval_tree",
+        "compile",
+        "tinyexpression_rs::parse",
+        "run_document_program",
+        "generated::",
+        "Ast",
+    ] {
+        assert!(
+            !main_rs.contains(forbidden),
+            "generated main.rs uses {forbidden}"
+        );
+    }
+    let mut rest = main_rs;
+    while let Some(at) = rest.find("tinyexpression_rs::") {
+        rest = &rest[at + "tinyexpression_rs::".len()..];
+        assert!(
+            rest.starts_with("runtime::aot") || rest.starts_with("api::NativeFormula")
+                || rest.starts_with("api::run_native_document_program"),
+            "generated main.rs uses tinyexpression_rs::{}",
+            &rest[..rest.len().min(40)]
+        );
+    }
+}
+
 #[test]
 fn every_formula_info_fixture_matches_the_java_loader() {
     let temp = Temp::new();
@@ -104,7 +135,8 @@ fn every_formula_info_fixture_matches_the_java_loader() {
                 .unwrap();
         assert_eq!(manifest["format"], tinyexpression_aot::DOCUMENT_FORMAT);
         assert_eq!(manifest["status"], "complete");
-        assert_eq!(manifest["evaluation"], "typed-ast-evaluator");
+        assert_eq!(manifest["evaluation"], "generated-rust");
+        assert_generated_only(&fs::read_to_string(destination.join("main.rs")).unwrap());
         assert_eq!(
             fs::read_to_string(destination.join("document.fi")).unwrap(),
             source

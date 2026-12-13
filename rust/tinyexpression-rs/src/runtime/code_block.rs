@@ -79,7 +79,7 @@ fn opening_fence_class(line: &str) -> Option<&str> {
 
 /// The error of a failed external call ([`super::ExternalError`] → the Java exception), with
 /// [`missing_stub_hint`] when the class the host cannot load is declared by a code block.
-pub(crate) fn external_error(
+pub fn external_error(
     error: ExternalError,
     class: &str,
     method: &str,
