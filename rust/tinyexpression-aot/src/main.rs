@@ -2,31 +2,71 @@ use std::{
     io::{self, Read},
     path::PathBuf,
 };
-use tinyexpression_aot::{BuildOptions, Builder};
+use tinyexpression_aot::{check_document, BuildOptions, Builder};
+use tinyexpression_rs::formula_info::{ExecutionBackend, LoaderOptions};
+
+const HELP: &str = "tinyexpression-aot build --allow-rust-code --out NEW_DIRECTORY [--rustc PATH] [--target TRIPLE] [FILE|-]
+tinyexpression-aot build-document --allow-compiler --out NEW_DIRECTORY [--default-backend NAME] [--rustc PATH] [--target TRIPLE] [FILE|-]
+tinyexpression-aot check-document [--default-backend NAME] [FILE|-]
+
+build: builds trusted Rust code blocks into a native program. Requires rustc at build time,
+not Java or Cargo. The resulting program reads the normal context JSON on stdin
+and needs no compiler at runtime. TinyExpression itself still uses the typed-AST
+evaluator; this is not direct machine-code generation for every DSL expression.
+No sandbox: only enable for fully trusted authors. Existing output directories
+are never overwritten. Without --allow-rust-code, nothing is compiled or written.
+
+build-document: builds a FormulaInfo document (every formula and its dependsOn) into one
+program. The document is checked first (as check-document); a document that does not load
+or has a dependsOn cycle is rejected with a located diagnostic. Without --allow-compiler,
+nothing is compiled or written. The program reads a run-context request without
+\"document\" on stdin (or one per line with --jsonl; --describe prints the loaded fields)
+and evaluates the formulas with the typed-AST evaluator; the formulas are parsed when the
+program starts.
+
+check-document: the document check of build-document only. Never runs a compiler and
+writes nothing.
+
+--default-backend NAME: the executionBackend of a formula without one (as `tinyexpression run`).";
 
 fn main() {
     let mut args = std::env::args().skip(1);
     let command = args.next();
     if command.as_deref() == Some("--help") {
-        println!("tinyexpression-aot build --allow-rust-code --out NEW_DIRECTORY [--rustc PATH] [--target TRIPLE] [FILE|-]\n\nBuilds trusted Rust code blocks into a native program. Requires rustc at build time,\nnot Java or Cargo. The resulting program reads the normal context JSON on stdin\nand needs no compiler at runtime. TinyExpression itself still uses the typed-AST\nevaluator; this is not direct machine-code generation for every DSL expression.\nNo sandbox: only enable for fully trusted authors. Existing output directories\nare never overwritten. Without --allow-rust-code, nothing is compiled or written.");
+        println!("{HELP}");
         return;
     }
+    let document = matches!(
+        command.as_deref(),
+        Some("build-document" | "check-document")
+    );
+    let check_only = command.as_deref() == Some("check-document");
     let mut options = BuildOptions::default();
+    let mut loader = LoaderOptions::java_tests();
     let mut out = None;
     let mut input = None;
-    let mut valid = command.as_deref() == Some("build");
+    let mut valid = document || command.as_deref() == Some("build");
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--allow-rust-code" => options.allow_rust_code = true,
-            "--out" => {
+            "--allow-rust-code" if command.as_deref() == Some("build") => {
+                options.allow_rust_code = true
+            }
+            "--allow-compiler" if !check_only && document => options.allow_compiler = true,
+            "--default-backend" if document => {
+                match args.next().as_deref().and_then(ExecutionBackend::parse) {
+                    Some(backend) => loader.default_backend = backend,
+                    None => valid = false,
+                }
+            }
+            "--out" if !check_only => {
                 out = args.next().map(PathBuf::from);
                 valid &= out.is_some();
             }
-            "--rustc" => match args.next() {
+            "--rustc" if !check_only => match args.next() {
                 Some(p) => options.rustc = p.into(),
                 None => valid = false,
             },
-            "--target" => {
+            "--target" if !check_only => {
                 options.target = args.next();
                 valid &= options.target.is_some();
             }
@@ -34,7 +74,7 @@ fn main() {
             _ => valid = false,
         }
     }
-    if !valid || out.is_none() {
+    if !valid || (out.is_none() && !check_only) {
         eprintln!("use tinyexpression-aot --help");
         std::process::exit(2);
     }
@@ -52,7 +92,26 @@ fn main() {
             std::process::exit(6)
         }
     };
-    match Builder::new(options).build(&source, &out.unwrap()) {
+    if check_only {
+        match check_document(&source, &loader) {
+            Ok(plan) => println!(
+                "{}",
+                serde_json::json!({"ok":true,"formulas":plan.formulas,"executionOrder":plan.order})
+            ),
+            Err(error) => {
+                println!("{}", error.json());
+                std::process::exit(4)
+            }
+        }
+        return;
+    }
+    let mut builder = Builder::new(options);
+    let result = if document {
+        builder.build_document(&source, &loader, &out.unwrap())
+    } else {
+        builder.build(&source, &out.unwrap())
+    };
+    match result {
         Ok(artifact) => println!("{}", artifact.json()),
         Err(error) => {
             println!("{}", error.json());

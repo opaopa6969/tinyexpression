@@ -137,6 +137,28 @@ fn depends_on_span(
         .iter()
         .copied()
         .find(|b| name_of(b).as_deref() == calculator_name)?;
+    reference_span(block, depends_on)
+}
+
+/// Where the formula at `formula_index` (document order, as [`formula_info::load`] returns the
+/// formulas) names `depends_on` in its `dependsOn` value. Used by the AOT builder to locate a
+/// dependency cycle (issue #263). `None` when the document does not parse or the formula has
+/// no `dependsOn`.
+pub fn depends_on_reference_span(
+    source: &str,
+    formula_index: usize,
+    depends_on: &str,
+) -> Option<Span> {
+    let document = formula_info::parse_document(source).ok()?;
+    let block = document
+        .blocks
+        .iter()
+        .filter(|b| !b.entries.is_empty())
+        .nth(formula_index)?;
+    reference_span(block, depends_on)
+}
+
+fn reference_span(block: &Block, depends_on: &str) -> Option<Span> {
     let entry = block.entries.iter().rfind(|e| e.key == "dependsOn")?;
     let value = entry.value().unwrap_or_default();
     // `java_split(value, ',')`: find the piece that is `depends_on`, in code points.
