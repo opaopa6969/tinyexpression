@@ -176,7 +176,10 @@ fn every_formula_info_fixture_matches_the_java_loader() {
         first_build = false;
     }
     eprintln!("FormulaInfo documents: {built} built and run, {rejected} rejected at build");
-    assert!(built > 20 && rejected > 20, "{built} built, {rejected} rejected");
+    assert!(
+        built > 20 && rejected > 20,
+        "{built} built, {rejected} rejected"
+    );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -205,12 +208,11 @@ fn cycles_are_rejected_with_their_location_and_requests_are_checked() {
     assert_eq!(error.diagnostics[0]["span"], json!([27, 28]));
     // The rest of the document check: unknown references and formulas that do not build,
     // located in the document.
-    let error = check_document("calculatorName:x\ndependsOn:nowhere\nformula:1\n", &options)
-        .unwrap_err();
+    let error =
+        check_document("calculatorName:x\ndependsOn:nowhere\nformula:1\n", &options).unwrap_err();
     assert_eq!(error.diagnostics[0]["kind"], "unknown_depends_on");
     assert_eq!(error.diagnostics[0]["span"], json!([27, 34]));
-    let error =
-        check_document("calculatorName:x\nformula:\n  1 +\n", &options).unwrap_err();
+    let error = check_document("calculatorName:x\nformula:\n  1 +\n", &options).unwrap_err();
     assert_eq!(error.diagnostics[0]["kind"], "formula");
     assert_eq!(error.diagnostics[0]["javaException"], "ParseException");
     assert!(error.diagnostics[0]["span"].is_array());
@@ -262,7 +264,10 @@ fn cycles_are_rejected_with_their_location_and_requests_are_checked() {
     let (code, text) = run(&[], r#"{"document":"calculatorName:z\nformula:1\n"}"#);
     assert_eq!(code, 4, "{text}");
     assert!(text.contains("\"stage\":\"link\""));
-    let (code, text) = run(&["--jsonl"], "{\"calculators\":[\"b\"]}\n\n{\"calculators\":[\"b\"]}\n");
+    let (code, text) = run(
+        &["--jsonl"],
+        "{\"calculators\":[\"b\"]}\n\n{\"calculators\":[\"b\"]}\n",
+    );
     assert_eq!((code, text.lines().count()), (0, 2), "{text}");
     let (code, _) = run(&["--jsonl"], "{\"calculators\":[\"b\"]}\nnot json\n");
     assert_eq!(code, 2);

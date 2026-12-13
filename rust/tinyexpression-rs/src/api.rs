@@ -158,7 +158,10 @@ pub fn formula_info_json(source: &str, options: &LoaderOptions, run: bool, seed:
     };
     if run {
         let mut external = NoExternals;
-        formulas_json(&all(&formulas), Some((&Context::new(), &mut external, seed)))
+        formulas_json(
+            &all(&formulas),
+            Some((&Context::new(), &mut external, seed)),
+        )
     } else {
         formulas_json(&all(&formulas), None)
     }
@@ -457,8 +460,7 @@ impl DocumentProgram {
             Ok(json) => json,
             Err(e) => return usage(format!("invalid JSON: {e}")),
         };
-        if json.get("document").is_some() && json.str_field("document") != Some(&self.document)
-        {
+        if json.get("document").is_some() && json.str_field("document") != Some(&self.document) {
             return Response::error(
                 EXIT_MAPPING,
                 "link",

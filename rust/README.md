@@ -6,7 +6,7 @@
 |---|---|---|
 | [`tinyexpression-rs`](tinyexpression-rs/README.md) | ubnfc 生成の P4 parser、typed AST、Java 互換の評価器（`runtime`）、FormulaInfo loader、CLI `tinyexpression`。通常依存ゼロ、`#![forbid(unsafe_code)]` | crates.io（owner の token 待ち）＋ GitHub Release の CLI バイナリ |
 | `tinyexpression-ffi` | C ABI（`include/tinyexpression.h`）と wasm32 export。unsafe な境界コードはこちらだけに置く | GitHub Release の `libtinyexpression.{so,a}` ＋ header、`tinyexpression.wasm` |
-| [`tinyexpression-aot`](tinyexpression-aot/README.md) | 信頼された Rust code block の明示許可付き native build。parse / eval とは別の操作 | workspace / CI / GitHub Release binary（crates.io 公開は未対応） |
+| [`tinyexpression-aot`](tinyexpression-aot/README.md) | 信頼された Rust code block と FormulaInfo 文書の明示許可付き native build（[文書の AOT](../docs/formula-info-aot.md)）。parse / eval とは別の操作 | workspace / CI / GitHub Release binary（crates.io 公開は未対応） |
 
 ## Versioning
 

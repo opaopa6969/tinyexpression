@@ -20,7 +20,9 @@ use std::{
 use tinyexpression_aot::{BuildOptions, Builder};
 use tinyexpression_rs::formula_info::LoaderOptions;
 
-const TOOLS: [&str; 8] = ["rustc", "cargo", "rustup", "cc", "gcc", "ld", "javac", "java"];
+const TOOLS: [&str; 8] = [
+    "rustc", "cargo", "rustup", "cc", "gcc", "ld", "javac", "java",
+];
 const DOCUMENT: &str =
     "calculatorName:a\nformula:1 + 2\n---END_OF_PART---\ncalculatorName:b\ndependsOn:a\nformula:3\n";
 
@@ -33,7 +35,10 @@ fn stand_ins(temp: &Temp) -> (PathBuf, PathBuf) {
         let path = bin.join(tool);
         fs::write(
             &path,
-            format!("#!/bin/sh\necho \"{tool} $*\" >> '{}'\nexit 1\n", log.display()),
+            format!(
+                "#!/bin/sh\necho \"{tool} $*\" >> '{}'\nexit 1\n",
+                log.display()
+            ),
         )
         .unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
@@ -91,7 +96,10 @@ fn only_a_permitted_build_starts_the_compiler() {
     assert_eq!(code, 4);
     assert_eq!(value["diagnostics"][0]["code"], "FI002");
     let (code, value) = aot(&bin, &["check-document", "-"], cycle);
-    assert_eq!((code, &value["diagnostics"][0]["code"]), (4, &Value::from("FI002")));
+    assert_eq!(
+        (code, &value["diagnostics"][0]["code"]),
+        (4, &Value::from("FI002"))
+    );
 
     // The source build keeps its own permission (#229).
     let (code, value) = aot(&bin, &["build", "--out", out_arg, "-"], "1 + 2");
@@ -127,7 +135,10 @@ fn a_built_document_program_never_starts_a_compiler() {
     for (arguments, input) in [
         (vec![], "{}"),
         (vec![], ""),
-        (vec!["--jsonl"], "{\"calculators\":[\"a\"]}\n{\"calculators\":[\"b\"]}\n"),
+        (
+            vec!["--jsonl"],
+            "{\"calculators\":[\"a\"]}\n{\"calculators\":[\"b\"]}\n",
+        ),
         (vec!["--describe"], ""),
         (vec![], "not json"),
     ] {

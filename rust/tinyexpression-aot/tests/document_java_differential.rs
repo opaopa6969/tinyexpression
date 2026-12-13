@@ -237,16 +237,19 @@ fn java_differential_corpus_as_one_document_program() {
     let artifact = builder
         .build_document(&document, &options, &temp.0.join("corpus"))
         .unwrap_or_else(|e| panic!("{e}"));
-    let input: String = requests
-        .iter()
-        .map(|(request, _, _)| format!("{request}\n"))
-        .collect();
+    let mut input = String::new();
+    for (request, _, _) in &requests {
+        input.push_str(&request.to_string());
+        input.push('\n');
+    }
     let (_, output) = run_with(&artifact.binary, &["--jsonl"], &input);
     let lines: Vec<&str> = output.lines().collect();
     assert_eq!(lines.len(), requests.len(), "one response per request");
     for ((_, row, java), line) in requests.iter().zip(lines) {
         let response: Value = serde_json::from_str(line).unwrap();
-        let evaluated = response["formulas"].as_array().unwrap_or_else(|| panic!("{line}"));
+        let evaluated = response["formulas"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{line}"));
         assert_eq!(evaluated.len(), 1, "{line}");
         let aot = actual(&evaluated[0]);
         let formula = &formulas[row["f"].as_u64().unwrap() as usize];
@@ -320,6 +323,11 @@ fn java_differential_corpus_as_one_document_program() {
         requests.len(),
         not_representable.len()
     );
-    assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} differences:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
     assert!(requests.len() > 10_000 && rejected_rows > 100);
 }

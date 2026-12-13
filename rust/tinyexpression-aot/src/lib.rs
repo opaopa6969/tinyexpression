@@ -223,7 +223,10 @@ impl Builder {
             ("runtimeSha256", json!(runtime_id)),
             ("runtimeVersion", json!(tinyexpression_rs::api::VERSION)),
             ("ubnfcCommit", json!(tinyexpression_rs::api::UBNFC_COMMIT)),
-            ("grammarSha256", json!(tinyexpression_rs::api::GRAMMAR_SHA256)),
+            (
+                "grammarSha256",
+                json!(tinyexpression_rs::api::GRAMMAR_SHA256),
+            ),
             ("builderVersion", json!(env!("CARGO_PKG_VERSION"))),
             (
                 "builderSourceSha256",
@@ -411,7 +414,10 @@ fn source_main(
     let mut wrapper_spans = vec![];
     for (i, block) in blocks.iter().enumerate() {
         let start = generated.len();
-        generated.push_str(&format!("CompiledBlock {{ identifier: {:?}, body: {:?}, register: block_{i}::register }},\n", block.identifier, block.body));
+        generated.push_str(&format!(
+            "CompiledBlock {{ identifier: {:?}, body: {:?}, register: block_{i}::register }},\n",
+            block.identifier, block.body
+        ));
         wrapper_spans.push((start, generated.len(), block.name_span));
     }
     generated.push_str("] ;\nlet mut linked = match LinkedCode::new(SOURCE, &declarations) {\nOk(v)=>v, Err(e)=>{println!(\"{}\", e.canonical_json());std::process::exit(4)}};\n");

@@ -15,7 +15,9 @@ use std::{
     process::{Command, Stdio},
 };
 
-const TOOLS: [&str; 8] = ["rustc", "cargo", "rustup", "cc", "gcc", "ld", "javac", "java"];
+const TOOLS: [&str; 8] = [
+    "rustc", "cargo", "rustup", "cc", "gcc", "ld", "javac", "java",
+];
 
 struct Temp(PathBuf);
 impl Drop for Temp {
@@ -41,12 +43,16 @@ fn no_command_of_the_cli_starts_a_compiler() {
         let path = bin.join(tool);
         fs::write(
             &path,
-            format!("#!/bin/sh\necho \"{tool} $*\" >> '{}'\nexit 1\n", log.display()),
+            format!(
+                "#!/bin/sh\necho \"{tool} $*\" >> '{}'\nexit 1\n",
+                log.display()
+            ),
         )
         .unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let rust_block = "```rust:Demo\npub fn f() {}\n```\nimport Demo#f as f; external returning as number f()";
+    let rust_block =
+        "```rust:Demo\npub fn f() {}\n```\nimport Demo#f as f; external returning as number f()";
     let java_block = "```java:Check\npublic class Check{}\n```\nimport Check#check as check;\nexternal returning as boolean check('1')";
     let document = format!(
         "calculatorName:a\nformula:1 + 2\n---END_OF_PART---\ncalculatorName:b\ndependsOn:a\nformula:\n{java_block}\n---END_OF_PART---\ncalculatorName:c\nformula:\n{rust_block}\n"
@@ -61,7 +67,10 @@ fn no_command_of_the_cli_starts_a_compiler() {
         (vec!["eval", "--trace"], "1 + 2".into()),
         (vec!["load"], document.clone()),
         (vec!["run"], document.clone()),
-        (vec!["run"], document.replace("calculatorName:c", "calculatorName:a")),
+        (
+            vec!["run"],
+            document.replace("calculatorName:c", "calculatorName:a"),
+        ),
         (
             vec!["eval-context"],
             format!("{{\"formula\":{}}}", json(rust_block)),

@@ -134,6 +134,7 @@ full-spec 全体の完了ではない。本文は typed AST に保持され、�
 Rust ブロックを拒否する（[#234](https://github.com/opaopa6969/tinyexpression/issues/234)）。
 本文中に三連 backtick がある場合は [4 個以上の長い fence](code-block-source-contract.md#長い-fence-による本文内-backtick-の保持)
 を使う。従来の三連構文の受理は変更しない。専用 JSON entry point は eval-context で、
-FormulaInfo 全体の AOT、AOT binary の DAP / LSP 統合、DSL 全式の機械語生成は含まない。
+AOT binary の DAP / LSP 統合、DSL 全式の機械語生成は含まない。FormulaInfo 文書全体を一つの
+実行ファイルにする build（#263 の段 1）は [FormulaInfo 文書の AOT](formula-info-aot.md) を参照。
 通常の Java API・C ABI・wasm API へ compiler 起動を足さない。
 build tool の crates.io 公開は行わず、当面は workspace / CI / release binary として配布する。
