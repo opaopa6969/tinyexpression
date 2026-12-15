@@ -59,6 +59,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   an entry is used only when its recorded SHA-256 matches (#265).
 
 ### Changed
+- **Breaking: `org.unlaxer.compiler` is now `org.unlaxer.tinyexpression.compiler`** (#227). The 14 classes
+  (`ByteArrayJavaFileObject`, `ClassAndByteCode`, `ClassName`, `CompileContext`, `CompileError`,
+  `CustomClassloaderJavaFileManager`, `CustomJavaFileObject`, `InstanceAndByteCode`,
+  `JavaFileManagerContext`, `MemoryClassLoader`, `MemoryJavaFileManager`, `MemoryJavaFileObjectForClass`,
+  `MemoryJavaFileObjectForJava`, `PackageInternalsFinder`) had the same FQCN as the classes of the separate
+  artifact `org.unlaxer:unlaxer-runtime-compiler` but different content, so a consumer of both got whichever
+  came first on its classpath. Names, members and behaviour are unchanged; only the package moved.
+  - **Migration:** replace `import org.unlaxer.compiler.X;` with
+    `import org.unlaxer.tinyexpression.compiler.X;` (also in fully qualified names, e.g.
+    `catch (org.unlaxer.compiler.CompileError e)`) and recompile. No dependency has to be added.
+    `Calculator.instanceAndByteCodeList()`, `CalculationResult`, `TinyExpressionsExecutor` and
+    `FormulaInfoParser` return or throw the moved types, so code that names those types needs the new import too.
+  - If you use `unlaxer-runtime-compiler` itself, keep `org.unlaxer.compiler` and declare that artifact; both
+    can now be on one classpath. Its 1.1.0 is not a drop-in replacement for the moved classes:
+    `CompileContext.compile` returns `org.unlaxer.compiler.internal.Try` instead of `org.unlaxer.util.Try`,
+    and classes in a jar without directory entries are not found when compiling.
 - The production ubnfc parsers (Java `p4/ubnfc/generated`, Rust `tinyexpression-rs/src/generated/ubnfc`,
   and the FormulaInfo and Java body parsers generated with them) are generated from the P4 source grammar
   as written (#249): ubnfc `4a77ba86` reads `pkg:std/layout` from the grammar's lock and cache and lowers
@@ -76,6 +92,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   check can now run anywhere with `UBNFC_DIR` pointing at a checkout.
 
 ### Removed
+- **Breaking:** classes outside `org.unlaxer.tinyexpression` that nothing in this repository used (#227):
+  `org.unlaxer.ast.{ASTCombinator,ASTNodeMapping,ASTNodeMappings,NodeOccurs,OperatorOperandGrop}`,
+  `org.unlaxer.parser.combinator.BasicCombinator` and
+  `org.unlaxer.util.{TypeNode,TypeCapturePlus,CloseableClassLoader}`.
+  - **Migration:** there is no replacement; copy the source from the 2.1.0 sources jar (MIT) into your own
+    package if you used one. The other `org.unlaxer.ast` / `org.unlaxer.parser.combinator` classes come from
+    `unlaxer-common` and are unaffected.
 - **`tinyExpression-jdk17` is discontinued** (owner decision); 2.0.1 is its last release. The
   `tinyexpression-jdk17/` module, its CI job (JDK 17 full tests, class major 61, no release-21 unlaxer)
   and its deploy in `scripts/release-central.sh` / the Release Central workflow are removed.
