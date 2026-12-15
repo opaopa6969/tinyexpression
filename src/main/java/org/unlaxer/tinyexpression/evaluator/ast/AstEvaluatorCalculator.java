@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import org.unlaxer.Token;
-import org.unlaxer.compiler.InstanceAndByteCode;
+import org.unlaxer.tinyexpression.compiler.InstanceAndByteCode;
 import org.unlaxer.parser.ParseException;
 import org.unlaxer.parser.Parser;
 import org.unlaxer.tinyexpression.CalculationContext;

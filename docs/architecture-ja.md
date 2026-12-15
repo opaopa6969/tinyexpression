@@ -159,9 +159,9 @@ Calculator.apply(CalculationContext)
 
 主要クラス:
 
-- `org.unlaxer.compiler.MemoryClassLoader`
-- `org.unlaxer.compiler.MemoryJavaFileManager`
-- `org.unlaxer.compiler.CompileContext`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryJavaFileManager`
+- `org.unlaxer.tinyexpression.compiler.CompileContext`
 
 `CompileContext` は surefire 実行や module 分離下でも動的 `javac` が
 `CalculationContext` / `TokenBaseCalculator` を見失わないよう classpath を補強します。

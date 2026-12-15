@@ -21,12 +21,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.unlaxer.Name;
 import org.unlaxer.Token;
-import org.unlaxer.compiler.ClassAndByteCode;
-import org.unlaxer.compiler.ClassName;
-import org.unlaxer.compiler.CompileContext;
-import org.unlaxer.compiler.CompileError;
-import org.unlaxer.compiler.InstanceAndByteCode;
-import org.unlaxer.compiler.JavaFileManagerContext;
+import org.unlaxer.tinyexpression.compiler.ClassAndByteCode;
+import org.unlaxer.tinyexpression.compiler.ClassName;
+import org.unlaxer.tinyexpression.compiler.CompileContext;
+import org.unlaxer.tinyexpression.compiler.CompileError;
+import org.unlaxer.tinyexpression.compiler.InstanceAndByteCode;
+import org.unlaxer.tinyexpression.compiler.JavaFileManagerContext;
 import org.unlaxer.listener.TransactionListener;
 import org.unlaxer.parser.Parser;
 import org.unlaxer.parser.elementary.SchemeAndIdentifier;
@@ -316,7 +316,7 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
           .map(cb -> cb.schemeAndIdentifier.idenitifier)
           .toList();
       if (!javaBlockNames.isEmpty()) {
-        throw new org.unlaxer.compiler.CompileError(
+        throw new org.unlaxer.tinyexpression.compiler.CompileError(
             "Java code block execution is disabled (JavaCodeBlockPolicy). "
                 + "Formula contains Java code block(s): " + javaBlockNames
                 + ". Call JavaCodeBlockPolicy.setEnabled(true) to opt in.");

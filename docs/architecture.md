@@ -169,9 +169,9 @@ Calculator.apply(CalculationContext)
 
 Key classes:
 
-- `org.unlaxer.compiler.MemoryClassLoader`
-- `org.unlaxer.compiler.MemoryJavaFileManager`
-- `org.unlaxer.compiler.CompileContext`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryJavaFileManager`
+- `org.unlaxer.tinyexpression.compiler.CompileContext`
 
 `CompileContext` also hardens dynamic `javac` classpath resolution so surefire and module-separated runs
 can still resolve `CalculationContext` and `TokenBaseCalculator`.

@@ -1,4 +1,4 @@
-package org.unlaxer.compiler;
+package org.unlaxer.tinyexpression.compiler;
 
 import java.io.File;
 import java.io.IOException;

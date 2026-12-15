@@ -1,4 +1,4 @@
-package org.unlaxer.compiler;
+package org.unlaxer.tinyexpression.compiler;
 
 import org.unlaxer.tinyexpression.evaluator.javacode.InstanceAndClassNameAndByteCode;
 

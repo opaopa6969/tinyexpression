@@ -98,6 +98,6 @@ Every document that mentions Java code blocks must include this warning:
 ## Related
 
 - [docs/language-guide.md — Java Code Blocks](../language-guide.md#java-code-blocks)
-- `org.unlaxer.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
 - `org.unlaxer.tinyexpression.parser.javalang.TripleBackTickParser`
 - `org.unlaxer.tinyexpression.parser.javalang.CodeParser`

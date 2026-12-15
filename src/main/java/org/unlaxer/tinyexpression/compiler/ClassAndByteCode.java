@@ -1,4 +1,4 @@
-package org.unlaxer.compiler;
+package org.unlaxer.tinyexpression.compiler;
 
 public class ClassAndByteCode{
   public final Class<?> clazz;

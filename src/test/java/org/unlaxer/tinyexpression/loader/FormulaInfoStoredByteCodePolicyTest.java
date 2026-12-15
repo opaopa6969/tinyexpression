@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
-import org.unlaxer.compiler.CompileError;
+import org.unlaxer.tinyexpression.compiler.CompileError;
 import org.unlaxer.tinyexpression.CalculationContext;
 import org.unlaxer.tinyexpression.loader.model.FormulaInfo;
 import org.unlaxer.tinyexpression.loader.model.FormulaInfoList;

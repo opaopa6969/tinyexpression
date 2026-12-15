@@ -585,7 +585,7 @@ if(external returning as boolean checkDigits($input)){1}else{0}
 - `org.unlaxer.tinyexpression.parser.javalang.CodeParser`
 - `org.unlaxer.tinyexpression.parser.javalang.CodeStartParser`
 - `org.unlaxer.tinyexpression.parser.javalang.CodeEndParser`
-- `org.unlaxer.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
 
 ### 2.15 コメント
 
@@ -820,9 +820,9 @@ flowchart TD
 
 **関連クラス**:
 
-- `org.unlaxer.compiler.MemoryClassLoader`
-- `org.unlaxer.compiler.MemoryJavaFileManager`
-- `org.unlaxer.compiler.CompileContext`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryJavaFileManager`
+- `org.unlaxer.tinyexpression.compiler.CompileContext`
 
 ### 4.6 ランタイムマーカー
 
@@ -2128,7 +2128,7 @@ org.unlaxer.tinyexpression
     └── runtime/
         └── ExecutionBackend.java
 
-org.unlaxer.compiler
+org.unlaxer.tinyexpression.compiler
     ├── MemoryClassLoader.java
     ├── MemoryJavaFileManager.java
     └── CompileContext.java

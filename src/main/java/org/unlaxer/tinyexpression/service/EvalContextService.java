@@ -18,10 +18,10 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
-import org.unlaxer.compiler.ClassAndByteCode;
-import org.unlaxer.compiler.ClassName;
-import org.unlaxer.compiler.CompileContext;
-import org.unlaxer.compiler.JavaFileManagerContext;
+import org.unlaxer.tinyexpression.compiler.ClassAndByteCode;
+import org.unlaxer.tinyexpression.compiler.ClassName;
+import org.unlaxer.tinyexpression.compiler.CompileContext;
+import org.unlaxer.tinyexpression.compiler.JavaFileManagerContext;
 import org.unlaxer.parser.ParseException;
 import org.unlaxer.tinyexpression.CalculationContext;
 import org.unlaxer.tinyexpression.Calculator;
