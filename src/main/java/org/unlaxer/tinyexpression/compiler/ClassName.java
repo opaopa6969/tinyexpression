@@ -1,4 +1,4 @@
-package org.unlaxer.compiler;
+package org.unlaxer.tinyexpression.compiler;
 
 public class ClassName {
   final String fullName;

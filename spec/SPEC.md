@@ -115,7 +115,7 @@ graph TB
 | インタフェース / クラス | 役割 |
 |----------------------|------|
 | `org.unlaxer.parser.Parser` | ルートパーサーインタフェース |
-| `org.unlaxer.parser.combinator.BasicCombinator` | コンビネータプリミティブ（`seq`, `choice`, `zeroOrMore` 等） |
+| `org.unlaxer.parser.combinator.*` | `unlaxer-common` のコンビネータプリミティブ（`Chain`, `Choice`, `ZeroOrMore` 等） |
 | `org.unlaxer.parser.AbstractParser` | 具体パーサーの基底クラス |
 | `org.unlaxer.tinyexpression.parser.*` | TinyExpression 固有のパーサー実装群 |
 
@@ -585,7 +585,7 @@ if(external returning as boolean checkDigits($input)){1}else{0}
 - `org.unlaxer.tinyexpression.parser.javalang.CodeParser`
 - `org.unlaxer.tinyexpression.parser.javalang.CodeStartParser`
 - `org.unlaxer.tinyexpression.parser.javalang.CodeEndParser`
-- `org.unlaxer.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
 
 ### 2.15 コメント
 
@@ -820,9 +820,9 @@ flowchart TD
 
 **関連クラス**:
 
-- `org.unlaxer.compiler.MemoryClassLoader`
-- `org.unlaxer.compiler.MemoryJavaFileManager`
-- `org.unlaxer.compiler.CompileContext`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryJavaFileManager`
+- `org.unlaxer.tinyexpression.compiler.CompileContext`
 
 ### 4.6 ランタイムマーカー
 
@@ -1593,7 +1593,7 @@ unlaxer-common はレガシーパーサースタックのランタイムライ�
 | 機能 | unlaxer-common での提供 | TinyExpression での使用 |
 |------|----------------------|------------------------|
 | パーサーコンビネータ API | `org.unlaxer.parser.Parser` | `TinyExpressionParser` 等の基底 |
-| コンビネータプリミティブ | `BasicCombinator` (`seq`, `choice`, `zeroOrMore` 等) | 各パーサーの実装 |
+| コンビネータプリミティブ | `org.unlaxer.parser.combinator.*` (`Chain`, `Choice`, `ZeroOrMore` 等) | 各パーサーの実装 |
 | ParseTree ノード | `TokenNode`, `Token` | AST 評価の入力 |
 | `NoneChildCollectingParser` | v3.0.2 で移行済み API | v1.4.10 で対応 |
 
@@ -2128,7 +2128,7 @@ org.unlaxer.tinyexpression
     └── runtime/
         └── ExecutionBackend.java
 
-org.unlaxer.compiler
+org.unlaxer.tinyexpression.compiler
     ├── MemoryClassLoader.java
     ├── MemoryJavaFileManager.java
     └── CompileContext.java

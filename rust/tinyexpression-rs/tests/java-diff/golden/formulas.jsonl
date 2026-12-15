@@ -1,5 +1,5 @@
 {"text": "true", "origin": "src/test/java/org/unlaxer/ParserTestBase.java"}
-{"text": "0123", "origin": "src/test/java/org/unlaxer/compiler/MemoryClassLoaderTest.java"}
+{"text": "0123", "origin": "src/test/java/org/unlaxer/tinyexpression/compiler/MemoryClassLoaderTest.java"}
 {"text": "1", "origin": "src/test/java/org/unlaxer/tinyexpression/BackTrackingStressTest.java"}
 {"text": "+1", "origin": "src/test/java/org/unlaxer/tinyexpression/BackendSpeedBenchmarkTest.java"}
 {"text": "0", "origin": "src/test/java/org/unlaxer/tinyexpression/CalculatorImplTest.java"}

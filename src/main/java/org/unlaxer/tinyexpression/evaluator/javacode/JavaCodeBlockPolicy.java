@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * </pre>
  *
  * <p>When disabled, formulas that contain a Java code block are rejected with a
- * {@link org.unlaxer.compiler.CompileError} so that callers are aware that part of
+ * {@link org.unlaxer.tinyexpression.compiler.CompileError} so that callers are aware that part of
  * their formula was not evaluated.  The rest of the formula evaluation
  * (arithmetic, variables, if/match, etc.) is unaffected only when no code block is present.
  *
@@ -47,7 +47,7 @@ public final class JavaCodeBlockPolicy {
    * to be compiled and executed at runtime. Only do this when formula sources are trusted.
    *
    * <p>The default value is {@code false} (secure by default). Formulas containing a
-   * Java code block will be rejected with a {@link org.unlaxer.compiler.CompileError}
+   * Java code block will be rejected with a {@link org.unlaxer.tinyexpression.compiler.CompileError}
    * until this flag is explicitly set to {@code true}.
    *
    * @param enabled {@code true} to allow code block execution (explicit opt-in),

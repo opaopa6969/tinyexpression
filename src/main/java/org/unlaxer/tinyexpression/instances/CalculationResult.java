@@ -3,7 +3,7 @@ package org.unlaxer.tinyexpression.instances;
 import java.util.Optional;
 
 import org.jetbrains.annotations.Nullable;
-import org.unlaxer.compiler.CompileError;
+import org.unlaxer.tinyexpression.compiler.CompileError;
 import org.unlaxer.tinyexpression.Calculator;
 
 public class CalculationResult{

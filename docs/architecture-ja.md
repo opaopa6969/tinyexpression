@@ -41,7 +41,7 @@ flowchart TD
 | インタフェース / クラス | 役割 |
 |-----------------------|------|
 | `org.unlaxer.parser.Parser` | パーサーのルートインタフェース |
-| `org.unlaxer.parser.combinator.BasicCombinator` | コンビネータプリミティブ（`seq`, `choice`, `zeroOrMore` 等） |
+| `org.unlaxer.parser.combinator.*` | `unlaxer-common` のコンビネータプリミティブ（`Chain`, `Choice`, `ZeroOrMore` 等） |
 | `org.unlaxer.parser.AbstractParser` | 具象パーサーの基底クラス |
 | `org.unlaxer.tinyexpression.parser.*` | TinyExpression 固有のパーサー群 |
 
@@ -73,7 +73,8 @@ strict match診断はparse結果が所有する不変な `P4SourceText` を利�
 
 ## AST 層
 
-レガシースタックは `ASTCombinator` / `ASTNodeMapping` アノテーションでパースツリー構造を記述します。
+レガシースタックは専用の AST ノード型を持たず、`OperatorOperandTreeCreator` がパース結果（`Token` の木）を
+演算子・被演算子の `Token` の木に組み替えます。
 
 P4 スタックは **sealed interface レコード** を出力します:
 
@@ -159,9 +160,9 @@ Calculator.apply(CalculationContext)
 
 主要クラス:
 
-- `org.unlaxer.compiler.MemoryClassLoader`
-- `org.unlaxer.compiler.MemoryJavaFileManager`
-- `org.unlaxer.compiler.CompileContext`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryJavaFileManager`
+- `org.unlaxer.tinyexpression.compiler.CompileContext`
 
 `CompileContext` は surefire 実行や module 分離下でも動的 `javac` が
 `CalculationContext` / `TokenBaseCalculator` を見失わないよう classpath を補強します。

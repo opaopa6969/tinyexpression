@@ -41,7 +41,7 @@ Key interfaces:
 | Interface / Class | Role |
 |-------------------|------|
 | `org.unlaxer.parser.Parser` | Root parser interface |
-| `org.unlaxer.parser.combinator.BasicCombinator` | Combinator primitives (`seq`, `choice`, `zeroOrMore`, etc.) |
+| `org.unlaxer.parser.combinator.*` | Combinator primitives from `unlaxer-common` (`Chain`, `Choice`, `ZeroOrMore`, etc.) |
 | `org.unlaxer.parser.AbstractParser` | Base class for concrete parsers |
 | `org.unlaxer.tinyexpression.parser.*` | TinyExpression-specific parser implementations |
 
@@ -84,7 +84,8 @@ The current grammar covers CodeBlock, boolean equality, string dot methods, slic
 
 ## AST Layer
 
-The legacy stack uses `ASTCombinator` / `ASTNodeMapping` annotations to describe parse tree structure.
+The legacy stack has no separate AST node types: `OperatorOperandTreeCreator` reduces the parse result
+(`Token` tree) to an operator/operand `Token` tree.
 
 The P4 stack emits **sealed interface records**:
 
@@ -169,9 +170,9 @@ Calculator.apply(CalculationContext)
 
 Key classes:
 
-- `org.unlaxer.compiler.MemoryClassLoader`
-- `org.unlaxer.compiler.MemoryJavaFileManager`
-- `org.unlaxer.compiler.CompileContext`
+- `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
+- `org.unlaxer.tinyexpression.compiler.MemoryJavaFileManager`
+- `org.unlaxer.tinyexpression.compiler.CompileContext`
 
 `CompileContext` also hardens dynamic `javac` classpath resolution so surefire and module-separated runs
 can still resolve `CalculationContext` and `TokenBaseCalculator`.

@@ -14,7 +14,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.Nullable;
-import org.unlaxer.compiler.InstanceAndByteCode;
+import org.unlaxer.tinyexpression.compiler.InstanceAndByteCode;
 import org.unlaxer.tinyexpression.Calculator;
 import org.unlaxer.tinyexpression.Source;
 import org.unlaxer.tinyexpression.evaluator.ast.AstEvaluatorCalculator;

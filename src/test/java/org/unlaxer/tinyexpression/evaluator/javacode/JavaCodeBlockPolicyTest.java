@@ -31,7 +31,7 @@ public class JavaCodeBlockPolicyTest {
     var types = new SpecifiedExpressionTypes(ExpressionTypes._float, ExpressionTypes._float);
     var loader = Thread.currentThread().getContextClassLoader();
     var creator = CalculatorCreatorRegistry.javaCodeCreator();
-    var denied = org.junit.Assert.assertThrows(org.unlaxer.compiler.CompileError.class,
+    var denied = org.junit.Assert.assertThrows(org.unlaxer.tinyexpression.compiler.CompileError.class,
         () -> creator.create(new Source(formula), "LongFenceDenied", types, loader));
     assertTrue(denied.getMessage(), denied.getMessage().contains("JavaCodeBlockPolicy"));
     JavaCodeBlockPolicy.setEnabled(true);
@@ -133,7 +133,7 @@ public class JavaCodeBlockPolicyTest {
       CalculatorCreatorRegistry.javaCodeCreator()
           .create(new Source(formula), "PolicyTest_disabled", types, cl);
       fail("Expected CompileError when Java code block policy is disabled");
-    } catch (org.unlaxer.compiler.CompileError e) {
+    } catch (org.unlaxer.tinyexpression.compiler.CompileError e) {
       assertTrue("Error message should mention JavaCodeBlockPolicy",
           e.getMessage() != null && e.getMessage().contains("JavaCodeBlockPolicy"));
     }

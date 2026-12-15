@@ -103,7 +103,7 @@ grammar から precedence list を生成すれば facade 側のテーブルは�
 ### References
 
 - `src/main/java/org/unlaxer/tinyexpression/p4/P4PreferredAstMapper.java`
-- `src/main/java/org/unlaxer/compiler/CompileContext.java`
+- `src/main/java/org/unlaxer/tinyexpression/compiler/CompileContext.java`
 - `src/main/java/org/unlaxer/tinyexpression/evaluator/ast/P4TypedAstEvaluator.java`
 - `docs/TINYEXPRESSION-P4-UPGRADE-FOLLOWUP-ISSUE-2026-04-24.md`
 

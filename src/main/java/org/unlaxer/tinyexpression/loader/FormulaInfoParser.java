@@ -12,7 +12,7 @@ import org.unlaxer.Tag;
 import org.unlaxer.Token;
 import org.unlaxer.TokenPredicators;
 import org.unlaxer.TypedToken;
-import org.unlaxer.compiler.CompileError;
+import org.unlaxer.tinyexpression.compiler.CompileError;
 import org.unlaxer.parser.Parser;
 import org.unlaxer.parser.combinator.LazyOneOrMore;
 import org.unlaxer.tinyexpression.Calculator;
