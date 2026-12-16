@@ -531,7 +531,7 @@ dependencies = [
 
 [[package]]
 name = "tinyexpression-aot"
-version = "2.0.0"
+version = "3.0.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -540,14 +540,14 @@ dependencies = [
 
 [[package]]
 name = "tinyexpression-ffi"
-version = "2.0.0"
+version = "3.0.0"
 dependencies = [
  "tinyexpression-rs",
 ]
 
 [[package]]
 name = "tinyexpression-rs"
-version = "2.0.0"
+version = "3.0.0"
 dependencies = [
  "criterion",
 ]

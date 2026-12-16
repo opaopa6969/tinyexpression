@@ -11,8 +11,8 @@
 ## Versioning
 
 - **Rust 版は Java 版と同じ version 番号を使う**（owner 決定、issue #181）。`rust/Cargo.toml` の
-  `[workspace.package] version` が唯一の定義で、各 crate がこれを継承する。現在 `2.0.0`
-  （Java `org.unlaxer:tinyExpression:2.0.0` と同じ言語仕様・同じ P4 文法）。
+  `[workspace.package] version` が唯一の定義で、各 crate がこれを継承する。現在 `3.0.0`
+  （Java `org.unlaxer:tinyExpression:3.0.0` と同じ言語仕様・同じ P4 文法）。
 - Java と Rust は同じ tag `v<version>` から出す。Java が patch だけ出す場合も Rust は同じ番号へ
   追随してよい（変更が無くても番号は揃える）。片側だけの破壊的変更で major を分けることはしない。
 - `tinyexpression --version` と `te_version()` は crate version と vendored parser の ubnfc commit

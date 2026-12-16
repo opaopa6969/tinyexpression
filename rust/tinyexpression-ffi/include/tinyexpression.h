@@ -61,7 +61,7 @@ int32_t te_formula_info_context(const uint8_t *source, size_t len, char **out);
  * not be built. The value is the one te_eval_context returns. */
 int32_t te_eval_trace(const uint8_t *source, size_t len, char **out);
 
-/* {"name":"tinyexpression","version":"2.0.0","ubnfc":"<commit>","abi":1}; free with te_free */
+/* {"name":"tinyexpression","version":"3.0.0","ubnfc":"<commit>","abi":1}; free with te_free */
 char *te_version(void);
 /* Releases a JSON document returned above. NULL is ignored. */
 void te_free(char *json);
