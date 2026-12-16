@@ -46,6 +46,10 @@ jobs:
         run: |
           cargo build --release --locked --manifest-path rust/Cargo.toml -p tinyexpression-rs -p tinyexpression-ffi -p tinyexpression-aot
           bash rust/tinyexpression-ffi/tests/c/run.sh release
+      # The runner's default node is v12; node-smoke.mjs needs a current Node, as in ci.yml.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - name: Build wasm32 module
         run: |
           cargo build --profile release-small --locked --manifest-path rust/Cargo.toml --target wasm32-unknown-unknown -p tinyexpression-ffi
