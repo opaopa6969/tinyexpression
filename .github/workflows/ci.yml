@@ -134,8 +134,8 @@ jobs:
           echo "MAVEN_REPO=$task_maven_repo" >> "$GITHUB_ENV"
       - name: Set up Rust 1.85 for the production facade comparison
         run: bash .github/scripts/setup-rust.sh 1.85.0
-      # Declarative lexical modules require the pinned 3.3.0-SNAPSHOT generator;
-      # published 3.1.1 cannot read this grammar. Build into the job-local repository.
+      # Declarative lexical modules need unlaxer 3.3.0 or later (published 3.1.1 cannot read this
+      # grammar). 3.3.0 is on Central, so this installs only when pom.xml names an unpublished version.
       - name: Install unlaxer from source if it is not on Maven Central yet
         run: bash scripts/ci/install-unlaxer-if-unpublished.sh
         env:

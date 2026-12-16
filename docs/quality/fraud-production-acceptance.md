@@ -123,8 +123,8 @@ preserves `fraud-production-acceptance` raw reports, input/source/JAR hashes, pr
 metadata and verdict. The existing Java Surefire artifact remains separate. CI evidence remains
 shared-host verification with `measurement_eligible:false`.
 
-This job's dependency route is **Tiny's declared Maven version**, currently `3.3.0-SNAPSHOT`,
-not the locally tested candidate `3.3.0`. Its existing installer builds the fixed
+This job's dependency route is **Tiny's declared Maven version**, currently the Maven Central release
+`3.3.0` (since tinyexpression 3.0.0; before that `3.3.0-SNAPSHOT`). Its existing installer builds the fixed
 `.github/unlaxer-source-pin` (`fc75fe1e25e538d47908f05ea2039f585aef696e`) into an empty job-local
 Maven repository when that version is unavailable on Central. The installer's optional
 `UNLAXER_PROVENANCE_FILE` records the actual checked-out commit after successful installation.
