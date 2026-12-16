@@ -50,7 +50,7 @@ Note: tests/runtime use reflective access and require `add-opens` options (confi
 <dependency>
   <groupId>org.unlaxer</groupId>
   <artifactId>tinyExpression</artifactId>
-  <version>2.1.0</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 

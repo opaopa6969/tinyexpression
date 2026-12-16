@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-16
+
+Major version because of the breaking package move and removals in #227 (see Changed / Removed for the
+migration). Java and Rust share the version: `org.unlaxer:tinyExpression:3.0.0` and `tinyexpression-rs 3.0.0`.
+
+### Dependencies
+- Built and tested against the Maven Central release `org.unlaxer:unlaxer-common` / `unlaxer-dsl` **3.3.0**
+  (master had pointed at `3.3.0-SNAPSHOT` since the declarative P4 lexical modules; the CI source pin is an
+  ancestor of `v3.3.0`). No new third-party dependency.
+
 ### Security
 - MCP server (#95): listens on `127.0.0.1` by default; `TINYEXPR_BIND` (e.g. `0.0.0.0`) opts in to other
   interfaces. With `TINYEXPR_AUTH_TOKEN` set, `/mcp` requires `Authorization: Bearer <token>` (401

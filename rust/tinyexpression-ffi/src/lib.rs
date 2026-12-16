@@ -148,7 +148,7 @@ pub unsafe extern "C" fn te_formula_info_context(
     })
 }
 
-/// `{"name":"tinyexpression","version":"2.0.0","ubnfc":"<commit>","abi":1}`, released with
+/// `{"name":"tinyexpression","version":"3.0.0","ubnfc":"<commit>","abi":1}`, released with
 /// [`te_free`].
 #[no_mangle]
 pub extern "C" fn te_version() -> *mut c_char {
@@ -261,7 +261,7 @@ mod tests {
             .unwrap()
             .to_owned();
         unsafe { te_free(version) };
-        assert!(json.contains("\"version\":\"2.0.0\""));
+        assert!(json.contains("\"version\":\"3.0.0\""));
         assert!(json.contains(api::UBNFC_COMMIT));
         assert!(json.ends_with(",\"abi\":1}"));
     }
