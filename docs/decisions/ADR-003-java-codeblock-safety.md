@@ -64,6 +64,23 @@ Every document that mentions Java code blocks must include this warning:
 
 > **Warning**: Java code blocks compile and execute arbitrary code on the JVM. Only use this feature when formula authors are fully trusted. Do not expose this capability to untrusted users.
 
+### Execution from the VSIX playground (issue #217)
+
+The playground webview of the VS Code extension can evaluate with the real Java evaluator. This is a second
+path to the same capability, with the same default:
+
+- **Opt-in**: the user setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks`, off by default. Its scope is
+  `application`, so a workspace cannot turn it on, and it has no effect in an untrusted workspace. While it is
+  off, the extension starts no Java process for the playground and refuses evaluation requests; the playground
+  evaluates with wasm and the external stub values.
+- **A decision per formula**: every opened document starts on wasm. After the user selects Java, a formula with
+  code blocks runs only when the user presses "Java で実行" — not on every edit. The FormulaInfo table runs on
+  its own button, as before.
+- **A process of its own**: `PlaygroundEvalMain` runs `EvalContextService`, separate from the language server and
+  the debug adapter. It refuses to start without `--allow-java-code-blocks`. An evaluation is limited to 10
+  seconds; after a timeout the process ends, so an endless code block does not keep running.
+- This is isolation from the editor, **not a sandbox**: a code block runs with the permissions of the user.
+
 ---
 
 ## Consequences

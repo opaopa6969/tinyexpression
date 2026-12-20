@@ -180,10 +180,10 @@ export function codeBlockHoverContent(block, externals = []) {
   return {
     title: `\`\`\`${block.scheme}:${block.className}`,
     rows: [
-      ['', 'この Java クラスは playground では実行されません（ブラウザの wasm に JVM は無く、コンパイルもしません）。'],
+      ['', 'この Java クラスは wasm の評価では実行されません（ブラウザの wasm に JVM は無く、コンパイルもしません）。'],
       ['代用', `このクラスへの external 呼び出しは、CalculationContext の「external（仮の値）」の値で代用されます。`],
       ['仮の値', stubText],
-      ['本物の実行', 'VS Code 拡張（VSIX）で、launch 設定に allowJavaCodeBlocks: true を明示したときだけ（既定 off）。'],
+      ['本物の実行', 'VS Code 拡張（VSIX）で、launch 設定に allowJavaCodeBlocks: true を明示したときだけ（既定 off）。VSIX 内の playground では、ユーザー設定 tinyExpressionP4Lsp.playground.allowJavaCodeBlocks を有効にすると評価先に Java を選べます。'],
       ['', { links: [
         { text: 'ADR-003（安全性）', href: ADR_003_URL },
         { text: 'code-server（要ログイン）', href: CODE_SERVER_URL },

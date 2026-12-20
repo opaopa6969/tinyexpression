@@ -61,8 +61,8 @@
       </div>
       <div data-tour="java-code-block">
       <h3 id="h-externals" title="external invocations (and ```java code-block classes) answered by constant stub values">external（仮の値）</h3>
-      <p class="muted small">playground は Java を実行しません。<code>external</code> 呼び出しと <code>```java:クラス名</code> のコードブロックのクラスは、ここに入れた仮の値（定数）で代用します。
-        本物の実行は VS Code 拡張（VSIX、launch 設定で <code>allowJavaCodeBlocks: true</code>、<a href="https://github.com/opaopa6969/tinyexpression/blob/master/docs/decisions/ADR-003-java-codeblock-safety.md" target="_blank" rel="noopener" data-external>ADR-003</a>）か
+      <p class="muted small">wasm の評価は Java を実行しません。<code>external</code> 呼び出しと <code>```java:クラス名</code> のコードブロックのクラスは、ここに入れた仮の値（定数）で代用します。
+        本物の実行は VS Code 拡張（VSIX、launch 設定で <code>allowJavaCodeBlocks: true</code>、VSIX 内の playground ではユーザー設定 <code>tinyExpressionP4Lsp.playground.allowJavaCodeBlocks</code>、<a href="https://github.com/opaopa6969/tinyexpression/blob/master/docs/decisions/ADR-003-java-codeblock-safety.md" target="_blank" rel="noopener" data-external>ADR-003</a>）か
         <a href="https://code.unlaxer.org/" target="_blank" rel="noopener" data-external title="code-server (login required)">code-server（要ログイン）</a>で。
         <a href="#help-java-code-block" data-help="help-java-code-block">ヘルプ</a></p>
       <table class="grid externals">

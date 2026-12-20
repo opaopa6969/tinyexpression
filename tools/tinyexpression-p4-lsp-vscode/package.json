@@ -333,6 +333,12 @@
           "scope": "machine",
           "description": "A Rust compile that runs longer is stopped and reported as a warning. The first build of a session also compiles the runtime library."
         },
+        "tinyExpressionP4Lsp.playground.allowJavaCodeBlocks": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Let the playground (TinyExpression: Open playground) evaluate with the real Java evaluator and run the Java code blocks of the formula, in a Java process of its own. A code block is arbitrary code with your permissions: turn this on only if you trust the formulas you open. Off by default and only settable in user settings."
+        },
         "tinyExpressionP4Lsp.server.javaPath": {
           "type": "string",
           "default": "java",
@@ -416,7 +422,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "package": "npx --yes @vscode/vsce package --no-dependencies",
-    "test": "esbuild src/test/playground-support.test.ts --bundle --platform=node --format=cjs --outfile=out-test/playground-support.test.js && node --test out-test/playground-support.test.js"
+    "test": "esbuild src/test/playground-support.test.ts src/test/java-eval.test.ts --bundle --platform=node --format=cjs --outdir=out-test && node --test out-test/playground-support.test.js out-test/java-eval.test.js"
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"

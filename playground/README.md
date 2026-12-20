@@ -84,6 +84,7 @@ playground は wasm の Rust 評価器で動き JVM が無いので、**コー�
   - tinyexpression の補完・`$変数` の診断（TE022）・「式から変数を追加」はブロックの中を見ない。
   - hover: 「playground では実行されない、external の仮の値で代用される」説明、そのクラスの仮の値（未設定なら
     「値を入れないと実行は明示エラー」）、本物の実行の案内（VSIX の launch 設定で `allowJavaCodeBlocks: true`、
+    VSIX 内の playground ではユーザー設定 `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks`（#217）、
     [ADR-003](../docs/decisions/ADR-003-java-codeblock-safety.md)、[code-server](https://code.unlaxer.org/)（要ログイン））とヘルプへのリンク。
 - 仮実行（external（仮の値））:
   - CalculationContext パネルの「external（仮の値）」の行が、リクエストの `externals[]`（定数スタブ）になる。

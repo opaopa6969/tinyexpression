@@ -1,11 +1,14 @@
 // The VS Code webview host (issue #201, stage 5). The VSIX opens this same build in a webview
 // ("TinyExpression: Open playground"); there `acquireVsCodeApi` exists and the page talks to
 // the extension by messages:
-//   extension → page  {type: 'init', formula, catalogOverride, catalogLabel, documentName}
+//   extension → page  {type: 'init', formula, catalogOverride, catalogLabel, documentName, javaEval}
+//                     {type: 'javaEval', enabled}  (the user allowed / forbade Java evaluation, #217)
+//                     {type: 'evalResult', id, response | error}
 //                     {type: 'saved', message}  (after a catalog export was written)
 //   page → extension  {type: 'ready'}
 //                     {type: 'saveCatalog', kind: 'override' | 'full', text}
 //                     {type: 'openExternal', url}   {type: 'copy', text}
+//                     {type: 'eval', id, request}  (the request JSON of EvalContextService, #217)
 // The page state (formula, CalculationContext incl. the external stubs) is kept with
 // vscode.setState, so it survives reopening the panel; `init` does not reset it.
 // On GitHub Pages none of this exists and the page runs standalone.
@@ -16,6 +19,25 @@ export const inVsCode = vscode != null;
 
 export function postToHost(message) {
   vscode?.postMessage(message);
+}
+
+let evalSequence = 0;
+const evaluations = new Map();
+
+/** Has the extension evaluate a request with the real Java evaluator (#217): its response JSON. */
+export function evaluateOnHost(request) {
+  const id = ++evalSequence;
+  return new Promise((resolve, reject) => {
+    evaluations.set(id, { resolve, reject });
+    postToHost({ type: 'eval', id, request });
+  });
+}
+
+function evaluated({ id, response, error }) {
+  const waiting = evaluations.get(id);
+  evaluations.delete(id);
+  if (error !== undefined) waiting?.reject(new Error(error));
+  else waiting?.resolve(response);
 }
 
 /**
@@ -35,7 +57,8 @@ export function connectHost(handlers) {
   if (!vscode) return;
   window.addEventListener('message', (event) => {
     const message = event.data;
-    if (message && typeof message.type === 'string') handlers[message.type]?.(message);
+    if (message?.type === 'evalResult') evaluated(message);
+    else if (message && typeof message.type === 'string') handlers[message.type]?.(message);
   });
   vscode.postMessage({ type: 'ready' });
 }
