@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- VSIX playground: evaluation with the real Java evaluator, Java code blocks included (#217). Off by default; the
+  user setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks` (application scope, trusted workspaces only)
+  adds the evaluation target "Java（本物・この PC）". `PlaygroundEvalMain` runs `EvalContextService` in a process of
+  its own with a 10 s limit; a formula with code blocks runs only on the "Java で実行" button. Without code blocks
+  and stubs the result is compared with wasm (Rust). No new third-party dependency. See ADR-003.
+
 ## [3.0.0] - 2026-12-16
 
 Major version because of the breaking package move and removals in #227 (see Changed / Removed for the
