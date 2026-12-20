@@ -1,0 +1,674 @@
+{
+ "new-OFF-fraud": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   22.78857421875,
+   16.447265625,
+   12.88818359375
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300b",
+   "--maven-repo",
+   "m2-bench-new",
+   "--mode",
+   "verify",
+   "--corpus",
+   "fraud",
+   "--memo",
+   "OFF",
+   "--diagnostics",
+   "DETAILED_ON_FAILURE",
+   "--timeout",
+   "30",
+   "--warmups",
+   "1",
+   "--iterations",
+   "2"
+  ],
+  "warmups": 1,
+  "iterations": 2,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "new-OFF-nested-if": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   20.87158203125,
+   18.7236328125,
+   14.79296875
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300b",
+   "--maven-repo",
+   "m2-bench-new",
+   "--mode",
+   "verify",
+   "--corpus",
+   "nested-if",
+   "--memo",
+   "OFF",
+   "--diagnostics",
+   "DETAILED_ON_FAILURE",
+   "--timeout",
+   "30",
+   "--warmups",
+   "1",
+   "--iterations",
+   "2"
+  ],
+  "warmups": 1,
+  "iterations": 2,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "new-OFF-production": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   20.1455078125,
+   15.74462890625,
+   12.6259765625
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300b",
+   "--maven-repo",
+   "m2-bench-new",
+   "--mode",
+   "verify",
+   "--corpus",
+   "production",
+   "--memo",
+   "OFF",
+   "--diagnostics",
+   "DETAILED_ON_FAILURE",
+   "--timeout",
+   "30",
+   "--warmups",
+   "1",
+   "--iterations",
+   "2"
+  ],
+  "warmups": 1,
+  "iterations": 2,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "new-SAFE_FAILURES-all-1": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   6.8662109375,
+   7.24609375,
+   9.3916015625
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300b",
+   "--maven-repo",
+   "m2-bench-new",
+   "--mode",
+   "verify",
+   "--corpus",
+   "all",
+   "--memo",
+   "SAFE_FAILURES",
+   "--timeout",
+   "120",
+   "--warmups",
+   "5",
+   "--iterations",
+   "10"
+  ],
+  "warmups": 5,
+  "iterations": 10,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "new-SAFE_FAILURES-all-2": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   9.33203125,
+   8.015625,
+   9.3681640625
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300b",
+   "--maven-repo",
+   "m2-bench-new",
+   "--mode",
+   "verify",
+   "--corpus",
+   "all",
+   "--memo",
+   "SAFE_FAILURES",
+   "--timeout",
+   "120",
+   "--warmups",
+   "5",
+   "--iterations",
+   "10"
+  ],
+  "warmups": 5,
+  "iterations": 10,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "new-SAFE_FAILURES-all-3": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   9.0673828125,
+   8.3486328125,
+   9.26806640625
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300b",
+   "--maven-repo",
+   "m2-bench-new",
+   "--mode",
+   "verify",
+   "--corpus",
+   "all",
+   "--memo",
+   "SAFE_FAILURES",
+   "--timeout",
+   "120",
+   "--warmups",
+   "5",
+   "--iterations",
+   "10"
+  ],
+  "warmups": 5,
+  "iterations": 10,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "66db03e413985bf8f4079ceb535e8298feb4a4ac",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "old-OFF-fraud": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   7.8525390625,
+   8.25390625,
+   9.16455078125
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300",
+   "--maven-repo",
+   "m2-up-rel",
+   "--mode",
+   "verify",
+   "--corpus",
+   "fraud",
+   "--memo",
+   "OFF",
+   "--diagnostics",
+   "DETAILED_ON_FAILURE",
+   "--timeout",
+   "30",
+   "--warmups",
+   "1",
+   "--iterations",
+   "2"
+  ],
+  "warmups": 1,
+  "iterations": 2,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "old-OFF-nested-if": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   17.29736328125,
+   13.9921875,
+   11.3232421875
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300",
+   "--maven-repo",
+   "m2-up-rel",
+   "--mode",
+   "verify",
+   "--corpus",
+   "nested-if",
+   "--memo",
+   "OFF",
+   "--diagnostics",
+   "DETAILED_ON_FAILURE",
+   "--timeout",
+   "30",
+   "--warmups",
+   "1",
+   "--iterations",
+   "2"
+  ],
+  "warmups": 1,
+  "iterations": 2,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "old-OFF-production": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   8.56103515625,
+   8.3994140625,
+   9.22119140625
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300",
+   "--maven-repo",
+   "m2-up-rel",
+   "--mode",
+   "verify",
+   "--corpus",
+   "production",
+   "--memo",
+   "OFF",
+   "--diagnostics",
+   "DETAILED_ON_FAILURE",
+   "--timeout",
+   "30",
+   "--warmups",
+   "1",
+   "--iterations",
+   "2"
+  ],
+  "warmups": 1,
+  "iterations": 2,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "old-SAFE_FAILURES-all-1": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   5.79638671875,
+   7.298828125,
+   9.59228515625
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300",
+   "--maven-repo",
+   "m2-up-rel",
+   "--mode",
+   "verify",
+   "--corpus",
+   "all",
+   "--memo",
+   "SAFE_FAILURES",
+   "--timeout",
+   "120",
+   "--warmups",
+   "5",
+   "--iterations",
+   "10"
+  ],
+  "warmups": 5,
+  "iterations": 10,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "old-SAFE_FAILURES-all-2": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   8.376953125,
+   7.56884765625,
+   9.35498046875
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300",
+   "--maven-repo",
+   "m2-up-rel",
+   "--mode",
+   "verify",
+   "--corpus",
+   "all",
+   "--memo",
+   "SAFE_FAILURES",
+   "--timeout",
+   "120",
+   "--warmups",
+   "5",
+   "--iterations",
+   "10"
+  ],
+  "warmups": 5,
+  "iterations": 10,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ },
+ "old-SAFE_FAILURES-all-3": {
+  "manifest_sha256": "e4092f42e73accd4e301dbe5f3ba9c0a2aa75fc25ccf05a3fe6af0324c66a9d0",
+  "mode": "verify",
+  "measurement_eligible": false,
+  "prerequisites": {},
+  "exclusive_host_attested": false,
+  "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+  "source_changes": "",
+  "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+  "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+  "cpu_count": 32,
+  "load_average": [
+   8.7236328125,
+   8.126953125,
+   9.30078125
+  ],
+  "command": [
+   "scripts/run-tiny-classic-benchmark.py",
+   "--tiny",
+   "tiny-300",
+   "--maven-repo",
+   "m2-up-rel",
+   "--mode",
+   "verify",
+   "--corpus",
+   "all",
+   "--memo",
+   "SAFE_FAILURES",
+   "--timeout",
+   "120",
+   "--warmups",
+   "5",
+   "--iterations",
+   "10"
+  ],
+  "warmups": 5,
+  "iterations": 10,
+  "entry_override": null,
+  "note": "verification timing is never a deadline pass; concurrent builds may be active",
+  "build": {
+   "parser_commit": "28be8f79700a8b1cecbb208c61a64caf927a44c9",
+   "tiny_commit": "f1fec3bdcf999b0ac6ce65d58d09e62108cd89fe",
+   "grammar_sha256": "a40d6f5f57c3b3a67e0c627bfc99c603304593087cf428b50bb85754e23f4daf",
+   "toolchains": {
+    "java": "java version \"21.0.9\" 2025-10-21 LTS\nJava(TM) SE Runtime Environment (build 21.0.9+7-LTS-338)\nJava HotSpot(TM) 64-Bit Server VM (build 21.0.9+7-LTS-338, mixed mode, sharing)\n",
+    "javac": "javac 21.0.9\n",
+    "rustc": "rustc 1.85.0 (4d91de4e4 2025-02-17)\nbinary: rustc\ncommit-hash: 4d91de4e48198da2e33413efdcd9cd2cc0c46688\ncommit-date: 2025-02-17\nhost: x86_64-unknown-linux-gnu\nrelease: 1.85.0\nLLVM version: 19.1.7\n"
+   },
+   "rust_flags": [
+    "opt-level=3",
+    "debuginfo=1"
+   ],
+   "java_release": 21
+  }
+ }
+}
