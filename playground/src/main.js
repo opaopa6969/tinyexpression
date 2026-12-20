@@ -25,11 +25,12 @@ import { formulaInfoCompletionSource, formulaInfoHover } from './formula-info-ed
 import { createTracePanel } from './trace-panel.js';
 import { createCatalogPanel } from './catalog-panel.js';
 import { mergeOverride, overrideOf, formatOverride } from '../../catalog/scripts/catalog-edit.mjs';
-import { inVsCode, connectHost, openExternal, hostState, saveHostState } from './host.js';
+import { inVsCode, connectHost, openExternal, hostState, saveHostState, evaluateOnHost } from './host.js';
+import { codeBlocksOf } from './code-block.js';
 import { externalCandidates, addExternalCandidates, stubsUsedBy, stubLabel, isMissingStubFailure } from './externals.js';
 import { createTour } from './tour.js';
 import { createHelp } from './help.js';
-import { configuredServerUrl, probeServer, createServerRuntime, withWasmDiagnostic, realClassesOf, targetLabel } from './eval-target.js';
+import { configuredServerUrl, probeServer, createServerRuntime, createHostRuntime, needsExplicitRun, compareWithWasm, withWasmDiagnostic, realClassesOf, targetLabel } from './eval-target.js';
 import './style.css';
 
 const STORAGE_KEY = 'tinyexpression-playground-v1';
@@ -39,7 +40,10 @@ const bundledCatalog = catalogJson;
 /** The catalog the editor uses: the repository catalog plus the edits (Catalog panel). */
 let catalog = mergeOverride(bundledCatalog, loadCatalogOverride());
 let te = null;
-/** The server runtime (issue #221) when the host answers as the Java service, else null. */
+/**
+ * The Java runtime: the server (issue #221) when the host answers as the Java service, or the
+ * extension in VS Code (issue #217) while the user allows it. Else null.
+ */
 let server = null;
 let state = loadState();
 
@@ -154,7 +158,7 @@ const view = new EditorView({
 let timer = null;
 function scheduleEvaluate() {
   clearTimeout(timer);
-  timer = setTimeout(evaluate, 300);
+  timer = setTimeout(() => evaluate(), 300);
 }
 
 function contextChanged() {
@@ -172,7 +176,7 @@ function kindLabel(value) {
 const target = () => (server && state.target === 'server' ? 'server' : 'wasm');
 
 let evaluationSequence = 0;
-async function evaluate() {
+async function evaluate({ explicit = false } = {}) {
   saveState();
   if (!te) return;
   await te.ready();
@@ -184,8 +188,14 @@ async function evaluate() {
     tracePanel.clear();
     return;
   }
-  const started = performance.now();
   const onServer = target() === 'server';
+  if (onServer && !explicit && needsExplicitRun(server, codeBlocksOf(formula).length)) {
+    tracePanel.clear();
+    out.replaceChildren(el('p', { class: 'muted' }, 'この式は Java コードブロックを含みます。押したときだけ、この PC で実行します。 ',
+      el('button', { title: 'compile and run the Java code blocks of this formula on this machine', onclick: () => evaluate({ explicit: true }) }, 'Java で実行')));
+    return;
+  }
+  const started = performance.now();
   const tracing = state.trace === true && !onServer;
   const request = toRequest(state.context, { formula });
   let response;
@@ -207,6 +217,8 @@ async function evaluate() {
   if (result.ok) {
     const value = result.value;
     const real = realClassesOf(result);
+    const used = stubsUsedBy([formula], state.context.externals);
+    const compared = onServer ? compareWithWasm(result, te, request, used.length > 0 || codeBlocksOf(formula).length > 0) : null;
     out.append(
       el('div', { class: 'result-ok' },
         el('div', { class: 'result-value', title: 'String.valueOf(result)' }, result.text,
@@ -215,16 +227,17 @@ async function evaluate() {
           el('dt', { title: 'result kind' }, '型'), el('dd', {}, kindLabel(value)),
           value.f32Bits ? [el('dt', { title: 'IEEE 754 bits' }, 'ビット'), el('dd', {}, value.f32Bits)] : null,
           value.f64Bits ? [el('dt', { title: 'IEEE 754 bits' }, 'ビット'), el('dd', {}, value.f64Bits)] : null,
-          el('dt', { title: `evaluation time (${onServer ? 'server round trip' : 'wasm'})` }, '時間'),
-          el('dd', {}, `${ms.toFixed(2)} ms${tracing ? '（trace 込み）' : ''}${onServer ? '（サーバ往復）' : ''}`)),
-        stubNote(stubsUsedBy([formula], state.context.externals).filter((stub) => !real.includes(stub.class)), onServer),
+          el('dt', { title: `evaluation time (${onServer ? 'Java round trip' : 'wasm'})` }, '時間'),
+          el('dd', {}, `${ms.toFixed(2)} ms${tracing ? '（trace 込み）' : ''}${onServer ? '（Java との往復）' : ''}`)),
+        stubNote(used.filter((stub) => !real.includes(stub.class)), onServer),
+        compared ? el('p', { class: 'muted small' }, compared.same ? 'wasm（Rust）の結果と一致。' : `wasm（Rust）の結果と違います: ${compared.text}`) : null,
         onServer && result.codeBlocks && !result.codeBlocks.executed
           ? el('p', { class: 'muted small' }, 'サーバはコードブロックを実行しない設定です（ホストのポリシー、ADR-003）。')
           : null));
     return;
   }
   const failure = describeFailure(catalog, formula, result);
-  const stageLabel = { create: '生成（parse）', apply: '評価', request: 'リクエスト', internal: '内部', timeout: 'タイムアウト', server: 'サーバ接続' }[result.stage] ?? result.stage;
+  const stageLabel = { create: '生成（parse）', apply: '評価', request: 'リクエスト', internal: '内部', timeout: 'タイムアウト', server: inVsCode ? 'Java の実行' : 'サーバ接続' }[result.stage] ?? result.stage;
   out.append(el('div', { class: 'result-error' },
     el('div', { class: 'error-head' }, el('span', { class: 'badge' }, failure.code), ` ${stageLabel}で失敗`,
       onServer ? [' ', el('span', { class: 'target-tag' }, targetLabel('server'))] : null),
@@ -262,7 +275,7 @@ function stubNote(used, onServer = false) {
   return el('p', { class: 'stub-note', title: onServer ? 'external calls answered by the CalculationContext stubs (the server reaches no host class)' : 'external calls answered by the CalculationContext stubs (code blocks are not run in the playground)' },
     el('span', { class: 'stub-tag' }, '仮の値'),
     onServer
-      ? ` external はサーバでも仮の値で代用: ${used.map(stubLabel).join('、')}`
+      ? ` コードブロック以外の external は Java でも仮の値で代用: ${used.map(stubLabel).join('、')}`
       : ` external（コードブロック含む）は実行されず、仮の値で代用: ${used.map(stubLabel).join('、')}`);
 }
 
@@ -277,6 +290,12 @@ function setTarget(value) {
 }
 
 function renderTargetNote() {
+  if (inVsCode) {
+    $('eval-target-note').textContent = target() === 'server'
+      ? '本物の Java（この PC）で評価中。コードブロックは「Java で実行」を押すと実行。ほかの external は仮の値。'
+      : 'VS Code 内の wasm で評価（external・コードブロックは仮の値）。';
+    return;
+  }
   $('eval-target-note').textContent = target() === 'server'
     ? '本物の Java（サーバ）で評価中。external は仮の値、コードブロックはサーバの設定で実行。'
     : 'ブラウザ内の wasm で評価（external・コードブロックは仮の値）。';
@@ -285,7 +304,7 @@ function renderTargetNote() {
 $('eval-target-select').addEventListener('change', (e) => setTarget(e.target.value));
 
 async function connectServer() {
-  if (inVsCode) return; // the VSIX evaluates through its own host (#217)
+  if (inVsCode) return; // connectHost: the extension says whether it evaluates (#217)
   const setting = configuredServerUrl(import.meta.env?.VITE_TE_SERVER_EVAL_URL);
   if (!setting) return;
   const url = new URL(setting, document.baseURI).href;
@@ -297,10 +316,25 @@ async function connectServer() {
   if (target() === 'server') evaluate();
 }
 
+/**
+ * VS Code (#217): offers the Java target while the user setting allows it. Every document starts
+ * on wasm: choosing Java is a decision about the formula on screen, not a saved preference.
+ */
+function connectHostJava(enabled) {
+  server = enabled ? createHostRuntime(evaluateOnHost) : null;
+  state.target = 'wasm';
+  for (const option of $('eval-target-select').options) {
+    if (option.value === 'server') option.textContent = 'Java（本物・この PC）';
+  }
+  $('eval-target').hidden = !enabled;
+  $('eval-target-select').value = target();
+  renderTargetNote();
+}
+
 /** Help for the missing-stub error of a code-block class. */
 function missingStubHelp() {
   return el('p', { class: 'fix' },
-    'コードブロックの Java は playground では実行されません。CalculationContext の「external（仮の値）」に戻り値を入れてください。 ',
+    'wasm の評価では、コードブロックの Java は実行されません。CalculationContext の「external（仮の値）」に戻り値を入れてください。 ',
     el('button', { class: 'link', onclick: () => pickExternals() }, '式から external を追加'));
 }
 
@@ -455,7 +489,9 @@ function renderFormulaInfo(result, evaluated) {
       const info = f.info;
       let cell = null;
       if (evaluated) {
-        const used = f.value ? stubsUsedBy([info.formulaText], state.context.externals) : [];
+        const real = realClassesOf(result);
+        const used = f.value
+          ? stubsUsedBy([info.formulaText], state.context.externals).filter((stub) => !real.includes(stub.class)) : [];
         cell = f.value
           ? el('td', { class: 'ok' }, f.value.value === undefined ? kindLabel(f.value) : String(f.value.value),
             used.length ? [' ', el('span', { class: 'stub-tag', title: `仮の値で代用: ${used.map(stubLabel).join('、')}` }, '仮の値')] : null)
@@ -556,6 +592,7 @@ const catalogPanel = createCatalogPanel($('catalog'), {
 
 connectHost({
   init(message) {
+    connectHostJava(message.javaEval === true);
     if (typeof message.formula === 'string' && message.formula.trim() !== '') {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: message.formula } });
     }
@@ -578,6 +615,10 @@ connectHost({
       forceLinting(view);
       forceLinting(infoView);
     }
+    scheduleEvaluate();
+  },
+  javaEval(message) {
+    connectHostJava(message.enabled === true);
     scheduleEvaluate();
   },
   saved(message) {

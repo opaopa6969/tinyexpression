@@ -3,6 +3,10 @@
 // own login) answers the same request JSON with org.unlaxer.tinyexpression.service.EvalContextService,
 // which runs the real Java evaluator (code blocks only when the host's policy allows them).
 //
+// In the VS Code webview (issue #217) the same switch offers "Java（本物・この PC）": the extension
+// runs EvalContextService in a Java process of its own and runs the code blocks, only while the
+// user setting tinyExpressionP4Lsp.playground.allowJavaCodeBlocks is on.
+//
 // Pure (no DOM): shared by the browser UI and scripts/check.mjs, which drives it with a mocked
 // fetch.
 //
@@ -92,6 +96,46 @@ export function createServerRuntime(url, fetchImpl = globalThis.fetch, timeoutMs
     evalTrace: call('evalTrace'),
     runContext: call('runContext'),
   };
+}
+
+/**
+ * The runtime of the VS Code webview (#217), like createServerRuntime; `send` posts a request to
+ * the extension and resolves to the response JSON.
+ */
+export function createHostRuntime(send) {
+  const call = (operation) => async (request) => {
+    try {
+      const result = await send({ ...request, operation });
+      if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') throw new Error('not an evaluation response');
+      return { code: result.ok ? 0 : 5, result };
+    } catch (error) {
+      const message = String(error?.message ?? error);
+      return {
+        code: 70,
+        result: { ok: false, stage: 'server', message: `Java で評価できません: ${message}`, error: { kind: 'ServerUnavailable', message } },
+      };
+    }
+  };
+  return { host: true, evalContext: call('evalContext'), evalTrace: call('evalTrace'), runContext: call('runContext') };
+}
+
+/**
+ * Whether an evaluation waits for the user's button: in VS Code the code blocks run on the user's
+ * machine, so they must not start with every edit (or with opening a document).
+ */
+export function needsExplicitRun(runtime, blockCount) {
+  return runtime?.host === true && blockCount > 0;
+}
+
+/**
+ * The same request evaluated by wasm (Rust) next to the Java result: `{ same, text }`, or null
+ * when they are not comparable (a failure, a code block or a stub stands in for Java there).
+ */
+export function compareWithWasm(result, te, request, usesExternals) {
+  if (!result?.ok || usesExternals || !te) return null;
+  const other = te.evalContext(request).result;
+  const text = other.ok ? other.text : `${other.error?.kind ?? other.stage}`;
+  return { same: other.ok === true && other.text === result.text, text };
 }
 
 /**

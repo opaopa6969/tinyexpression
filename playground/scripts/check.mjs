@@ -30,7 +30,7 @@ import { externalCandidates, addExternalCandidates, stubsUsedBy, isMissingStubFa
 import { codeBlockFolding } from '../src/syntax-view.js';
 import { foldable } from '@codemirror/language';
 import { tourSteps, helpSections, selectorPresentInHtml } from '../src/guide-content.js';
-import { configuredServerUrl, DEFAULT_SERVER_EVAL_URL, probeServer, createServerRuntime, withWasmDiagnostic, realClassesOf, REQUESTED_WITH } from '../src/eval-target.js';
+import { configuredServerUrl, DEFAULT_SERVER_EVAL_URL, probeServer, createServerRuntime, createHostRuntime, needsExplicitRun, compareWithWasm, withWasmDiagnostic, realClassesOf, REQUESTED_WITH } from '../src/eval-target.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -627,6 +627,40 @@ assert.deepEqual(run.formulas.map((f) => f.value.value), ['42', true]);
   assert.ok(indexHtml.includes('サーバ（本物の Java）') && indexHtml.includes('wasm（仮の値）'));
 }
 
+// the VS Code host (#217): the same switch over messages to the extension
+{
+  const sent = [];
+  const host = createHostRuntime(async (request) => {
+    sent.push(request);
+    if (request.formula === 'broken') return 'noise';
+    if (request.formula === 'off') throw new Error('tinyExpressionP4Lsp.playground.allowJavaCodeBlocks is off');
+    return { ok: request.formula !== '1 +', text: '3.0', evaluator: 'java' };
+  });
+  const request = toRequest(emptyState(), { formula: '1 + 2' });
+  assert.deepEqual(await host.evalContext(request), { code: 0, result: { ok: true, text: '3.0', evaluator: 'java' } });
+  assert.deepEqual(sent.at(-1), { ...request, operation: 'evalContext' }, 'the extension gets the wasm request unchanged');
+  await host.runContext(toRequest(emptyState(), { document: 'x' }));
+  assert.equal(sent.at(-1).operation, 'runContext');
+  assert.equal((await host.evalContext(toRequest(emptyState(), { formula: '1 +' }))).code, 5);
+  for (const formula of ['broken', 'off']) {
+    const failed = await host.evalContext(toRequest(emptyState(), { formula }));
+    assert.equal(failed.code, 70);
+    assert.equal(failed.result.stage, 'server');
+  }
+
+  // code blocks run on the user's machine: only with the button; a server runs them in its own place
+  assert.equal(needsExplicitRun(host, 1), true);
+  assert.equal(needsExplicitRun(host, 0), false);
+  assert.equal(needsExplicitRun(createServerRuntime('u', async () => ({})), 1), false);
+  assert.equal(needsExplicitRun(null, 1), false);
+
+  // Java next to wasm, only where both evaluate the same thing
+  assert.deepEqual(compareWithWasm({ ok: true, text: '3.0' }, te, request, false), { same: true, text: '3.0' });
+  assert.deepEqual(compareWithWasm({ ok: true, text: '4.0' }, te, request, false), { same: false, text: '3.0' });
+  assert.equal(compareWithWasm({ ok: true, text: '3.0' }, te, request, true), null);
+  assert.equal(compareWithWasm({ ok: false }, te, request, false), null);
+}
+
 console.log(`playground check OK: catalog valid (${catalog.variables.length} variables, ${catalog.errorCodes.length} codes), ` +
   `${EXAMPLES.length} samples, diagnostics, FormulaInfo, trace, catalog editing, PR helper, editors (tokens, brackets, FormulaInfo completion / diagnostics / hover), ` +
-  `java code blocks and external stubs (#216), evaluation target switch (#221), guided tour + help (${tourSteps().length} steps, ${helpSections().length} help sections)`);
+  `java code blocks and external stubs (#216), evaluation target switch (#221, #217), guided tour + help (${tourSteps().length} steps, ${helpSections().length} help sections)`);

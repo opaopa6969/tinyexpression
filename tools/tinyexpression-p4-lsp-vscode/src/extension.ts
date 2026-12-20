@@ -11,6 +11,7 @@ import {
   resolveOverridePath,
   rewritePlaygroundHtml
 } from "./playground-support";
+import { JavaEvaluator, evalCommand } from "./java-eval";
 import {
   LanguageClient,
   LanguageClientOptions,
@@ -21,6 +22,8 @@ let client: LanguageClient | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
 let catalogStatus: vscode.StatusBarItem | undefined;
 let playgroundPanel: vscode.WebviewPanel | undefined;
+/** The Java process of the playground (issue #217); exists only while the user allows it. */
+let javaEvaluator: JavaEvaluator | undefined;
 
 const FORMULA_INFO_SAMPLE = `tags:NORMAL
 description:CalculationContext の値に 2 を足す最初の FormulaInfo
@@ -171,6 +174,20 @@ export async function activate(
   };
 
   registerCatalogFeatures(context, restartClient);
+
+  // ── Java evaluation of the playground (issue #217) ──
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (!event.affectsConfiguration(`tinyExpressionP4Lsp.${ALLOW_PLAYGROUND_JAVA}`)
+        && !event.affectsConfiguration("tinyExpressionP4Lsp.server")) return;
+      stopJavaEvaluator();
+      void playgroundPanel?.webview.postMessage({ type: "javaEval", enabled: playgroundJavaAllowed() });
+    }),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      void playgroundPanel?.webview.postMessage({ type: "javaEval", enabled: playgroundJavaAllowed() });
+    }),
+    { dispose: stopJavaEvaluator }
+  );
 
   // ── showServerOutput command — registered early so it works even if server fails to start ──
   context.subscriptions.push(
@@ -382,6 +399,38 @@ function readOverride(): { override: unknown; label: string } {
   }
 }
 
+const ALLOW_PLAYGROUND_JAVA = "playground.allowJavaCodeBlocks";
+
+/**
+ * Whether the playground may run the Java code blocks of a formula (ADR-003). The setting is
+ * application-scoped: a workspace cannot turn it on, and an untrusted workspace turns it off.
+ */
+function playgroundJavaAllowed(): boolean {
+  return vscode.workspace.isTrusted
+    && vscode.workspace.getConfiguration("tinyExpressionP4Lsp").get<boolean>(ALLOW_PLAYGROUND_JAVA, false) === true;
+}
+
+function stopJavaEvaluator(): void {
+  javaEvaluator?.dispose();
+  javaEvaluator = undefined;
+}
+
+async function evaluateInJava(context: vscode.ExtensionContext, request: unknown): Promise<unknown> {
+  if (!playgroundJavaAllowed()) {
+    stopJavaEvaluator();
+    throw new Error(`tinyExpressionP4Lsp.${ALLOW_PLAYGROUND_JAVA} is off`);
+  }
+  if (!javaEvaluator) {
+    const config = vscode.workspace.getConfiguration("tinyExpressionP4Lsp");
+    const configuredJar = config.get<string>("server.jarPath", "").trim();
+    javaEvaluator = new JavaEvaluator(
+      evalCommand(config.get<string>("server.javaPath", "java"), config.get<string[]>("server.jvmArgs", []) ?? [],
+        configuredJar.length > 0 ? configuredJar : getBundledJarPath(context)),
+      (text) => outputChannel?.appendLine(`[playground Java] ${text}`));
+  }
+  return javaEvaluator.evaluate(request);
+}
+
 let playgroundSource: { formula: string; formulaInfo: string | null; documentName: string } | undefined;
 
 async function postPlaygroundInit(): Promise<void> {
@@ -393,7 +442,8 @@ async function postPlaygroundInit(): Promise<void> {
     formulaInfo: playgroundSource?.formulaInfo ?? null,
     documentName: playgroundSource?.documentName ?? "",
     catalogOverride: override,
-    catalogLabel: label
+    catalogLabel: label,
+    javaEval: playgroundJavaAllowed()
   });
 }
 
@@ -430,9 +480,20 @@ function openPlayground(context: vscode.ExtensionContext, restartClient: () => P
     cspSource: panel.webview.cspSource,
     nonce: nonce()
   });
-  panel.onDidDispose(() => { playgroundPanel = undefined; }, undefined, context.subscriptions);
-  panel.webview.onDidReceiveMessage(async (message: { type?: string; kind?: string; name?: string; text?: string; url?: string }) => {
+  panel.onDidDispose(() => {
+    playgroundPanel = undefined;
+    stopJavaEvaluator();
+  }, undefined, context.subscriptions);
+  panel.webview.onDidReceiveMessage(async (message: { type?: string; kind?: string; name?: string; text?: string; url?: string; id?: number; request?: unknown }) => {
     switch (message.type) {
+      case "eval": {
+        // The page's request of org.unlaxer.tinyexpression.service.EvalContextService.
+        const answer = await evaluateInJava(context, message.request).then(
+          (response) => ({ response }),
+          (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
+        await panel.webview.postMessage({ type: "evalResult", id: message.id, ...answer });
+        break;
+      }
       case "ready":
         await postPlaygroundInit();
         break;

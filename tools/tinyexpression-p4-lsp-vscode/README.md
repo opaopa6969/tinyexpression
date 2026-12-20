@@ -68,6 +68,13 @@ Fenced Java code receives embedded Java syntax highlighting. Compiling or execut
 separate, privileged action and is disabled by default. Trusted, isolated sessions may set
 `"allowJavaCodeBlocks": true`; never enable it for untrusted formula authors.
 
+The playground (`TinyExpression: Open playground`) evaluates with wasm and stub values by default. The user
+setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks` (off by default, not settable in a workspace)
+adds the evaluation target "Java（本物・この PC）": the real Java evaluator in a process of its own. A formula with
+code blocks runs only when you press "Java で実行"; a formula without them also shows whether wasm (Rust) gives
+the same result. The same warning applies: a code block is arbitrary code with your permissions
+([ADR-003](https://github.com/opaopa6969/tinyexpression/blob/master/docs/decisions/ADR-003-java-codeblock-safety.md)).
+
 `variables` values are typed JSON values and are injected into the real `CalculationContext`.
 The same context values are used by the selected backend, the parity probe, and Debug Console
 evaluation. Numeric values must be JSON numbers rather than quoted strings.
