@@ -668,6 +668,7 @@ final class ClassicP4PreferredAstMapper {
       if (deadlineNanos > 0L) {
         registerDeadlineListener(context, deadlineNanos);
       }
+      P4RootRecognition.started();
       parsed = rootParser.parse(context);
       if (parsed.isSucceeded()) {
         consumed = consumedLengthCompat(parsed.getConsumed());

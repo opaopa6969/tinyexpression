@@ -11,6 +11,7 @@ import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.ParseResult;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
 import org.unlaxer.tinyexpression.p4.P4SourceText;
 import org.unlaxer.tinyexpression.p4.P4RootProjection;
+import org.unlaxer.tinyexpression.p4.P4RootRecognition;
 import org.unlaxer.tinyexpression.p4.P4ResultFamilyProjection;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.TinyExpressionParserCapabilities;
@@ -255,6 +256,7 @@ public final class UbnfcP4Parse {
             String entry, String parserSource) {
         // All lexical tokens are generated from UBNF; no external scanner bindings.
         ParseOptions options = new ParseOptions(true, false, false, true, java.util.Map.of());
+        P4RootRecognition.started();
         return TinyExpressionP4Parser.parseEntry("TinyExpressionP4", entry, parserSource, options);
     }
 
