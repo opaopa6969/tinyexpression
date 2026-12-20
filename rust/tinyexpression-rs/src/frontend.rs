@@ -8,6 +8,14 @@ use crate::{FrontendError, Span};
 
 #[cfg(test)]
 mod declarative_tests;
+#[cfg(test)]
+mod recognition_tests;
+
+#[cfg(test)]
+thread_local! {
+    /// Recognitions of a whole source on this thread; [`run`] is the only way into the parser.
+    static RECOGNITIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 /// The grammar name the vendored parser answers to.
 pub(crate) const GRAMMAR: &str = "TinyExpressionP4";
@@ -18,6 +26,8 @@ pub(crate) fn options() -> ParseOptions {
 
 /// Parses `source` from `entry` (`None` is the grammar root) and returns the ubnfc result.
 pub(crate) fn run(entry: Option<&str>, source: &str, options: ParseOptions) -> ParseResult {
+    #[cfg(test)]
+    RECOGNITIONS.with(|count| count.set(count.get() + 1));
     // All lexical tokens are generated, so the generated entry point is used as is: it rejects
     // any accidentally reintroduced extern token, and when the native stack budget (not
     // `max_depth`) stopped the parse it parses again on a thread with a larger stack (ubnfc

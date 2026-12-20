@@ -12,6 +12,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   its own with a 10 s limit; a formula with code blocks runs only on the "Java で実行" button. Without code blocks
   and stubs the result is compared with wasm (Rust). No new third-party dependency. See ADR-003.
 
+### Tests
+- One public parse call recognizes its source once (unlaxer-parser #1147): every entry of both Java engines and of the
+  Rust crate is counted over the root-family and fraud fixtures. A source that Classic rejects is read at most twice
+  (the second pass, with the same root, collects the deferred diagnostics).
+
 ## [3.0.0] - 2026-12-16
 
 Major version because of the breaking package move and removals in #227 (see Changed / Removed for the
