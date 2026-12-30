@@ -96,6 +96,40 @@ $isMember
 
 String equality (`==`, `!=`) uses `String.equals()` internally.
 
+#### `==` / `!=` between operands without a written type (since the fix for #282)
+
+The kind of a variable, an `if` or a method call cannot be told from the formula. When both sides are one of these, they are compared as follows. The six execution backends and the Rust version give the same answer.
+
+1. **Values are compared by kind.**
+   - Numbers are compared by value (`1` equals `1.0`; a float `0.1` equals a double `0.1`).
+   - Strings and booleans are compared as they are.
+   - A value stored as an object (`setObject`) is compared as the value it holds: a number, string or boolean as that kind, anything else with `equals`.
+   - **Different kinds are different** (the number `1` and the string `'1'`: `==` is false, `!=` is true).
+   - **If only one side was passed, they are different** (`a` is 0 and `b` was not passed: `$a == $b` is false). If neither was passed, they are equal.
+   - If one name holds several kinds, the first of number, string, boolean and object is used.
+2. **A variable with a written type is read as that type.** The type may be written in place (`$a as number == $b`), in a declaration (`var $a as number …`) or as a method parameter (`f($x as number, …)`).
+   - A variable that was not passed has the empty value of that type (0, the empty string or false).
+   - A value of another kind stays what it is, so the two sides are different.
+   - Between two variables, a type written for one of them reads both.
+3. **Next to a computed boolean** (an `if` or a method call that gives true or false), a variable that was not passed counts as false, as in `$flag == false` or `$flag == ($x > 1)`.
+
+Parentheses change nothing: `($a) == ($b)` is `$a == $b`.
+
+| Passed values | Expression | Answer |
+|---|---|---|
+| the numbers 1 and 2 | `$a == $b` | false |
+| the number 1, and `b` not passed | `$a == $b` | false |
+| the strings `x` and `y` | `$a == $b` | false |
+| the number 1 and the string `'1'` | `$a == $b` | false |
+| the number 0 and the string `'x'` | `$a as number == $b` | false |
+| the number 0, and `b` not passed | `$a as number == $b` | true |
+| neither passed | `$a == $b` | true |
+| `a` is 5 and `b` is 1 | `$a == if($b > 0){10}else{20}` | false |
+
+A comparison with a literal or arithmetic (`$a == 2`, `$a == 'x'`, `$a + 0 == $b`) or with a boolean expression (`$flag == true`, `$flag == ($x > 1)`) uses the kind of that side, as before.
+
+Up to 3.0.0, operands without a type were compared as one fixed type (strings in `JAVA_CODE`, booleans in the P4 backends) and a value of another kind was replaced by an empty one, so different values could be reported as equal (#282).
+
 ### Boolean Operators
 
 | Operator | Description | Example |

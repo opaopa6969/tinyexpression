@@ -21,6 +21,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   文字列の `x` と `y`（P4 系・AST 系）、true と false（`JAVA_CODE` 系）、片方の渡し忘れも同じく「違う」になる。
   `JAVA_CODE` 系では、数を返すメソッドとの比較（`$a == call f($b)`）が、値が同じでも「違う」と答えていたのも直した。
   `DSL_JAVA_CODE` 系では、`$a == if(…){10}else{20}` などが作れずにエラーになっていたのが、計算できるようになった。
+  コードを作る 4 方式（`JAVA_CODE` 系・`DSL_JAVA_CODE` 系）は、型のない変数をメソッドの引数に渡すと、いつも数として
+  読んでいた。引数は受け取る側の型で読み、`object` の引数には渡された値のまま渡すようにした（`object` の引数に渡した
+  文字列が 0 になり、違う文字列どうしが「同じ」になっていた）。
   これまでの避け方（`$a + 0 == $b + 0`、`$a as string == $b as string`、`$a as boolean == $b as boolean`）は、
   書いた型の値を渡していれば、そのまま同じ答えを返す。Java の差分 golden（953 式・12,609 行）では、この不具合に当たる
   7 式・32 行だけ答えが変わった。
