@@ -204,7 +204,7 @@ public class TinyExpressionP4DebugAdapterExtTest {
       adapter.launch(Map.of(
           "program", program.toString(),
           "allowJavaCodeBlocks", true)).join();
-      assertTrue(JavaCodeBlockPolicy.isEnabled());
+      assertFalse("親 JVM では常に無効", JavaCodeBlockPolicy.isEnabled());
 
       adapter.launch(Map.of("program", program.toString())).join();
       assertFalse("Each launch must reset the opt-in", JavaCodeBlockPolicy.isEnabled());

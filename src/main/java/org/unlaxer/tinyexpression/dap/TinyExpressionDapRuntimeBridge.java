@@ -66,6 +66,12 @@ public final class TinyExpressionDapRuntimeBridge {
 
   public static Map<String, String> debugVariables(
       String formulaSource, String runtimeMode, Map<String, ?> variables) {
+    return debugVariables(formulaSource, runtimeMode, variables, true);
+  }
+
+  /** Java ブロックの副作用を繰り返さないため、実行中のデバッガでは比較評価を省く。 */
+  public static Map<String, String> debugVariables(
+      String formulaSource, String runtimeMode, Map<String, ?> variables, boolean compareBackends) {
     LinkedHashMap<String, String> vars = new LinkedHashMap<>();
     vars.put("bridgeAttached", "true");
     vars.put("requestedRuntimeMode", normalize(runtimeMode));
@@ -100,7 +106,10 @@ public final class TinyExpressionDapRuntimeBridge {
       copyMarker(calculator, "_tinyDslJavaNativeEmitterUsed", vars);
 
       try {
-        Object value = calculator.apply(newContext(variables));
+        CalculationContext context = newContext(variables);
+        calculator.before(context);
+        Object value = calculator.apply(context);
+        calculator.after(context);
         vars.put("evaluationResult", truncate(String.valueOf(value)));
         vars.put("evaluationResultType", truncate(value == null ? "null" : value.getClass().getName()));
         vars.put("evaluationResultNormalized", truncate(normalizeResult(value)));
@@ -118,7 +127,7 @@ public final class TinyExpressionDapRuntimeBridge {
       copyMarker(calculator, "_tinyP4ParserExact", vars);
       copyMarker(calculator, "_tinyP4ParserProbeMode", vars);
       copyMarker(calculator, "_tinyP4AstNodeType", vars);
-      collectParityProbe(formulaSource, classLoader, variables, vars);
+      if (compareBackends) collectParityProbe(formulaSource, classLoader, variables, vars);
     } catch (Throwable createError) {
       vars.put("bridgeError", truncate(
           createError.getClass().getSimpleName() + ":" + safeMessage(createError)));

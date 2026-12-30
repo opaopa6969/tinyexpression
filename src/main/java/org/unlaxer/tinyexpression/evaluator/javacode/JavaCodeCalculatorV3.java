@@ -333,7 +333,7 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
       }
       ClassName className = new ClassName(codeBlock.schemeAndIdentifier.idenitifier);
 
-      Try<ClassAndByteCode> clazzOrError = compileContext.compile(className,code);
+      Try<ClassAndByteCode> clazzOrError = compileContext.compile(className, code, true);
       clazzOrError.throwIfMatch();
       Class<?> clazz = clazzOrError.get().clazz;
 

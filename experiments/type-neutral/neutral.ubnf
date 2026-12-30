@@ -1,0 +1,212 @@
+// 型を気にしない文法（実験、README.md）。
+//
+// いまの文法（tools/tinyexpression-p4-lsp-vscode/grammar/tinyexpression-p4.ubnf）は、
+// 数・文字列・真偽・オブジェクトの式を別々の規則で読み、「数の式として読めたら数」のように、
+// 候補を試す順で型を決めている。ここでは形だけを読む。型の名前は「書かれた名前」として木に残し、
+// 型を決めるのは、木ができた後の仕事にする（retype.py・infer.py・usertypes.py）。
+//
+// いまの文法にない書き方は 2 つだけ足してある（「足したもの」と書いた所）。どちらも利用者の型のためで、
+// いまの言語の式としては、型を付ける側（retype.py）が断る。
+//
+// 字句は、いまの文法の lexical/*.ubnf をそのまま使う（run.sh が作業用の場所に写す）。
+grammar TinyExpressionNeutral {
+
+  @import layout from 'pkg:std/layout'
+  @import chars from 'lexical/characters.ubnf'
+  @import numbers from 'lexical/numbers.ubnf'
+  @import names from 'lexical/identifiers.ubnf'
+  @import strings from 'lexical/strings.ubnf'
+  @import fences from 'lexical/fences.ubnf'
+
+  @ubnf: v2
+  @feature: declarativeTokensV1
+  @package: org.unlaxer.tinyexpression.neutral
+  @whitespace: layout.SPACES_AND_COMMENTS
+  @literalBoundary: none
+
+  token NUMBER ::= numbers.NUMBER;
+  token IDENTIFIER ::= names.IDENTIFIER;
+  token STRING ::= strings.STRING;
+  token CODE_START ::= fences.CODE_START;
+  token CODE_BODY ::= fences.CODE_BODY;
+  token CODE_END ::= fences.CODE_END;
+  token LONG_CODE_BLOCK ::= fences.LONG_CODE_BLOCK;
+  token EOF ::= EOF;
+
+  // `.in(…)` だけは `+` より弱く結び付く（`'a' + $b.in('ab')` は `('a' + $b).in('ab')`）。
+  // ほかの `.名前(…)` は直前の 1 つに結び付く。
+  token IN ::= '.in' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  token MEMBER ::= NEGATIVE_LOOKAHEAD('.in' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT)) '.' names.IDENTIFIER;
+
+  // 型の名前。`as` があれば何でも書ける（利用者の型の名前になる）。
+  // `as` を省けるのは、いまと同じ組み込みの名前だけ。
+  token BUILTIN_TYPE ::= ( 'number' | 'Number' | 'float' | 'Float' | 'string' | 'String'
+    | 'boolean' | 'Boolean' | 'object' | 'Object' ) NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  token AS ::= 'as' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+
+  // 予約語は、括弧の付かない名前にも、関数の名前にもならない。
+  token NAME ::= NEGATIVE_LOOKAHEAD( ( 'default' | 'if' | 'else' | 'match' | 'external' | 'call' | 'internal' )
+    NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT) ) names.IDENTIFIER;
+
+  @root
+  @whitespace(layout.SPACES_AND_COMMENTS)
+  @mapping(Formula, params=[codeBlocks, imports, declarations, annotations, expression, methods])
+  Formula ::= { CodeBlock @codeBlocks } { ImportDeclaration @imports } { VariableDeclaration @declarations }
+    { Annotation @annotations } Expression @expression { MethodDeclaration @methods } EOF ;
+
+  @mapping(CodeBlock, params=[source])
+  CodeBlock ::= ( LONG_CODE_BLOCK | CODE_START CODE_BODY CODE_END ) @source ;
+
+  @mapping(Import, params=[className, method, alias])
+  ImportDeclaration ::= 'import' ClassName @className [ '#' IDENTIFIER @method ] 'as' IDENTIFIER @alias ';' ;
+
+  @mapping(QualifiedName, params=[head, tail])
+  ClassName ::= IDENTIFIER @head { '.' IDENTIFIER @tail } ;
+
+  @mapping(TypeRef, params=[explicit, name])
+  TypeRef ::= AS @explicit IDENTIFIER @name | BUILTIN_TYPE @name ;
+
+  // 宣言は 1 つ。いまは型ごとに 4 つある。
+  @mapping(VariableDeclaration, params=[name, type, onlyIfAbsent, value, description])
+  VariableDeclaration ::=
+    ( 'variable' | 'var' ) '$' IDENTIFIER @name [ TypeRef @type ]
+    [ 'set' [ OnlyIfAbsent @onlyIfAbsent ] Expression @value ]
+    [ Description @description ]
+    ';' ;
+  Description ::= 'description' '=' STRING ;
+
+  @mapping(OnlyIfAbsent)
+  OnlyIfAbsent ::= 'if' 'not' 'exists' ;
+
+  @mapping(Annotation, params=[name, parameters])
+  Annotation ::= '@' IDENTIFIER @name '(' [ AnnotationParameter @parameters { ',' AnnotationParameter @parameters } ] ')' ;
+  @mapping(AnnotationParameter, params=[name, value])
+  AnnotationParameter ::= IDENTIFIER @name '=' Expression @value ;
+
+  // メソッドも 1 つ。返す型は名前で書く。
+  @mapping(MethodDeclaration, params=[type, name, parameters, expression])
+  MethodDeclaration ::= IDENTIFIER @type IDENTIFIER @name '(' [ MethodParameters @parameters ] ')' '{' Expression @expression '}' ;
+
+  @mapping(MethodParameters, params=[values])
+  MethodParameters ::= MethodParameter @values { ',' MethodParameter @values } ;
+
+  @mapping(MethodParameter, params=[name, type])
+  MethodParameter ::= '$' IDENTIFIER @name [ 'as' IDENTIFIER @type ] ;
+
+  // ── 式。優先順位だけを決める（弱いものから）: | & ^ 比較 .in + * 後置 ──────────
+
+  @mapping(Or, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=1)
+  Expression ::= And @left { '|' @op And @right } ;
+
+  @mapping(And, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=2)
+  And ::= Xor @left { '&' @op Xor @right } ;
+
+  @mapping(Xor, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=3)
+  Xor ::= Comparison @left { '^' @op Comparison @right } ;
+
+  @mapping(Comparison, params=[left, op, right])
+  Comparison ::= Membership @left [ CompareOp @op Membership @right ] ;
+  CompareOp ::= '==' | '!=' | '<=' | '>=' | '<' | '>' ;
+
+  @mapping(Membership, params=[value, candidates])
+  Membership ::= Additive @value [ IN '(' Arguments @candidates ')' ] ;
+
+  @mapping(Additive, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=10)
+  Additive ::= Multiplicative @left { AddOp @op Multiplicative @right } ;
+  AddOp ::= '+' | '-' ;
+
+  @mapping(Multiplicative, params=[left, op, right])
+  @leftAssoc
+  @precedence(level=20)
+  Multiplicative ::= Postfix @left { MulOp @op Postfix @right } ;
+  MulOp ::= '*' | '/' ;
+
+  @mapping(Postfix, params=[base, suffixes])
+  Postfix ::= Primary @base { Suffix @suffixes } ;
+
+  Suffix ::= Slice | MemberCall | Field ;
+
+  // 足したもの 1: 項目を読む `.名前`。
+  @mapping(Field, params=[name])
+  Field ::= MEMBER @name ;
+
+  @mapping(Slice, params=[start, end, step])
+  Slice ::= '[' [ Expression @start ] ':' [ Expression @end ] [ ':' Expression @step ] ']' ;
+
+  @mapping(MemberCall, params=[name, args])
+  MemberCall ::= MEMBER @name '(' [ Arguments @args ] ')' ;
+
+  Primary ::=
+      If
+    | Match
+    | External
+    | Call
+    | Numeral
+    | Text
+    | Variable
+    | Cast
+    | Paren
+    | Function
+    | Name ;
+
+  @mapping(Numeral, params=[text])
+  Numeral ::= NUMBER @text ;
+
+  @mapping(Text, params=[text])
+  Text ::= STRING @text ;
+
+  @mapping(Variable, params=[name, type])
+  Variable ::= '$' IDENTIFIER @name [ TypeRef @type ] ;
+
+  @mapping(Cast, params=[type, name])
+  Cast ::= '(' IDENTIFIER @type ')' '$' IDENTIFIER @name ;
+
+  // 括弧と、括弧つきの三項。`?` があるかどうかは、中の式を 1 回読んでから見る。
+  @mapping(Paren, params=[value, thenExpr, elseExpr])
+  Paren ::= '(' Expression @value [ '?' Expression @thenExpr ':' Expression @elseExpr ] ')' ;
+
+  @mapping(If, params=[condition, thenExpr, elseExpr])
+  If ::= 'if' '(' Expression @condition ')' '{' Expression @thenExpr '}' 'else' '{' Expression @elseExpr '}' ;
+
+  // match も 1 つ。いまは型ごとに 3 つ、それぞれに場合・既定・値の規則がある。
+  // 足したもの 2: 場合がそろっていれば `default` は要らない（そろっているかは、型の側で見る）。
+  @mapping(Match, params=[cases, default])
+  Match ::= 'match' '{' Case @cases { ',' Case @cases } [ ',' Default @default ] '}' ;
+  @mapping(Case, params=[condition, value])
+  Case ::= Expression @condition '->' CaseValue @value ;
+  @mapping(Default, params=[value])
+  Default ::= 'default' '->' CaseValue @value ;
+  @mapping(CaseValue, params=[value])
+  CaseValue ::= Expression @value ;
+
+  // 組み込みの関数も 1 つ。名前・引数の数・型は、文法の外の表で決める。
+  @mapping(Function, params=[name, args])
+  Function ::= NAME @name '(' [ Arguments @args ] ')' ;
+
+  // 括弧の付かない名前: true・false・曜日。利用者の型では、候補の名前になる。
+  @mapping(Name, params=[text])
+  Name ::= NAME @text ;
+
+  @mapping(External, params=[type, className, name, args])
+  External ::= 'external' [ 'returning' [ AS ] IDENTIFIER @type | BUILTIN_TYPE @type ] [ ':' ]
+    ( ClassName @className '#' IDENTIFIER @name | IDENTIFIER @name )
+    '(' [ Arguments @args ] ')' ;
+
+  @mapping(Call, params=[name, args])
+  Call ::= ( 'call' [ 'internal' ] | 'internal' ) IDENTIFIER @name '(' [ Arguments @args ] ')' ;
+
+  @mapping(Arguments, params=[values])
+  Arguments ::= Argument @values { ',' Argument @values } ;
+
+  // 引数の中だけは、括弧のない三項を書ける。
+  @mapping(Argument, params=[value, thenExpr, elseExpr])
+  Argument ::= Expression @value [ '?' Expression @thenExpr ':' Expression @elseExpr ] ;
+}

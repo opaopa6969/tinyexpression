@@ -118,3 +118,20 @@ path to the same capability, with the same default:
 - `org.unlaxer.tinyexpression.compiler.MemoryClassLoader`
 - `org.unlaxer.tinyexpression.parser.javalang.TripleBackTickParser`
 - `org.unlaxer.tinyexpression.parser.javalang.CodeParser`
+
+## VSIX の Java ブロックのデバッグ（#277）
+
+通常の DAP は親 JVM で Java ブロックを常に無効にする。
+信頼できる式に対して launch の `allowJavaCodeBlocks` が真の場合だけ、
+Java ブロックを含む評価を子 JVM に移す。FormulaInfo は依存先を含めて従来の
+bridge で一度評価する。JDK の JDI 接続は親が IPv4 loopback の一時ポートで
+待ち受け、子が接続する。終了、切断、時間切れで子を回収する。
+子は親と同じ OS 権限を持つため、ファイル操作やネットワークアクセスを制限できない。
+Rust の実行経路は変更しない。
+
+Java の停止点は実際の評価中に処理する。stepIn はブロック内の呼び出し先に入り、
+next は同じ深さか外側の次の行へ、stepOut は呼び出し元へ進む。
+ブロック外のライブラリや生成コードは表示しない。最後の Java フレームを抜ける
+ステップでは残りの評価を進め、別の停止点がなければ式の先頭で止める。
+continue の場合は従来の stopOnEntry と式のブレークポイントに従う。
+以降の AST・トークンの移動は評価済みの式をたどるため、Java を再実行しない。
