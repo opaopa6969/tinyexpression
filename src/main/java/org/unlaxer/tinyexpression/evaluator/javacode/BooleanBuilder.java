@@ -191,6 +191,13 @@ public class BooleanBuilder implements TokenCodeBuilder {
 
   private void buildNumberCondition(SimpleJavaCodeBuilder builder, Token token,
       TinyExpressionTokens tinyExpressionTokens) {
+    boolean notEqual = token.parser instanceof NumberNotEqualExpressionParser;
+    // `$a as number == $b`: $b may hold another kind (#282)
+    if ((notEqual || token.parser instanceof NumberEqualEqualExpressionParser)
+        && VariableEqualityCode.build(builder, token.filteredChildren.get(0),
+            token.filteredChildren.get(1), notEqual, tinyExpressionTokens)) {
+      return;
+    }
     BinaryConditionBuilder.SINGLETON.build(builder, token, tinyExpressionTokens);
   }
 

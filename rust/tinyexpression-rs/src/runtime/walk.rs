@@ -44,14 +44,17 @@ fn unwrap_transparent(node: &Ast) -> Unwrapped<'_> {
     }
 }
 
-/// The two variables of `$left == $right` and the type written for either one (#282): its `as`,
-/// else its declaration or method parameter in `declared`. `None` when either operand is not a
-/// variable reference.
+/// A variable of an equality and the type it is read as.
+pub(crate) type EqualityVariable = (String, Option<Declared>);
+
+/// The two variables of `$left == $right` and the type each is read as (#282): the type written
+/// for it (its `as`, else its declaration or method parameter in `declared`), else the one written
+/// for the other. `None` when either operand is not a variable reference.
 pub(crate) fn variable_equality_operands(
     left: &AstValue,
     right: &AstValue,
     declared: &HashMap<String, Declared>,
-) -> Option<(String, String, Option<Declared>)> {
+) -> Option<(EqualityVariable, EqualityVariable)> {
     fn operand(
         value: &AstValue,
         declared: &HashMap<String, Declared>,
@@ -71,7 +74,90 @@ pub(crate) fn variable_equality_operands(
     }
     let (left, left_type) = operand(left, declared)?;
     let (right, right_type) = operand(right, declared)?;
-    Some((left, right, left_type.or(right_type)))
+    Some((
+        (left, left_type.or(right_type)),
+        (right, right_type.or(left_type)),
+    ))
+}
+
+/// `P4EqualityOperands.withoutParentheses` (#282): `($a)` is one operand wrapped in boolean levels
+/// without an operator, and the parentheses decide no type.
+pub(crate) fn without_parentheses(operand: &AstValue) -> &AstValue {
+    let mut current = operand;
+    while let AstValue::Node(node) = current {
+        let Ast::BooleanOrExpr { left, op, .. } = node.as_ref() else {
+            break;
+        };
+        let Ast::BooleanAndExpr {
+            left, op: and_op, ..
+        } = left.as_ref()
+        else {
+            break;
+        };
+        let Ast::BooleanXorExpr {
+            left, op: xor_op, ..
+        } = left.as_ref()
+        else {
+            break;
+        };
+        let Ast::BooleanFactorExpr { value, .. } = left.as_ref() else {
+            break;
+        };
+        if !(op.is_empty() && and_op.is_empty() && xor_op.is_empty()) {
+            break;
+        }
+        current = value;
+    }
+    current
+}
+
+/// One side of an equality whose kind is only known from its value (#282).
+pub(crate) enum EqualityOperand<'a> {
+    /// A variable and the type written for it.
+    Variable(String, Option<Declared>),
+    /// An `if`, a `match` or a method call.
+    Computed(&'a Ast),
+}
+
+impl EqualityOperand<'_> {
+    pub(crate) fn is_computed(&self) -> bool {
+        matches!(self, Self::Computed(_))
+    }
+}
+
+/// The two sides when at least one is computed and the other is computed or a variable (#282).
+/// `None` when either is a boolean by form (`true`, `not(...)`, a comparison): that stays a
+/// boolean comparison. Two variables are [`variable_equality_operands`].
+pub(crate) fn computed_equality_operands<'a>(
+    left: &'a AstValue,
+    right: &'a AstValue,
+    declared: &HashMap<String, Declared>,
+) -> Option<(EqualityOperand<'a>, EqualityOperand<'a>)> {
+    fn operand<'a>(
+        value: &'a AstValue,
+        declared: &HashMap<String, Declared>,
+    ) -> Option<EqualityOperand<'a>> {
+        let AstValue::Node(node) = value else {
+            return None;
+        };
+        match node.as_ref() {
+            Ast::IfExpr { .. }
+            | Ast::BooleanMatchExpr { .. }
+            | Ast::MethodInvocationExpr { .. } => Some(EqualityOperand::Computed(node)),
+            Ast::VariableRefExpr { name, r#type, .. } => {
+                let name = ops::variable_ref_name(name)?;
+                let written = r#type
+                    .as_deref()
+                    .and_then(ops::parse_declared)
+                    .or_else(|| declared.get(&name).copied());
+                Some(EqualityOperand::Variable(name, written))
+            }
+            _ => None,
+        }
+    }
+    let left = operand(left, declared)?;
+    let right = operand(right, declared)?;
+    (left.is_computed() || right.is_computed()).then_some((left, right))
 }
 
 /// Puts the written types of method parameters over `declared` (#282); an untyped or `object`
@@ -514,16 +600,22 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                 left, op, right, ..
             } => {
                 let equality = Equality::parse(op);
-                if self.declared_string(left) || self.declared_string(right) {
-                    let l = self.equality_string(left)?;
-                    let r = self.equality_string(right)?;
-                    return Ok(Value::Boolean(equality.test(l, r)));
-                }
-                if let Some((l, r, written)) =
-                    variable_equality_operands(left, right, &self.declared)
-                {
-                    let equal = ops::variables_equal(&self.scope, &l, &r, written);
+                let (l, r) = (without_parentheses(left), without_parentheses(right));
+                if let Some((l, r)) = variable_equality_operands(l, r, &self.declared) {
+                    let equal = ops::variables_equal(&self.scope, &l.0, l.1, &r.0, r.1);
                     return Ok(Value::Boolean(equality.test(equal, true)));
+                }
+                if let Some((l, r)) = computed_equality_operands(l, r, &self.declared) {
+                    let left = self.equality_operand(&l)?;
+                    let right = self.equality_operand(&r)?;
+                    let equal =
+                        ops::operands_equal(&left, l.is_computed(), &right, r.is_computed());
+                    return Ok(Value::Boolean(equality.test(equal, true)));
+                }
+                if self.declared_string(l) || self.declared_string(r) {
+                    let l = self.equality_string(l)?;
+                    let r = self.equality_string(r)?;
+                    return Ok(Value::Boolean(equality.test(l, r)));
                 }
                 let l = self.boolean_operand(left)?;
                 let r = self.boolean_operand(right)?;
@@ -856,6 +948,16 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                     super::java_string(&value)
                 })
             }
+        }
+    }
+
+    /// `equalityOperandValue`.
+    fn equality_operand(&mut self, operand: &EqualityOperand<'a>) -> R {
+        match operand {
+            EqualityOperand::Variable(name, written) => {
+                Ok(ops::written_value(&self.scope, name, *written))
+            }
+            EqualityOperand::Computed(node) => self.eval(node),
         }
     }
 

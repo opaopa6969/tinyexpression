@@ -1,101 +1,179 @@
 package org.unlaxer.tinyexpression.evaluator.javacode;
 
-import java.util.Optional;
-
 import org.unlaxer.Token;
 import org.unlaxer.TypedToken;
+import org.unlaxer.parser.Parser;
+import org.unlaxer.tinyexpression.evaluator.javacode.SimpleJavaCodeBuilder.Kind;
+import org.unlaxer.tinyexpression.parser.BooleanIfExpressionParser;
+import org.unlaxer.tinyexpression.parser.BooleanMatchExpressionParser;
 import org.unlaxer.tinyexpression.parser.BooleanSetterParser;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.parser.MethodInvocationParser;
+import org.unlaxer.tinyexpression.parser.NakedVariableParser;
+import org.unlaxer.tinyexpression.parser.NumberIfExpressionParser;
 import org.unlaxer.tinyexpression.parser.NumberSetterParser;
+import org.unlaxer.tinyexpression.parser.ObjectSetterParser;
+import org.unlaxer.tinyexpression.parser.SetterParser;
+import org.unlaxer.tinyexpression.parser.StringIfExpressionParser;
 import org.unlaxer.tinyexpression.parser.StringSetterParser;
 import org.unlaxer.tinyexpression.parser.VariableParser;
 
 /**
- * Java code for {@code $a == $b} in the legacy generator (#282).
+ * Java code for an equality whose operands have no kind of their own — variables, {@code if},
+ * {@code match} and method calls — in the legacy generator (#282).
  *
- * <p>The legacy grammar reads a comparison of two bare variables as a string comparison, so a
- * number or boolean pair used to compare two empty strings. When both operands are variables:
- * <ul>
- *   <li>a type written for either one ({@code as}, a declaration or a method parameter) decides the
- *       comparison, and a missing value becomes that type's empty value, as before;</li>
- *   <li>without any written type the values are compared by the kind they were passed as
- *       ({@link org.unlaxer.tinyexpression.runtime.VariableEquality}).</li>
- * </ul>
- * A written string type keeps the existing string comparison.
+ * <p>The legacy grammar reads {@code $a == $b} and {@code $a == call f()} as a string comparison,
+ * {@code ($a) == ($b)} as a boolean one and {@code $a as number == $b} as a number one, and compared
+ * empty values when the variables held something else. The values are compared by the kind they have
+ * ({@link org.unlaxer.tinyexpression.runtime.VariableEquality}) instead; a type written for a
+ * variable ({@code as}, a declaration or a method parameter) decides how its value is read, and one
+ * written type reads both variables.
  */
 final class VariableEqualityCode {
 
   private static final String VARIABLE_EQUALITY = "org.unlaxer.tinyexpression.runtime.VariableEquality";
+  private static final String EXPRESSION_TYPES = "org.unlaxer.tinyexpression.parser.ExpressionTypes";
+  /** The code of a variable declared without a type ({@code var $p set 1}). */
+  private static final GeneralJavaClassCreator OBJECTS = new GeneralJavaClassCreator() { };
 
   private VariableEqualityCode() {
   }
 
-  /** The Java expression for {@code left == right}, or empty when the string comparison applies. */
-  static Optional<String> build(Token left, Token right, TinyExpressionTokens tinyExpressionTokens) {
-    if (!(left.parser instanceof VariableParser) || !(right.parser instanceof VariableParser)) {
-      return Optional.empty();
+  /**
+   * Writes {@code left == right} (or {@code !=}) compared by value. Writes nothing and returns false
+   * when an operand has a kind of its own (a literal, arithmetic, a comparison): then the comparison
+   * the grammar read applies.
+   */
+  static boolean build(SimpleJavaCodeBuilder builder, Token left, Token right, boolean notEqual,
+      TinyExpressionTokens tinyExpressionTokens) {
+    boolean leftComputed = isComputed(left);
+    boolean rightComputed = isComputed(right);
+    if (!leftComputed && !isVariable(left) || !rightComputed && !isVariable(right)) {
+      return false;
     }
-    ExpressionType type = writtenType(left, tinyExpressionTokens)
-        .or(() -> writtenType(right, tinyExpressionTokens))
+    builder.append(notEqual ? "(false==" : "(").append(VARIABLE_EQUALITY);
+    if (leftComputed || rightComputed) {
+      builder.append(".equalOperands(");
+      buildOperand(builder, left, null, tinyExpressionTokens);
+      builder.append("," + leftComputed + ",");
+      buildOperand(builder, right, null, tinyExpressionTokens);
+      builder.append("," + rightComputed);
+    } else {
+      builder.append(".equalValues(");
+      buildOperand(builder, left, writtenType(right, tinyExpressionTokens), tinyExpressionTokens);
+      builder.append(",");
+      buildOperand(builder, right, writtenType(left, tinyExpressionTokens), tinyExpressionTokens);
+    }
+    builder.append("))");
+    return true;
+  }
+
+  private static boolean isVariable(Token operand) {
+    return operand.parser instanceof VariableParser;
+  }
+
+  private static boolean isComputed(Token operand) {
+    return operand.parser instanceof MethodInvocationParser
+        || operand.parser instanceof NumberIfExpressionParser
+        || operand.parser instanceof StringIfExpressionParser
+        || operand.parser instanceof BooleanIfExpressionParser
+        || operand.parser instanceof BooleanMatchExpressionParser;
+  }
+
+  /** The type written for a variable, null without one. */
+  private static ExpressionType writtenType(Token variable, TinyExpressionTokens tinyExpressionTokens) {
+    return VariableTypeResolver.resolveFromMethodParameter(variable)
+        .or(() -> VariableTypeResolver.resolveFromVariableParserToken(variable, tinyExpressionTokens))
         .orElse(null);
-    if (type != null && type.isString()) {
-      // The string comparison handles string variables, but not a method parameter resolved to a
-      // string variable; compare those here.
-      if (VariableTypeResolver.resolveFromMethodParameter(left).isEmpty()
-          && VariableTypeResolver.resolveFromMethodParameter(right).isEmpty()) {
-        return Optional.empty();
-      }
-      return Optional.of("java.util.Objects.equals(String.valueOf(" + stringAccess(left, tinyExpressionTokens)
-          + "),String.valueOf(" + stringAccess(right, tinyExpressionTokens) + "))");
+  }
+
+  /**
+   * Writes the value of an operand as an {@code Object}. {@code otherType} is the type written for
+   * the other variable, which also reads this one when it has none.
+   */
+  private static void buildOperand(SimpleJavaCodeBuilder builder, Token operand, ExpressionType otherType,
+      TinyExpressionTokens tinyExpressionTokens) {
+    if (isVariable(operand)) {
+      buildVariable(builder, operand, otherType, tinyExpressionTokens);
+      return;
     }
+    builder.append("(Object)(");
+    if (operand.parser instanceof MethodInvocationParser) {
+      MethodInvocationBuilder.SINGLETON.build(builder, operand, tinyExpressionTokens);
+    } else if (operand.parser instanceof NumberIfExpressionParser) {
+      NumberExpressionBuilder.SINGLETON.build(builder, operand, tinyExpressionTokens);
+    } else if (operand.parser instanceof StringIfExpressionParser) {
+      ExpressionOrLiteral string = StringClauseBuilder.SINGLETON.build(operand, tinyExpressionTokens);
+      builder.append(string.toString());
+      string.populateTo(builder, Kind.Function);
+    } else {
+      BooleanBuilder.SINGLETON.build(builder, operand, tinyExpressionTokens);
+    }
+    builder.append(")");
+  }
+
+  private static void buildVariable(SimpleJavaCodeBuilder builder, Token operand, ExpressionType otherType,
+      TinyExpressionTokens tinyExpressionTokens) {
+    TypedToken<VariableParser> variable = operand.typed(VariableParser.class);
+    String name = variable.getParser().getVariableName(variable);
+    if (VariableTypeResolver.resolveFromMethodParameter(operand).isPresent()) {
+      builder.append("(Object)(").append(name).append(")");
+      return;
+    }
+    if (isSetBy(NumberSetterParser.class, name, tinyExpressionTokens)) {
+      buildDeclared(NumberExpressionBuilder.SINGLETON, builder, variable, NumberSetterParser.class,
+          tinyExpressionTokens.numberType().zeroNumber(), "getValue", ExpressionTypes.number,
+          tinyExpressionTokens);
+      return;
+    }
+    if (isSetBy(StringSetterParser.class, name, tinyExpressionTokens)) {
+      buildDeclared(StringExpressionBuilder.SINGLETON, builder, variable, StringSetterParser.class,
+          "\"\"", "getString", ExpressionTypes.string, tinyExpressionTokens);
+      return;
+    }
+    if (isSetBy(BooleanSetterParser.class, name, tinyExpressionTokens)) {
+      buildDeclared(BooleanBuilder.SINGLETON, builder, variable, BooleanSetterParser.class, "false",
+          "getBoolean", ExpressionTypes._boolean, tinyExpressionTokens);
+      return;
+    }
+    if (isSetBy(ObjectSetterParser.class, name, tinyExpressionTokens)) {
+      builder.append("(Object)(");
+      OBJECTS.appendObjectVariableAccess(builder, tinyExpressionTokens, name);
+      builder.append(")");
+      return;
+    }
+    ExpressionType written = writtenType(operand, tinyExpressionTokens);
+    ExpressionType type = written != null ? written : otherType;
+    String quoted = JavaStringLiterals.quote(name);
     if (type == null || type.isObject()) {
-      return Optional.of(VARIABLE_EQUALITY + ".equal(calculateContext," + name(left) + ","
-          + name(right) + ")");
+      builder.append(VARIABLE_EQUALITY + ".valueOf(calculateContext," + quoted + ")");
+      return;
     }
-    if (type.isBoolean()) {
-      return Optional.of("(((boolean)(" + booleanAccess(left, tinyExpressionTokens) + "))==((boolean)("
-          + booleanAccess(right, tinyExpressionTokens) + ")))");
+    String constant = type.isNumber() ? "number" : type.isString() ? "string" : "_boolean";
+    builder.append(VARIABLE_EQUALITY + ".valueAs(calculateContext," + quoted + "," + EXPRESSION_TYPES
+        + "." + constant + ")");
+  }
+
+  /** A variable whose declaration sets it: every use evaluates the declaration. */
+  private static void buildDeclared(TokenCodeBuilder expressionBuilder, SimpleJavaCodeBuilder builder,
+      TypedToken<VariableParser> variable, Class<? extends SetterParser> setter, String empty,
+      String getMethod, ExpressionType type, TinyExpressionTokens tinyExpressionTokens) {
+    builder.append("(Object)(");
+    VariableBuilder.build(expressionBuilder, builder, variable, tinyExpressionTokens, setter, empty,
+        getMethod, "setAndGet", type);
+    builder.append(")");
+  }
+
+  private static boolean isSetBy(Class<? extends Parser> setter, String name,
+      TinyExpressionTokens tinyExpressionTokens) {
+    for (Token declaration : tinyExpressionTokens.getVariableDeclarationTokens()) {
+      TypedToken<NakedVariableParser> declared = declaration.getChildWithParserTyped(NakedVariableParser.class);
+      if (declared.getParser().getVariableName(declared.typed(VariableParser.class)).equals(name)
+          && declaration.getChildWithParserAsOptional(setter).isPresent()) {
+        return true;
+      }
     }
-    return Optional.of(VARIABLE_EQUALITY + ".equalValues((Object)(" + numberAccess(left, tinyExpressionTokens)
-        + "),(Object)(" + numberAccess(right, tinyExpressionTokens) + "))");
-  }
-
-  private static Optional<ExpressionType> writtenType(Token variable, TinyExpressionTokens tinyExpressionTokens) {
-    Optional<ExpressionType> parameter = VariableTypeResolver.resolveFromMethodParameter(variable);
-    if (parameter.isPresent()) {
-      return parameter;
-    }
-    return VariableTypeResolver.resolveFromVariableParserToken(variable, tinyExpressionTokens);
-  }
-
-  private static String name(Token variable) {
-    TypedToken<VariableParser> typed = variable.typed(VariableParser.class);
-    return JavaStringLiterals.quote(typed.getParser().getVariableName(typed));
-  }
-
-  private static String numberAccess(Token variable, TinyExpressionTokens tinyExpressionTokens) {
-    SimpleJavaCodeBuilder code = new SimpleJavaCodeBuilder();
-    ExpressionType numberType = tinyExpressionTokens.numberType();
-    VariableBuilder.build(NumberExpressionBuilder.SINGLETON, code, variable.typed(VariableParser.class),
-        tinyExpressionTokens, NumberSetterParser.class, numberType.zeroNumber(), "getValue", "setAndGet",
-        ExpressionTypes.number);
-    return code.builder.toString();
-  }
-
-  private static String stringAccess(Token variable, TinyExpressionTokens tinyExpressionTokens) {
-    SimpleJavaCodeBuilder code = new SimpleJavaCodeBuilder();
-    VariableBuilder.build(StringExpressionBuilder.SINGLETON, code, variable.typed(VariableParser.class),
-        tinyExpressionTokens, StringSetterParser.class, "\"\"", "getString", "setAndGet",
-        ExpressionTypes.string);
-    return code.builder.toString();
-  }
-
-  private static String booleanAccess(Token variable, TinyExpressionTokens tinyExpressionTokens) {
-    SimpleJavaCodeBuilder code = new SimpleJavaCodeBuilder();
-    VariableBuilder.build(BooleanBuilder.SINGLETON, code, variable.typed(VariableParser.class),
-        tinyExpressionTokens, BooleanSetterParser.class, "false", "getBoolean", "setAndGet",
-        ExpressionTypes._boolean);
-    return code.builder.toString();
+    return false;
   }
 }

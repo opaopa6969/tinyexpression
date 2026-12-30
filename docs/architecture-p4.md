@@ -159,11 +159,12 @@ flowchart TD
 ```
 
 - 宣言は `@mapping` された構造 AST として保持され、**値**（set-if-not-exists）と**型**（`as string`）を同じ P4 経路で解決する。
-- `$a == $b` は文法上いつも `BooleanEqualityExpr` にマップされる（`BooleanFactor` が `BooleanEqualityExpression` を先に試し、変数はどの型の式としても読めるため）。両側が変数のときは真偽の比較にせず、評価器（`P4TypedAstEvaluator`）と生成器（`P4TypedJavaCodeEmitter`）が次の順で比べ方を決める（#282）。
-  1. どちらかに型が書いてあれば（`as`・宣言・メソッドの引数）その型で比べる。string は従来どおり**文字列比較**（legacy `VariableTypeResolver` と同等）、number は値、boolean は真偽。渡されていない値はその型の空の値。
-  2. どこにも型がなければ、実行時に値の種類を見て比べる（`org.unlaxer.tinyexpression.runtime.VariableEquality`）。種類が違えば「違う」、片方だけ渡されていなければ「違う」、両方とも渡されていなければ「同じ」。
-- 片側が変数でない（`$flag == true` など）ときは、これまでどおり真偽の比較。
-- legacy の生成（`JAVA_CODE` 系）は `$a == $b` を文字列比較（`StringEqualsExpression`）として読むので、`VariableEqualityCode` が同じ決まりの Java コードを出す。Rust 版（`ops::variables_equal`）も同じ決まり。決まりの一覧は `docs/language-guide-ja.md` の「変数どうしの `==` / `!=`」、試験の表は `src/test/resources/variable-equality/cases.tsv`。
+- 変数・`if`・`match`・メソッドの呼び出しどうしの `==` は、文法上いつも `BooleanEqualityExpr` にマップされる（`BooleanFactor` が `BooleanEqualityExpression` を先に試し、これらはどの型の式としても読めるため）。値を見るまで種類がわからないので、真偽の比較にはせず、評価器（`P4TypedAstEvaluator`）と生成器（`P4TypedJavaCodeEmitter`）が次のように比べる（#282）。どれに当たるかは `P4EqualityOperands` が見分け、先に括弧を外す。
+  1. 変数は、書いた型（`as`・宣言・メソッドの引数）があればその型の値として読む（`VariableEquality.valueAs`）。何も渡されていなければその型の空の値、別の種類の値が渡されていればその値のまま（種類が違うので「違う」）。片方の変数にだけ型があれば、もう片方もその型で読む。
+  2. 型がなければ、実行時に値の種類を見て比べる（`org.unlaxer.tinyexpression.runtime.VariableEquality`）。種類が違えば「違う」、片方だけ渡されていなければ「違う」、両方とも渡されていなければ「同じ」。
+  3. `if`・`match`・メソッドの呼び出しは、計算した値の種類で比べる。計算した値が真偽なら、渡されていない変数は偽。
+- 片側が形から真偽とわかる（`$flag == true`・`$flag == ($x > 1)` など）ときは、これまでどおり真偽の比較。
+- legacy の生成（`JAVA_CODE` 系）は `$a == $b` と `$a == call f()` を文字列比較（`StringEqualsExpression`）、`($a) == ($b)` を真偽の比較（`EqualEqualParser`）、`$a as number == $b` を数の比較（`NumberEqualEqualExpression`）として読むので、どの場合も `VariableEqualityCode` が同じ決まりの Java コードを出す。Rust 版（`ops::variables_equal`・`ops::operands_equal`）も同じ決まり。決まりの一覧は `docs/language-guide-ja.md` の「型が書いていないものどうしの `==` / `!=`」、試験の表は `src/test/resources/variable-equality/cases.tsv`。
 
 ---
 

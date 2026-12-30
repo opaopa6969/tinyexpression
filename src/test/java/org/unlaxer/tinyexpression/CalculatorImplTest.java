@@ -1379,9 +1379,8 @@ public abstract class CalculatorImplTest extends ParserTestBase{
   }
 
   /*
-   * これは $name も $remitterAccountHolderKana　型指定されていないので numberとして処理をする。
-   * 本来的には型指定されていないのでエラーとしたいところだが、互換性のために型指定されていない場合は数値としている。
-   * 変数の定義をするか、キャストを行う。
+   * $name も $remitterAccountHolderKana も型を指定していないので、渡された値の種類で比べる（#282）。
+   * #282 までは、互換性のために数値として比べていて、どんな文字列を渡しても「同じ」になっていた。
 if ($endpoint == 'withdrawal'
     & (isPresent($withdrawalStatsLastAmountAsNum) & $withdrawalStatsLastAmountAsNum < 10000)
     & isPresent($name) & $name == $remitterAccountHolderKana
@@ -1413,19 +1412,24 @@ if ($endpoint == 'withdrawal'
 		  System.out.println("変数の型を指定していない");
 		  String formula = "if( $name == $remitterAccountHolderKana){1}else{0}";
 
-		  //型がnumber== numberとなるのでどんな文字列変数をセットしてもtrueになる
-
 		  testAllMatch( new TinyExpressionParser(),formula);
 
 		  CalculationContext context = new ConcurrentCalculationContext(2, RoundingMode.HALF_UP, Angle.DEGREE);
 
+		  // どちらも渡していなければ「同じ」
+		  assertTrue(calc(context, formula, new BigDecimal("1"),true));
+
+		  // 渡した文字列で比べる。#282 までは、違う文字列でも「同じ」になっていた
+		  context.set("name", "opa");
+		  context.set("remitterAccountHolderKana", "opai");
+		  assertTrue(calc(context, formula, new BigDecimal("0"),true));
+
+		  context.set("remitterAccountHolderKana", "opa");
 		  assertTrue(calc(context, formula, new BigDecimal("1"),true));
 	  }
 	  {
 		  System.out.println("左辺変数の型をStringへ");
 		  String formula = "if( (String)$name == $remitterAccountHolderKana){1}else{0}";
-
-		  //型がnumber== numberとなるのでどんな文字列変数をセットしてもtrueになる
 
 		  testAllMatch( new TinyExpressionParser(),formula);
 
@@ -1441,8 +1445,6 @@ if ($endpoint == 'withdrawal'
 		  System.out.println("右辺変数の型をStringへ");
 		  String formula = "if($name == $remitterAccountHolderKana as String){1}else{0}";
 
-		  //型がnumber== numberとなるのでどんな文字列変数をセットしてもtrueになる
-
 		  testAllMatch( new TinyExpressionParser(),formula);
 
 		  CalculationContext context = new ConcurrentCalculationContext(2, RoundingMode.HALF_UP, Angle.DEGREE);
@@ -1456,8 +1458,6 @@ if ($endpoint == 'withdrawal'
 	  {
 		  System.out.println("左辺変数の型をvarでStringへ。右辺の型をstringへ。両方の値を違うものに");
 		  String formula = "var $name as string set if not exists 'opa' description='名前だよ！';if($name == $remitterAccountHolderKana as String){1}else{0}";
-
-		  //型がnumber== numberとなるのでどんな文字列変数をセットしてもtrueになる
 
 		  testAllMatch( new TinyExpressionParser(),formula);
 
@@ -1473,8 +1473,6 @@ if ($endpoint == 'withdrawal'
 	  {
 		  System.out.println("左辺変数の型をvarでStringへ。右辺の型をstringへ。両方の値を同一に");
 		  String formula = "var $name as string set if not exists 'opai' description='名前だよ！';if($name == $remitterAccountHolderKana as String){1}else{0}";
-
-		  //型がnumber== numberとなるのでどんな文字列変数をセットしてもtrueになる
 
 		  testAllMatch( new TinyExpressionParser(),formula);
 
