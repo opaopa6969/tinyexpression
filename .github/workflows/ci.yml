@@ -554,7 +554,7 @@ jobs:
           for name, expected in [("P4SourceMappingTest", 26), ("P4ImplicitMappingTest", 3),
                                  ("P4BoundedMappingConformance", 2),
                                  ("P4PreferredAstMapperDiagnosticsTest", 12), ("UbnfcParityTest", 2),
-                                 ("P4ParserEngineTest", 6)]:
+                                 ("P4ParserEngineTest", 7)]:
               reports = list(Path("target/surefire-reports").glob("TEST-*." + name + ".xml"))
               assert len(reports) == 1, (name, reports)
               suite = ET.parse(reports[0]).getroot()
