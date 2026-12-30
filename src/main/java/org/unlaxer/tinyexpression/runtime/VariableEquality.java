@@ -19,8 +19,9 @@ import org.unlaxer.tinyexpression.CalculationContext;
  *   <li>片方だけ渡されていなければ「違う」。両方とも渡されていなければ「同じ」。</li>
  * </ul>
  *
- * <p>値の種類は、数・文字列・真偽の順に探す（{@link CalculationContext#getFromNumberOrStringOrBoolean}
- * と同じ順）。オブジェクトとして置いた値は比べる対象にしない。
+ * <p>値は、数・文字列・真偽・オブジェクトの順に探す（{@link CalculationContext#getFromNumberOrStringOrBoolean}
+ * の順のあとにオブジェクト）。オブジェクトとして置いた数・文字列・真偽は、その種類として比べる。
+ * それ以外のオブジェクトどうしは {@code equals} で比べる。
  */
 public final class VariableEquality {
 
@@ -37,7 +38,7 @@ public final class VariableEquality {
     return false == equal(context, left, right);
   }
 
-  /** 名前に置かれた数・文字列・真偽のどれか。どれもなければ {@code null}（渡されていない）。 */
+  /** 名前に置かれた数・文字列・真偽・オブジェクトのどれか。どれもなければ {@code null}（渡されていない）。 */
   public static Object valueOf(CalculationContext context, String name) {
     Optional<? extends Number> number = context.getNumber(name);
     if (number.isPresent()) {
@@ -51,7 +52,7 @@ public final class VariableEquality {
     if (bool.isPresent()) {
       return bool.get();
     }
-    return null;
+    return context.getObject(name, Object.class).orElse(null);
   }
 
   /**
@@ -70,7 +71,14 @@ public final class VariableEquality {
     if (left instanceof Boolean && right instanceof Boolean) {
       return left.equals(right);
     }
-    return false;
+    if (isScalar(left) || isScalar(right)) {
+      return false;
+    }
+    return left.equals(right);
+  }
+
+  private static boolean isScalar(Object value) {
+    return value instanceof Number || value instanceof String || value instanceof Boolean;
   }
 
   static boolean numbersEqual(Number left, Number right) {

@@ -84,6 +84,9 @@ public class VariableEqualityAllBackendsTest {
         case "boolean":
           context.set(name, Boolean.parseBoolean(value));
           break;
+        case "object":
+          context.setObject(name, value);
+          break;
         default:
           throw new IllegalArgumentException("unknown kind " + kind + " in " + entry);
       }

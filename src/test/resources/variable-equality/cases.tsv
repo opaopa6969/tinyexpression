@@ -1,5 +1,5 @@
 # 変数どうしの == と != （issue #282）。6 つの実行方式（Java）と Rust の eval-context が同じ表を読む。
-# 列: id	式	変数（名前:種類=値 を , で区切る。種類は number・string・boolean。空なら -）	答え（float）
+# 列: id	式	変数（名前:種類=値 を , で区切る。種類は number・string・boolean・object（文字列をオブジェクトとして置く）。空なら -）	答え（float）
 # 決まり: 型を書いていない変数どうしは、渡された値の種類で比べる。種類が違えば「違う」。
 #         片方だけ渡されていなければ「違う」。両方とも渡されていなければ「同じ」。
 #         型を書いた変数どうし（その場の as・宣言・引数）は、その型で比べる。
@@ -29,6 +29,9 @@ boolean_as_differ_eq	if($a as boolean == $b as boolean){1}else{0}	a:boolean=true
 boolean_as_same_eq	if($a as boolean == $b as boolean){1}else{0}	a:boolean=true,b:boolean=true	1
 kinds_number_string_eq	if($a == $b){1}else{0}	a:number=1,b:string=1	0
 kinds_number_string_ne	if($a != $b){1}else{0}	a:number=1,b:string=1	1
+object_same_eq	if($a == $b){1}else{0}	a:object=x,b:object=x	1
+object_differ_eq	if($a == $b){1}else{0}	a:object=x,b:object=y	0
+object_missing_eq	if($a == $b){1}else{0}	a:object=x	0
 kinds_string_boolean_eq	if($a == $b){1}else{0}	a:string=true,b:boolean=true	0
 match_number_differ	match{$a == $b -> 1, default -> 0}	a:number=1,b:number=2	0
 match_string_same	match{$a == $b -> 1, default -> 0}	a:string=x,b:string=x	1
