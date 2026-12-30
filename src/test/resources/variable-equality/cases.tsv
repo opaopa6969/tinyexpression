@@ -1,0 +1,47 @@
+# 変数どうしの == と != （issue #282）。6 つの実行方式（Java）と Rust の eval-context が同じ表を読む。
+# 列: id	式	変数（名前:種類=値 を , で区切る。種類は number・string・boolean・object（文字列をオブジェクトとして置く）。空なら -）	答え（float）
+# 決まり: 型を書いていない変数どうしは、渡された値の種類で比べる。種類が違えば「違う」。
+#         片方だけ渡されていなければ「違う」。両方とも渡されていなければ「同じ」。
+#         型を書いた変数どうし（その場の as・宣言・引数）は、その型で比べる。
+number_differ_eq	if($a == $b){1}else{0}	a:number=1,b:number=2	0
+number_differ_ne	if($a != $b){1}else{0}	a:number=1,b:number=2	1
+number_same_eq	if($a == $b){1}else{0}	a:number=1,b:number=1	1
+number_same_ne	if($a != $b){1}else{0}	a:number=1,b:number=1	0
+number_as_differ_eq	if($a as number == $b as number){1}else{0}	a:number=1,b:number=2	0
+number_as_differ_ne	if($a as number != $b as number){1}else{0}	a:number=1,b:number=2	1
+number_as_same_eq	if($a as number == $b as number){1}else{0}	a:number=2.5,b:number=2.5	1
+number_missing_eq	if($a == $b){1}else{0}	a:number=1	0
+number_missing_ne	if($a != $b){1}else{0}	a:number=1	1
+number_missing_first_eq	if($a == $b){1}else{0}	b:number=0	0
+both_missing_eq	if($a == $b){1}else{0}	-	1
+both_missing_ne	if($a != $b){1}else{0}	-	0
+string_differ_eq	if($a == $b){1}else{0}	a:string=x,b:string=y	0
+string_differ_ne	if($a != $b){1}else{0}	a:string=x,b:string=y	1
+string_same_eq	if($a == $b){1}else{0}	a:string=x,b:string=x	1
+string_missing_eq	if($a == $b){1}else{0}	a:string=	0
+string_as_differ_eq	if($a as string == $b as string){1}else{0}	a:string=x,b:string=y	0
+string_as_same_eq	if($a as string == $b as string){1}else{0}	a:string=x,b:string=x	1
+boolean_differ_eq	if($a == $b){1}else{0}	a:boolean=true,b:boolean=false	0
+boolean_differ_ne	if($a != $b){1}else{0}	a:boolean=true,b:boolean=false	1
+boolean_same_eq	if($a == $b){1}else{0}	a:boolean=false,b:boolean=false	1
+boolean_missing_eq	if($a == $b){1}else{0}	a:boolean=false	0
+boolean_as_differ_eq	if($a as boolean == $b as boolean){1}else{0}	a:boolean=true,b:boolean=false	0
+boolean_as_same_eq	if($a as boolean == $b as boolean){1}else{0}	a:boolean=true,b:boolean=true	1
+kinds_number_string_eq	if($a == $b){1}else{0}	a:number=1,b:string=1	0
+kinds_number_string_ne	if($a != $b){1}else{0}	a:number=1,b:string=1	1
+object_same_eq	if($a == $b){1}else{0}	a:object=x,b:object=x	1
+object_differ_eq	if($a == $b){1}else{0}	a:object=x,b:object=y	0
+object_missing_eq	if($a == $b){1}else{0}	a:object=x	0
+kinds_string_boolean_eq	if($a == $b){1}else{0}	a:string=true,b:boolean=true	0
+match_number_differ	match{$a == $b -> 1, default -> 0}	a:number=1,b:number=2	0
+match_string_same	match{$a == $b -> 1, default -> 0}	a:string=x,b:string=x	1
+not_number_differ	if(not($a == $b)){1}else{0}	a:number=1,b:number=2	1
+not_string_same	if(not($a == $b)){1}else{0}	a:string=x,b:string=x	0
+declared_number_differ	var $a as number set 1 description='a'; var $b as number set 2 description='b'; if($a == $b){1}else{0}	-	0
+declared_number_same	var $a as number set 2 description='a'; var $b as number set 2 description='b'; if($a == $b){1}else{0}	-	1
+argument_number_differ	call f(1, 2)\nfloat f($x as number, $y as number){\nif($x == $y){1}else{0}\n}	-	0
+argument_number_same	call f(3, 3)\nfloat f($x as number, $y as number){\nif($x == $y){1}else{0}\n}	-	1
+argument_string_differ	call f('x', 'y')\nfloat f($x as string, $y as string){\nif($x == $y){1}else{0}\n}	-	0
+argument_string_same	call f('x', 'x')\nfloat f($x as string, $y as string){\nif($x == $y){1}else{0}\n}	-	1
+literal_number_eq	if($a == 2){1}else{0}	a:number=2	1
+literal_string_eq	if($a == 'x'){1}else{0}	a:string=y	0

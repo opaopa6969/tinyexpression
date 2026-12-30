@@ -155,11 +155,15 @@ flowchart TD
   TYPES --> EVAL2["P4TypedAstEvaluator(…, declaredVariableTypes)"]
   CTX --> EVAL2
   MAINEXPR --> EVAL2
-  EVAL2 --> EQ2["evalBooleanEqualityExpr:<br/>宣言 string の変数参照 → 文字列比較に分岐"]
+  EVAL2 --> EQ2["evalBooleanEqualityExpr:<br/>宣言 string の変数参照 → 文字列比較に分岐<br/>変数どうし → 書いた型、なければ値の種類で比較"]
 ```
 
 - 宣言は `@mapping` された構造 AST として保持され、**値**（set-if-not-exists）と**型**（`as string`）を同じ P4 経路で解決する。
-- 既定の `$a == $b` は `BooleanEqualityExpr` にマップされ boolean 比較になるが、宣言 string 変数が絡むと**文字列比較**へ分岐（legacy `VariableTypeResolver` と同等）。
+- `$a == $b` は文法上いつも `BooleanEqualityExpr` にマップされる（`BooleanFactor` が `BooleanEqualityExpression` を先に試し、変数はどの型の式としても読めるため）。両側が変数のときは真偽の比較にせず、評価器（`P4TypedAstEvaluator`）と生成器（`P4TypedJavaCodeEmitter`）が次の順で比べ方を決める（#282）。
+  1. どちらかに型が書いてあれば（`as`・宣言・メソッドの引数）その型で比べる。string は従来どおり**文字列比較**（legacy `VariableTypeResolver` と同等）、number は値、boolean は真偽。渡されていない値はその型の空の値。
+  2. どこにも型がなければ、実行時に値の種類を見て比べる（`org.unlaxer.tinyexpression.runtime.VariableEquality`）。種類が違えば「違う」、片方だけ渡されていなければ「違う」、両方とも渡されていなければ「同じ」。
+- 片側が変数でない（`$flag == true` など）ときは、これまでどおり真偽の比較。
+- legacy の生成（`JAVA_CODE` 系）は `$a == $b` を文字列比較（`StringEqualsExpression`）として読むので、`VariableEqualityCode` が同じ決まりの Java コードを出す。Rust 版（`ops::variables_equal`）も同じ決まり。決まりの一覧は `docs/language-guide-ja.md` の「変数どうしの `==` / `!=`」、試験の表は `src/test/resources/variable-equality/cases.tsv`。
 
 ---
 
