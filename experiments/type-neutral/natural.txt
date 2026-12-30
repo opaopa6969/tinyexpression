@@ -1,0 +1,27 @@
+# いまのパーサーが断る、普通の式。よく似ているのに読める式と並べてある（check.py natural）
+if($a == $b.trim()){1}else{0}
+if($a == toLowerCase($b)){1}else{0}
+if($a == $b + 'x'){1}else{0}
+if($a == 'x' + $b){1}else{0}
+if($vip){$name + '様'}else{$name}
+if($vip){'様 ' + $name}else{$name}
+if($vip){$name.trim()}else{'なし'}
+if($vip){$price > 0 & $price < 10}else{false}
+if($vip){$price > 0}else{false}
+external greet($first + ' ' + $last)
+external greet('Dr. ' + $last)
+external greet($name.trim())
+external check($hour > 0 & $hour < 5)
+external check($hour > 0)
+external check($flag == true)
+external check($a | $b)
+external check(not($a) | $b)
+($vip ? $name + '様' : $name)
+($vip ? $name.trim() : 'x')
+$a == $b.trim()
+match{$a == $b.trim() -> 1, default -> 0}
+# 次の 4 つは、型中立でも断る。いまの決まり（三項は数の式、`.名前()` の受け手は変数だけ）をそのまま写したため
+($vip ? 'a' : 'b') + 'c'
+toUpperCase(($vip ? 'a' : 'b'))
+$s.trim().toUpperCase()
+('a' + $s).startsWith('x')
