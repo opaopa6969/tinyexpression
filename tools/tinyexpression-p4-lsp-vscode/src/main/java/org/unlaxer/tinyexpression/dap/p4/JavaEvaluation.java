@@ -17,7 +17,7 @@ record JavaEvaluation(String source, String runtime, String calculator, Map<Stri
     JavaEvaluation input = gson.fromJson(Files.readString(Path.of(args[0])), JavaEvaluation.class);
     JavaCodeBlockPolicy.setEnabled(true);
     Map<String, String> values = input.calculator == null
-        ? TinyExpressionDapRuntimeBridge.debugVariables(input.source, input.runtime, input.variables)
+        ? TinyExpressionDapRuntimeBridge.debugVariables(input.source, input.runtime, input.variables, false)
         : TinyExpressionDapRuntimeBridge.debugFormulaInfoVariables(input.source, input.calculator, input.variables);
     Files.writeString(Path.of(args[1]), gson.toJson(new Result(values)));
   }

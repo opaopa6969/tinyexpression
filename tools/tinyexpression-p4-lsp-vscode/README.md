@@ -68,6 +68,34 @@ Fenced Java code receives embedded Java syntax highlighting. Compiling or execut
 separate, privileged action and is disabled by default. Trusted, isolated sessions may set
 `"allowJavaCodeBlocks": true`; never enable it for untrusted formula authors.
 
+### Java ブロックのデバッグ（JDK 21 以上）
+
+信頼できるファイルに限り、上の起動設定に `"allowJavaCodeBlocks": true` を追加します。
+未指定または `false` なら評価用 JVM は起動せず、Java ブロックも実行しません。
+JDI を含む JDK が必要です。子 JVM は利用者と同じ権限で動きます。
+
+1. `src/test/resources/formulaInfo-test/69/formulaInfo.txt` を開き、
+   `"calculatorName": "callJavaCodeBlock"` を指定します。単独の式で Java ブロックを許可した場合、
+   既定の `metadata` は `javacode` を選びます。明示したバックエンドは維持します。
+2. 42 行目の `return target.matches(...)` にブレークポイントを置き、F5 を押します。
+   Call Stack で `CheckDigits#check` を選ぶと Variables で `target` を確認できます。
+   既定の入力は `not number` です。Java の引数とローカル変数は読み取り専用です。
+3. F11（stepIn）はブロック内の呼び出しに入り、F10（next）は呼び出しを越え、
+   Shift+F11（stepOut）は呼び出し元へ戻ります。ブロック内の throw では例外で停止します。
+   ライブラリと生成コードは表示しません。
+4. 最外の Java メソッドをステップで抜けると、残りの評価を進め、ほかの停止点がなければ
+   式の先頭で停止します。この例では `evaluationResultNormalized` は `0` です。
+   F5 で続行した場合は評価後に `stopOnEntry` と式のブレークポイントに従います。
+
+Java の停止は式の AST・トークンの移動より先に起きます。評価後は F10 と F5 で
+式をたどります。副作用を繰り返さないため Java ブロックのセッションでは
+バックエンドの比較評価と変数編集を行いません。再評価には再起動が必要です。
+
+親が `127.0.0.1` の一時ポートで接続を待つのは最長 10 秒です。
+`javaDebugTimeoutMs`（既定 300000）は停止までの実行時間と停止ごとの操作待ち時間に
+個別に適用します。時間切れ、終了、切断時には子 JVM を終了します。
+[ADR-003](../../docs/decisions/ADR-003-java-codeblock-safety.md) も参照してください。
+
 The playground (`TinyExpression: Open playground`) evaluates with wasm and stub values by default. The user
 setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks` (off by default, not settable in a workspace)
 adds the evaluation target "Java（本物・この PC）": the real Java evaluator in a process of its own. A formula with

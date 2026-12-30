@@ -56,14 +56,13 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   private final java.util.Map<String, Object> injectedVariables = new java.util.LinkedHashMap<>();
 
-  // ── AOT program mode (issue #265): "aotProgram" in launch.json ──
-
   private volatile JavaBlockSession javaSession;
   private Map<String, String> javaValues;
   private int lineBase = 1;
   private int columnBase = 1;
   private boolean configuring;
 
+  // AOT プログラムの起動状態（#265）
   private volatile AotProgramSession aotSession;
   private String aotRequest = "";
   private volatile AotProgramSession.Outcome aotOutcome;
@@ -77,8 +76,6 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     lineBase = args != null && Boolean.FALSE.equals(args.getLinesStartAt1()) ? 0 : 1;
     columnBase = args != null && Boolean.FALSE.equals(args.getColumnsStartAt1()) ? 0 : 1;
     return super.initialize(args).thenApply(capabilities -> {
-      capabilities.setSupportsExceptionInfoRequest(true);
-      capabilities.setSupportsTerminateRequest(true);
       capabilities.setSupportsSetVariable(true);
       capabilities.setSupportsEvaluateForHovers(true);
       return capabilities;
@@ -145,15 +142,30 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     }
 
     if (Boolean.TRUE.equals(effectiveArgs.get("allowJavaCodeBlocks")) && capturedOriginalSource.contains("```")) {
-      long timeout = effectiveArgs.get("javaDebugTimeoutMs") instanceof Number n ? n.longValue() : 300000;
-      if (timeout < 1 || timeout > Integer.MAX_VALUE) {
+      Object timeout = effectiveArgs.getOrDefault("javaDebugTimeoutMs", 300000);
+      if (!(timeout instanceof Number millis) || millis.longValue() < 1 ||
+          millis.longValue() > Integer.MAX_VALUE || millis.doubleValue() != millis.longValue()) {
         return CompletableFuture.failedFuture(new IllegalArgumentException("javaDebugTimeoutMs が範囲外です"));
       }
-      var input = new JavaEvaluation(capturedOriginalSource, capturedRuntimeMode,
+      boolean defaultJava = selectedFormulaSection == null &&
+          (requestedRuntimeMode.isBlank() || "metadata".equalsIgnoreCase(requestedRuntimeMode));
+      var input = new JavaEvaluation(capturedOriginalSource, defaultJava ? "javacode" : capturedRuntimeMode,
           selectedFormulaSection == null ? null : selectedCalculatorName, Map.copyOf(injectedVariables));
       var session = new JavaBlockSession(input, sections, capturedProgram, lineBase, columnBase,
-          timeout, client::stopped);
-      if (session.hasBlocks()) javaSession = session;
+          millis.longValue(), client::stopped);
+      if (session.hasBlocks()) {
+        javaSession = session;
+        capturedRuntimeMode = input.runtime();
+        effectiveArgs.put("runtimeMode", capturedRuntimeMode);
+        if (defaultJava) effectiveArgs.putIfAbsent("steppingMode", "ast");
+        var capabilities = new Capabilities();
+        capabilities.setSupportsExceptionInfoRequest(true);
+        capabilities.setSupportsTerminateRequest(true);
+        capabilities.setSupportsSetVariable(false);
+        var event = new org.eclipse.lsp4j.debug.CapabilitiesEventArguments();
+        event.setCapabilities(capabilities);
+        client.capabilities(event);
+      }
     }
     return super.launch(effectiveArgs);
   }
@@ -582,8 +594,8 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
         if (session != null) {
           var points = response.getBreakpoints();
           if (points.length == 0 || points[0].isVerified()) {
-            session.lines = Arrays.stream(points).map(org.eclipse.lsp4j.debug.Breakpoint::getLine)
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            session.setLines(Arrays.stream(points).map(org.eclipse.lsp4j.debug.Breakpoint::getLine)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet()));
           }
         }
         return response;

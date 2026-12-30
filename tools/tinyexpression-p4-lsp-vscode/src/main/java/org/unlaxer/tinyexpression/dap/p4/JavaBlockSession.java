@@ -25,11 +25,19 @@ import com.sun.jdi.event.ExceptionEvent;
 import com.sun.jdi.event.LocatableEvent;
 import com.sun.jdi.event.VMDeathEvent;
 import com.sun.jdi.event.VMDisconnectEvent;
-import org.eclipse.lsp4j.debug.*;
+import com.sun.jdi.request.BreakpointRequest;
+import org.eclipse.lsp4j.debug.Scope;
+import org.eclipse.lsp4j.debug.ScopesResponse;
+import org.eclipse.lsp4j.debug.Source;
+import org.eclipse.lsp4j.debug.StackFrame;
+import org.eclipse.lsp4j.debug.StackTraceResponse;
+import org.eclipse.lsp4j.debug.StoppedEventArguments;
+import org.eclipse.lsp4j.debug.Variable;
+import org.eclipse.lsp4j.debug.VariablesResponse;
 import org.unlaxer.tinyexpression.codeblock.CodeBlockSource;
 import org.unlaxer.tinyexpression.loader.model.FormulaInfoSourceDocument.Section;
 
-/** JDI の操作を評価スレッドに限定し、DAP には停止時点の値だけを渡す。 */
+/** JDI のイベントを評価スレッドで処理し、DAP には停止時点の値を渡す。 */
 final class JavaBlockSession {
   enum Move { CONTINUE, INTO, OVER, OUT }
 
@@ -59,13 +67,14 @@ final class JavaBlockSession {
     }
   }
 
-  final JavaEvaluation input;
+  private final JavaEvaluation input;
   private final String path;
   private final int column;
   private final long timeout;
-  private final Map<String, Integer> offsets = new HashMap<>();
+  private final Map<String, List<Integer>> sourceLines = new HashMap<>();
   private final Consumer<StoppedEventArguments> notifyStop;
-  volatile Set<Integer> lines = Set.of();
+  private volatile Set<Integer> lines = Set.of();
+  private final Map<BreakpointRequest, Integer> requests = new HashMap<>();
   volatile Stop stopped;
   private Process process;
   private boolean closed;
@@ -79,24 +88,46 @@ final class JavaBlockSession {
     this.column = column;
     this.timeout = timeout;
     this.notifyStop = notifyStop;
-    if (sections.isEmpty()) index(input.source(), lineBase - 1);
-    for (Section section : sections) index(section.debugSource(), section.lineOffset() + lineBase - 1);
+    if (sections.isEmpty()) index(input.source(), lineBase, false);
+    for (Section section : sections) index(section.debugSource(), section.lineOffset() + lineBase, true);
   }
 
-  private void index(String text, int offset) {
+  private void index(String text, int offset, boolean formulaInfo) {
     if (!text.contains("```")) return;
     for (var block : CodeBlockSource.parse(text)) {
       if (!"java".equalsIgnoreCase(block.scheme())) continue;
       int start = text.offsetByCodePoints(0, block.bodySpan().start());
-      offsets.put(block.identifier(), offset + (int) text.substring(0, start).lines().count());
+      int number = offset + (int) text.substring(0, start).lines().count();
+      List<Integer> mapping = new ArrayList<>();
+      // FormulaInfoElementParser.removeInvalids はコンパイル前に空行と # コメントを除く。
+      for (String line : block.body().lines().toList()) {
+        if (!formulaInfo || !(line.isBlank() || line.startsWith("#"))) mapping.add(number);
+        number++;
+      }
+      sourceLines.put(block.identifier(), mapping);
     }
   }
 
-  boolean hasBlocks() { return !offsets.isEmpty(); }
+  boolean hasBlocks() { return !sourceLines.isEmpty(); }
   boolean returning() { return stepDepth >= 0; }
+
+  synchronized void setLines(Set<Integer> lines) {
+    this.lines = lines;
+    updateRequests();
+  }
+
+  private void updateRequests() {
+    if (closed) return;
+    try {
+      requests.forEach((request, line) -> request.setEnabled(stepDepth > 0 || lines.contains(line)));
+    } catch (VMDisconnectedException finished) {
+      // 評価終了と重なった場合は式側に設定した停止点だけを使う。
+    }
+  }
 
   synchronized void close() {
     closed = true;
+    requests.clear();
     if (process != null && process.isAlive()) {
       process.destroyForcibly();
       process.onExit().join();
@@ -152,7 +183,7 @@ final class JavaBlockSession {
 
   private void debug(VirtualMachine vm) throws Exception {
     var manager = vm.eventRequestManager();
-    for (String name : offsets.keySet()) {
+    for (String name : sourceLines.keySet()) {
       var prepare = manager.createClassPrepareRequest();
       prepare.addClassFilter(name);
       prepare.enable();
@@ -171,8 +202,11 @@ final class JavaBlockSession {
         if (event instanceof ClassPrepareEvent prepared) {
           // 全ブロックの行表を使うと、JDK や生成コードをステップせずに
           // 別クラスへの stepIn と停止中のブレークポイント変更を扱える。
-          for (Location loc : prepared.referenceType().allLineLocations()) {
-            manager.createBreakpointRequest(loc).enable();
+          synchronized (this) {
+            for (Location loc : prepared.referenceType().allLineLocations()) {
+              requests.put(manager.createBreakpointRequest(loc), line(loc));
+            }
+            updateRequests();
           }
         } else if (event instanceof LocatableEvent hit && shouldStop(hit)) {
           pause(hit);
@@ -186,7 +220,7 @@ final class JavaBlockSession {
   private long deadline() { return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout); }
 
   private int line(Location location) {
-    return offsets.get(location.declaringType().name()) + location.lineNumber();
+    return sourceLines.get(location.declaringType().name()).get(location.lineNumber() - 1);
   }
 
   private boolean shouldStop(LocatableEvent hit) throws Exception {
@@ -201,7 +235,7 @@ final class JavaBlockSession {
     for (var frame : thread.frames()) {
       Location loc = frame.location();
       String name = loc.declaringType().name();
-      if (!offsets.containsKey(name)) continue;
+      if (!sourceLines.containsKey(name)) continue;
       Source source = new Source();
       source.setPath(path);
       source.setName(Path.of(path).getFileName().toString());
@@ -238,12 +272,16 @@ final class JavaBlockSession {
     try {
       Move move = stop.resume.get(timeout, TimeUnit.MILLISECONDS);
       stepThread = thread.uniqueID();
-      stepDepth = switch (move) {
-        case CONTINUE -> -1;
-        case INTO -> Integer.MAX_VALUE;
-        case OVER -> thread.frameCount();
-        case OUT -> frames.size() == 1 ? 0 : thread.frameCount() - 1;
-      };
+      int depth = thread.frameCount();
+      synchronized (this) {
+        stepDepth = switch (move) {
+          case CONTINUE -> -1;
+          case INTO -> Integer.MAX_VALUE;
+          case OVER -> depth;
+          case OUT -> frames.size() == 1 ? 0 : depth - 1;
+        };
+        updateRequests();
+      }
     } finally {
       stopped = null;
     }
