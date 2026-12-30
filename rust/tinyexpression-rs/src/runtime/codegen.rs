@@ -21,7 +21,7 @@ use std::fmt::Write as _;
 
 use super::java;
 use super::ops::{self, Cmp, Declared, Equality, Math1, Op, Pred, StrFn, R};
-use super::walk::exact_variable_of_binary;
+use super::walk::{declare_parameters, exact_variable_of_binary, variable_equality_operands};
 use super::{ErrorKind, EvalError, NumberType, Program, ResultType};
 use crate::generated::ast::{Ast, AstValue};
 use crate::{Span, Value};
@@ -554,6 +554,21 @@ impl Generator<'_> {
                 left, op, right, ..
             } => {
                 let equality = format!("rt::Equality::{:?}", Equality::parse(op));
+                if !(self.declared_string(left) || self.declared_string(right)) {
+                    if let Some((l, r, written)) =
+                        variable_equality_operands(left, right, &self.declared)
+                    {
+                        let written = match written {
+                            Some(kind) => format!("Some({})", declared_lit(kind)),
+                            None => "None".to_owned(),
+                        };
+                        return Ok(self.code(&format!(
+                            "Ok(rt::Value::Boolean({equality}.test(rt::variables_equal(&x.scope, {}, {}, {written}), true)))",
+                            s(&l),
+                            s(&r)
+                        )));
+                    }
+                }
                 let (l, r) = if self.declared_string(left) || self.declared_string(right) {
                     (self.equality_string(left)?, self.equality_string(right)?)
                 } else {
@@ -744,8 +759,11 @@ impl Generator<'_> {
             self.methods.push((params, None));
         }
         for (offset, (_, expression)) in bodies.iter().enumerate() {
-            let body = self.node(expression)?;
-            self.methods[base + offset].1 = Some(body);
+            let saved_declared = self.declared.clone();
+            declare_parameters(&mut self.declared, &self.methods[base + offset].0.clone());
+            let body = self.node(expression);
+            self.declared = saved_declared;
+            self.methods[base + offset].1 = Some(body?);
         }
         let expression = self.node(expression)?;
         self.method_index = saved_methods;

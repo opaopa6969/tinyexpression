@@ -15,6 +15,13 @@ public class StringBooleanNotEqualClauseBuilder implements TokenCodeBuilder {
 		
 		List<Token> filteredChildren = token.filteredChildren;
 		
+		java.util.Optional<String> variables = VariableEqualityCode.build(filteredChildren.get(0),
+		    filteredChildren.get(1), tinyExpressionTokens);
+		if (variables.isPresent()) {
+		  builder.append("(false==" + variables.get() + ")");
+		  return;
+		}
+		
 		ExpressionOrLiteral left = StringClauseBuilder.SINGLETON.build(filteredChildren.get(0) , 
 		    tinyExpressionTokens);
 		ExpressionOrLiteral right = StringClauseBuilder.SINGLETON.build(filteredChildren.get(1) , 

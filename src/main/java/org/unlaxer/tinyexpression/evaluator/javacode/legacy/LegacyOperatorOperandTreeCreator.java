@@ -389,6 +389,13 @@ public class LegacyOperatorOperandTreeCreator implements TokenReConstructorInter
       
   }
 
+  /** See {@code OperatorOperandTreeCreator#equalityOperand} (#282). */
+  private Token equalityOperand(Token expression) {
+    Token variable = org.unlaxer.tinyexpression.evaluator.javacode.OperatorOperandTreeCreator
+        .singleVariableOperand(expression);
+    return variable != null ? variable : apply(expression);
+  }
+
   private Token stringFactor(Token token) {
     Token operator = ChoiceInterface.choiced(token);
     
@@ -791,15 +798,15 @@ public class LegacyOperatorOperandTreeCreator implements TokenReConstructorInter
       if(operatorWithString.parser instanceof StringEqualsExpressionParser) {
         
         return operatorWithString.newCreatesOf(
-          apply(StringEqualsExpressionParser.getLeftExpression(operatorWithString)),
-          apply(StringEqualsExpressionParser.getRightExpression(operatorWithString))
+          equalityOperand(StringEqualsExpressionParser.getLeftExpression(operatorWithString)),
+          equalityOperand(StringEqualsExpressionParser.getRightExpression(operatorWithString))
         );
         
       }else if(operatorWithString.parser instanceof StringNotEqualsExpressionParser) {
         
         return operatorWithString.newCreatesOf(
-          apply(StringNotEqualsExpressionParser.getLeftExpression(operatorWithString)),
-          apply(StringNotEqualsExpressionParser.getRightExpression(operatorWithString))
+          equalityOperand(StringNotEqualsExpressionParser.getLeftExpression(operatorWithString)),
+          equalityOperand(StringNotEqualsExpressionParser.getRightExpression(operatorWithString))
         );
         
 

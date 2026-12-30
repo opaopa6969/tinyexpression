@@ -5,12 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **計算の答えが変わる修正（#282）**: 変数どうしの `==` / `!=`（`if($a == $b){…}`、`match` の条件、`not($a == $b)`）が、
+  中身が違っても「同じ」と答えることがあった。6 つの実行方式と Rust 版（`eval-context`）のすべてで、次の決まりで比べる。
+  - 型が書いてあれば（その場の `as`・変数宣言・メソッドの引数）その型で比べる。宣言や引数に `as number` と書いた
+    変数どうしも、数として比べる。
+  - どこにも型が書いていなければ、渡された値の種類で比べる。種類が違えば（数の `1` と文字列の `'1'` など）「違う」、
+    片方だけ渡されていなければ「違う」、両方とも渡されていなければ「同じ」。
+  - 片方が数や文字の直書き（`$a == 2`、`$a == 'x'`）の比較は変わらない。
+
+  答えが変わる例: 数の 1 と 2 を渡した `$a == $b` は true から false に、`$a != $b` は false から true になる。
+  文字列の `x` と `y`（P4 系・AST 系）、true と false（`JAVA_CODE` 系）、片方の渡し忘れも同じく「違う」になる。
+  これまでの避け方（`$a + 0 == $b + 0`、`$a as string == $b as string`、`$a as boolean == $b as boolean`）は
+  そのまま同じ答えを返す。Java の差分 golden（953 式）では、この不具合に当たる 2 式・10 行だけ答えが変わった。
+  決まりの詳細は `docs/language-guide-ja.md` の「変数どうしの `==` / `!=`」。
+
 ### Added
 - VSIX playground: evaluation with the real Java evaluator, Java code blocks included (#217). Off by default; the
   user setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks` (application scope, trusted workspaces only)
   adds the evaluation target "Java（本物・この PC）". `PlaygroundEvalMain` runs `EvalContextService` in a process of
   its own with a 10 s limit; a formula with code blocks runs only on the "Java で実行" button. Without code blocks
   and stubs the result is compared with wasm (Rust). No new third-party dependency. See ADR-003.
+
+### Fixed
+- A return-type word (`number` / `float` / `string` / `boolean` / `object`) is a type only when no letter, digit or
+  `_` follows it (#283). `external numberOf(1)`, `external floatRate(1)` and `external numbers.Fee#calculate(1)` now
+  call `numberOf` / `floatRate` / `numbers.Fee#calculate` instead of a number external named `Of` / `Rate` /
+  `s.Fee#calculate`, in Java (both engines) and Rust. An untyped external stays a number call, so
+  `if(external booleanFlag(1)){1}else{0}` and `toUpperCase(external stringOf(1))` are now syntax errors like
+  `if(external flag(1)){1}else{0}` instead of calling `Flag` / `Of`; write the type (`external boolean booleanFlag(1)`).
+  The grammar keeps `@literalBoundary: none`; only these words became boundary-checked tokens. The 953 formulas of
+  the Java differential corpus parse to the same trees in Java and Rust as before.
+- Rust: a comment after a method parameter type is no longer part of `MethodParameterExpr.type`
+  (`$a as string /*name*/` gives `string`). Java already dropped it.
 
 ### Tests
 - One public parse call recognizes its source once (unlaxer-parser #1147): every entry of both Java engines and of the

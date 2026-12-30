@@ -4,6 +4,7 @@ grammar TinyExpressionP4 {
 
   @import numbers from 'lexical/numbers.ubnf'
   @import names from 'lexical/identifiers.ubnf'
+  @import chars from 'lexical/characters.ubnf'
   @import strings from 'lexical/strings.ubnf'
   @import fences from 'lexical/fences.ubnf'
 
@@ -23,6 +24,16 @@ grammar TinyExpressionP4 {
   token CODE_END ::= fences.CODE_END;
   token LONG_CODE_BLOCK ::= fences.LONG_CODE_BLOCK;
   token EOF ::= EOF;
+
+  // Return-type words (issue #283). The grammar keeps `@literalBoundary: none`, so a bare
+  // 'number' literal also matched the head of `numberOf`. Only these words get a boundary:
+  // they do not match when an identifier character follows. Being tokens, they also end
+  // exactly at the word, so a trailing comment stays out of MethodParameterExpr.type.
+  token NUMBER_TYPE_WORD ::= ('number' | 'float') NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  token STRING_TYPE_WORD ::= 'string' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  token BOOLEAN_TYPE_WORD ::= 'boolean' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  token OBJECT_TYPE_WORD ::= 'object' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  token RETURN_TYPE_WORD ::= NUMBER_TYPE_WORD | STRING_TYPE_WORD | BOOLEAN_TYPE_WORD | OBJECT_TYPE_WORD;
 
   @root
   @whitespace(layout.SPACES_AND_COMMENTS)
@@ -186,13 +197,12 @@ grammar TinyExpressionP4 {
 
   @declares(symbol=paramName)
   @mapping(MethodParameterExpr, params=[paramName, type])
-  MethodParameter ::= '$' IDENTIFIER @paramName [ 'as' ReturnType @type ] ;
+  MethodParameter ::= '$' IDENTIFIER @paramName [ 'as' RETURN_TYPE_WORD @type ] ;
 
-  NumberReturnType ::= 'number' | 'float' ;
-  StringReturnType ::= 'string' ;
-  BooleanReturnType ::= 'boolean' ;
-  ObjectReturnType ::= 'object' ;
-  ReturnType ::= NumberReturnType | StringReturnType | BooleanReturnType | ObjectReturnType ;
+  NumberReturnType ::= NUMBER_TYPE_WORD ;
+  StringReturnType ::= STRING_TYPE_WORD ;
+  BooleanReturnType ::= BOOLEAN_TYPE_WORD ;
+  ObjectReturnType ::= OBJECT_TYPE_WORD ;
 
   // ── External invocations ───────────────────────────────────────────────────
   // Syntax: external returning as <type> methodName(args)

@@ -94,6 +94,7 @@ import org.unlaxer.tinyexpression.parser.StringNotEqualsExpressionParser;
 import org.unlaxer.tinyexpression.parser.StringSetterParser;
 import org.unlaxer.tinyexpression.parser.StringTermParser;
 import org.unlaxer.tinyexpression.parser.StringVariableParser;
+import org.unlaxer.tinyexpression.parser.VariableParser;
 import org.unlaxer.tinyexpression.parser.TinyExpressionParser;
 import org.unlaxer.tinyexpression.parser.ToLowerCaseParser;
 import org.unlaxer.tinyexpression.parser.ToNumParser;
@@ -398,6 +399,39 @@ public class OperatorOperandTreeCreator implements TokenReConstructorInterface{
 
     throw unsupportedParser("apply", token, parser);
       
+  }
+
+  /**
+   * An operand of {@code ==}/{@code !=} read as a string comparison. A lone variable is kept as it
+   * is whatever its resolved type: {@code $a == $b} is read as a string comparison, but a variable
+   * whose declaration or method parameter says number or boolean must be compared as that type
+   * (#282, {@link VariableEqualityCode}).
+   */
+  private Token equalityOperand(Token expression) {
+    Token variable = singleVariableOperand(expression);
+    return variable != null ? variable : apply(expression);
+  }
+
+  public static Token singleVariableOperand(Token token) {
+    Token current = token;
+    for (int depth = 0; depth < 32 && current != null; depth++) {
+      Parser parser = current.parser;
+      if (parser instanceof VariableParser) {
+        return current;
+      }
+      if (parser instanceof StringFactorParser || parser instanceof StrictTypedStringFactorParser) {
+        current = ChoiceInterface.choiced(current);
+        continue;
+      }
+      if ((parser instanceof StringExpressionParser || parser instanceof StrictTypedStringExpressionParser
+          || parser instanceof StringTermParser || parser instanceof StrictTypedStringTermParser)
+          && current.filteredChildren.size() == 1) {
+        current = current.filteredChildren.get(0);
+        continue;
+      }
+      return null;
+    }
+    return null;
   }
 
   private Token stringFactor(Token token) {
@@ -802,15 +836,15 @@ public class OperatorOperandTreeCreator implements TokenReConstructorInterface{
       if(operatorWithString.parser instanceof StringEqualsExpressionParser) {
         
         return operatorWithString.newCreatesOf(
-          apply(StringEqualsExpressionParser.getLeftExpression(operatorWithString)),
-          apply(StringEqualsExpressionParser.getRightExpression(operatorWithString))
+          equalityOperand(StringEqualsExpressionParser.getLeftExpression(operatorWithString)),
+          equalityOperand(StringEqualsExpressionParser.getRightExpression(operatorWithString))
         );
         
       }else if(operatorWithString.parser instanceof StringNotEqualsExpressionParser) {
         
         return operatorWithString.newCreatesOf(
-          apply(StringNotEqualsExpressionParser.getLeftExpression(operatorWithString)),
-          apply(StringNotEqualsExpressionParser.getRightExpression(operatorWithString))
+          equalityOperand(StringNotEqualsExpressionParser.getLeftExpression(operatorWithString)),
+          equalityOperand(StringNotEqualsExpressionParser.getRightExpression(operatorWithString))
         );
         
 
