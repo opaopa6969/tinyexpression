@@ -156,9 +156,13 @@ public interface GeneralJavaClassCreator{
         return;
       }
     }
+    // A number, string or boolean of that name is a value of an object variable too (#282).
     builder.append("calculateContext.getObject(")
         .w(variableName)
-        .append(",java.lang.Object.class).orElse(null)");
+        .append(",java.lang.Object.class).orElse(org.unlaxer.tinyexpression.runtime.VariableEquality")
+        .append(".valueOf(calculateContext,")
+        .w(variableName)
+        .append("))");
   }
 
   default String objectExpressionCode(Token expression, TinyExpressionTokens tinyExpressionToken) {

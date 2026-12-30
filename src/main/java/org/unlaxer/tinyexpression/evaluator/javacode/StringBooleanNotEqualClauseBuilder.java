@@ -15,11 +15,10 @@ public class StringBooleanNotEqualClauseBuilder implements TokenCodeBuilder {
 		
 		List<Token> filteredChildren = token.filteredChildren;
 		
-		java.util.Optional<String> variables = VariableEqualityCode.build(filteredChildren.get(0),
-		    filteredChildren.get(1), tinyExpressionTokens);
-		if (variables.isPresent()) {
-		  builder.append("(false==" + variables.get() + ")");
-		  return;
+		// $a == $b, $a == call f(): the operands have no kind of their own (#282)
+		if (VariableEqualityCode.build(builder, filteredChildren.get(0), filteredChildren.get(1), true,
+		    tinyExpressionTokens)) {
+			return;
 		}
 		
 		ExpressionOrLiteral left = StringClauseBuilder.SINGLETON.build(filteredChildren.get(0) , 

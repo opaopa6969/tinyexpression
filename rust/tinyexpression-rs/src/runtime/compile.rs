@@ -14,7 +14,10 @@ use std::collections::HashMap;
 
 use super::java;
 use super::ops::{self, err, Cmp, Declared, Equality, Math1, Op, Pred, Scope, StrFn, R};
-use super::walk::{declare_parameters, exact_variable_of_binary, variable_equality_operands};
+use super::walk::{
+    computed_equality_operands, declare_parameters, exact_variable_of_binary,
+    variable_equality_operands, without_parentheses, EqualityOperand,
+};
 use super::{
     Context, ErrorKind, EvalError, ExternalCall, ExternalError, Host, NumberType, Program,
     ResultType,
@@ -510,21 +513,36 @@ impl Compiler<'_> {
                 left, op, right, ..
             } => {
                 let equality = Equality::parse(op);
-                if self.declared_string(left) || self.declared_string(right) {
-                    let l = self.equality_string(left);
-                    let r = self.equality_string(right);
+                let (bare_left, bare_right) =
+                    (without_parentheses(left), without_parentheses(right));
+                if let Some((l, r)) =
+                    variable_equality_operands(bare_left, bare_right, &self.declared)
+                {
+                    return Box::new(move |x, _| {
+                        let equal = ops::variables_equal(&x.scope, &l.0, l.1, &r.0, r.1);
+                        Ok(Value::Boolean(equality.test(equal, true)))
+                    });
+                }
+                if let Some((l, r)) =
+                    computed_equality_operands(bare_left, bare_right, &self.declared)
+                {
+                    let (left_computed, right_computed) = (l.is_computed(), r.is_computed());
+                    let l = self.equality_operand(l);
+                    let r = self.equality_operand(r);
+                    return Box::new(move |x, env| {
+                        let l = l(x, env)?;
+                        let r = r(x, env)?;
+                        let equal = ops::operands_equal(&l, left_computed, &r, right_computed);
+                        Ok(Value::Boolean(equality.test(equal, true)))
+                    });
+                }
+                if self.declared_string(bare_left) || self.declared_string(bare_right) {
+                    let l = self.equality_string(bare_left);
+                    let r = self.equality_string(bare_right);
                     return Box::new(move |x, env| {
                         let l = l(x, env)?;
                         let r = r(x, env)?;
                         Ok(Value::Boolean(equality.test(l, r)))
-                    });
-                }
-                if let Some((l, r, written)) =
-                    variable_equality_operands(left, right, &self.declared)
-                {
-                    return Box::new(move |x, _| {
-                        let equal = ops::variables_equal(&x.scope, &l, &r, written);
-                        Ok(Value::Boolean(equality.test(equal, true)))
                     });
                 }
                 let l = self.boolean_operand(left);
@@ -969,6 +987,15 @@ impl Compiler<'_> {
                     Box::new(move |x, env| Ok(java_string_or_empty(&inner(x, env)?)))
                 }
             },
+        }
+    }
+
+    fn equality_operand(&mut self, operand: EqualityOperand<'_>) -> Code {
+        match operand {
+            EqualityOperand::Variable(name, written) => {
+                Box::new(move |x, _| Ok(ops::written_value(&x.scope, &name, written)))
+            }
+            EqualityOperand::Computed(node) => self.node(node),
         }
     }
 

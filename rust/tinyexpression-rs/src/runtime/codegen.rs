@@ -21,7 +21,10 @@ use std::fmt::Write as _;
 
 use super::java;
 use super::ops::{self, Cmp, Declared, Equality, Math1, Op, Pred, StrFn, R};
-use super::walk::{declare_parameters, exact_variable_of_binary, variable_equality_operands};
+use super::walk::{
+    computed_equality_operands, declare_parameters, exact_variable_of_binary,
+    variable_equality_operands, without_parentheses, EqualityOperand,
+};
 use super::{ErrorKind, EvalError, NumberType, Program, ResultType};
 use crate::generated::ast::{Ast, AstValue};
 use crate::{Span, Value};
@@ -108,6 +111,13 @@ fn nt_lit(nt: NumberType) -> String {
 
 fn declared_lit(declared: Declared) -> String {
     format!("rt::Declared::{declared:?}")
+}
+
+fn written_lit(written: Option<Declared>) -> String {
+    match written {
+        Some(kind) => format!("Some({})", declared_lit(kind)),
+        None => "None".to_owned(),
+    }
 }
 
 fn value_lit(value: &Value, span: Span) -> Gen {
@@ -554,23 +564,35 @@ impl Generator<'_> {
                 left, op, right, ..
             } => {
                 let equality = format!("rt::Equality::{:?}", Equality::parse(op));
-                if !(self.declared_string(left) || self.declared_string(right)) {
-                    if let Some((l, r, written)) =
-                        variable_equality_operands(left, right, &self.declared)
-                    {
-                        let written = match written {
-                            Some(kind) => format!("Some({})", declared_lit(kind)),
-                            None => "None".to_owned(),
-                        };
-                        return Ok(self.code(&format!(
-                            "Ok(rt::Value::Boolean({equality}.test(rt::variables_equal(&x.scope, {}, {}, {written}), true)))",
-                            s(&l),
-                            s(&r)
-                        )));
-                    }
+                let (bare_left, bare_right) =
+                    (without_parentheses(left), without_parentheses(right));
+                if let Some((l, r)) =
+                    variable_equality_operands(bare_left, bare_right, &self.declared)
+                {
+                    return Ok(self.code(&format!(
+                        "Ok(rt::Value::Boolean({equality}.test(rt::variables_equal(&x.scope, {}, {}, {}, {}), true)))",
+                        s(&l.0),
+                        written_lit(l.1),
+                        s(&r.0),
+                        written_lit(r.1)
+                    )));
                 }
-                let (l, r) = if self.declared_string(left) || self.declared_string(right) {
-                    (self.equality_string(left)?, self.equality_string(right)?)
+                if let Some((l, r)) =
+                    computed_equality_operands(bare_left, bare_right, &self.declared)
+                {
+                    let (left_computed, right_computed) = (l.is_computed(), r.is_computed());
+                    let l = self.equality_operand(l)?;
+                    let r = self.equality_operand(r)?;
+                    return Ok(self.code(&format!(
+                        "let l = {l}(x)?;\nlet r = {r}(x)?;\nOk(rt::Value::Boolean({equality}.test(rt::operands_equal(&l, {left_computed}, &r, {right_computed}), true)))"
+                    )));
+                }
+                let string = self.declared_string(bare_left) || self.declared_string(bare_right);
+                let (l, r) = if string {
+                    (
+                        self.equality_string(bare_left)?,
+                        self.equality_string(bare_right)?,
+                    )
                 } else {
                     (self.boolean_operand(left)?, self.boolean_operand(right)?)
                 };
@@ -992,6 +1014,17 @@ impl Generator<'_> {
                     Ok(self.str_code(&format!("Ok(rt::java_string_or_empty(&{inner}(x)?))")))
                 }
             },
+        }
+    }
+
+    fn equality_operand(&mut self, operand: EqualityOperand<'_>) -> Gen {
+        match operand {
+            EqualityOperand::Variable(name, written) => Ok(self.code(&format!(
+                "Ok(rt::written_value(&x.scope, {}, {}))",
+                s(&name),
+                written_lit(written)
+            ))),
+            EqualityOperand::Computed(node) => self.node(node),
         }
     }
 

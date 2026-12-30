@@ -17,6 +17,7 @@ import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST.*;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4Evaluator;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.p4.P4EqualityOperands;
 import org.unlaxer.tinyexpression.p4.P4SourceText;
 import org.unlaxer.tinyexpression.runtime.VariableEquality;
 
@@ -1199,27 +1200,29 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
   @Override
   protected Object evalBooleanEqualityExpr(BooleanEqualityExpr node) {
     String op = node.op() == null ? "==" : node.op().strip();
-    // A declared-string operand (e.g. `var $name as string ...`) forces string equality on the
-    // pure-AST path. The grammar maps `$a == $b` to BooleanEqualityExpr regardless of declared
-    // type (declarations are dropped from the AST), so without this the operands would be coerced
-    // to boolean — the legacy/source path consults the same declared type. (#32 / handoff #44 "C")
-    if (isDeclaredStringEquality(node.left(), node.right())) {
-      String left = stringValueOfEqualityOperand(node.left());
-      String right = stringValueOfEqualityOperand(node.right());
-      return switch (op) {
-        case "==" -> left.equals(right);
-        case "!=" -> !left.equals(right);
-        default -> false;
-      };
-    }
-    // `$a == $b` (#282): both operands are variables. The grammar maps them to BooleanEqualityExpr
-    // whatever their values are, so a boolean comparison would make every non-boolean pair equal.
-    Optional<Boolean> variables = equalVariableOperands(node.left(), node.right());
-    if (variables.isPresent()) {
-      boolean equal = variables.get();
+    // Parentheses decide no type: `($a) == ($b)` is `$a == $b`.
+    Object leftOperand = P4EqualityOperands.withoutParentheses(node.left());
+    Object rightOperand = P4EqualityOperands.withoutParentheses(node.right());
+    // `$a == $b`, `$a == if(...){...}else{...}`, `$a == call f()` (#282): the kind of these operands
+    // is only known from their values. The grammar maps them to BooleanEqualityExpr whatever the
+    // values are, so a boolean comparison would make every non-boolean pair equal.
+    Optional<Boolean> byValue = equalVariableOperands(leftOperand, rightOperand)
+        .or(() -> equalComputedOperands(leftOperand, rightOperand));
+    if (byValue.isPresent()) {
+      boolean equal = byValue.get();
       return switch (op) {
         case "==" -> equal;
         case "!=" -> !equal;
+        default -> false;
+      };
+    }
+    // A string variable next to a boolean by form (`$name as string == true`) is compared as text.
+    if (isDeclaredStringEquality(leftOperand, rightOperand)) {
+      String left = stringValueOfEqualityOperand(leftOperand);
+      String right = stringValueOfEqualityOperand(rightOperand);
+      return switch (op) {
+        case "==" -> left.equals(right);
+        case "!=" -> !left.equals(right);
         default -> false;
       };
     }
@@ -1264,10 +1267,10 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
   }
 
   /**
-   * Equality of two variable operands (#282). A type written for either operand — {@code as},
-   * a declaration or a method parameter — decides the comparison and a missing value becomes that
-   * type's empty value, as before. Without any written type the values are compared by the kind
-   * they were passed as ({@link VariableEquality}). Empty when either operand is not a variable.
+   * Equality of two variable operands (#282). A type written for a variable ({@code as}, a
+   * declaration or a method parameter) decides how its value is read
+   * ({@link VariableEquality#valueAs}); one written type reads both variables. The values are then
+   * compared by kind. Empty when either operand is not a variable.
    */
   private Optional<Boolean> equalVariableOperands(Object left, Object right) {
     String leftName = equalityOperandVariableName(left);
@@ -1275,24 +1278,36 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     if (leftName == null || rightName == null) {
       return Optional.empty();
     }
-    ExpressionType type = writtenVariableType(left, leftName);
-    if (type == null) {
-      type = writtenVariableType(right, rightName);
+    ExpressionType leftType = writtenVariableType(left, leftName);
+    ExpressionType rightType = writtenVariableType(right, rightName);
+    return Optional.of(VariableEquality.equalValues(
+        VariableEquality.valueAs(context, leftName, leftType == null ? rightType : leftType),
+        VariableEquality.valueAs(context, rightName, rightType == null ? leftType : rightType)));
+  }
+
+  /**
+   * Equality when at least one operand is computed (an {@code if}, a {@code match} or a method call)
+   * and the other is computed or a variable (#282): the values are compared by kind. Empty when
+   * either operand is a boolean by form ({@code true}, {@code not(...)}, a comparison): that stays a
+   * boolean comparison.
+   */
+  private Optional<Boolean> equalComputedOperands(Object left, Object right) {
+    boolean leftComputed = P4EqualityOperands.isComputed(left);
+    boolean rightComputed = P4EqualityOperands.isComputed(right);
+    if (!leftComputed && !(left instanceof VariableRefExpr)
+        || !rightComputed && !(right instanceof VariableRefExpr)) {
+      return Optional.empty();
     }
-    if (type == null || type.isObject()) {
-      return Optional.of(VariableEquality.equal(context, leftName, rightName));
+    return Optional.of(VariableEquality.equalOperands(
+        equalityOperandValue(left), leftComputed, equalityOperandValue(right), rightComputed));
+  }
+
+  private Object equalityOperandValue(Object operand) {
+    if (!(operand instanceof VariableRefExpr variable)) {
+      return eval((TinyExpressionP4AST) operand);
     }
-    if (type.isNumber()) {
-      return Optional.of(VariableEquality.equalValues(
-          context.getNumber(leftName).map(Number.class::cast).orElse(0),
-          context.getNumber(rightName).map(Number.class::cast).orElse(0)));
-    }
-    if (type.isBoolean()) {
-      return Optional.of(context.getBoolean(leftName).orElse(false)
-          .equals(context.getBoolean(rightName).orElse(false)));
-    }
-    return Optional.of(context.getString(leftName).orElse("")
-        .equals(context.getString(rightName).orElse("")));
+    String varName = resolveVariableRefName(variable);
+    return VariableEquality.valueAs(context, varName, writtenVariableType(variable, varName));
   }
 
   private ExpressionType writtenVariableType(Object operand, String varName) {
