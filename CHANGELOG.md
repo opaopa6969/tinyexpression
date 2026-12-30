@@ -29,6 +29,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   7 式・32 行だけ答えが変わった。
   決まりの詳細は `docs/language-guide-ja.md` の「型が書いていないものどうしの `==` / `!=`」。
 
+- **計算の答えが変わる修正（#294）**: `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` で、真偽を返す `match` が、場合の値でなく
+  条件（いつも true）を返していた。`match{$n > 0 -> false, default -> true}` は、`n` が 5 のとき false になる。
+  数・文字列を返す `match` と、ほかの 4 方式は、前から正しく答えていて変わらない。
+
 ### Added
 - VSIX playground: evaluation with the real Java evaluator, Java code blocks included (#217). Off by default; the
   user setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks` (application scope, trusted workspaces only)
