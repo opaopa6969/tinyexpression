@@ -17,6 +17,15 @@ public class TinyExpressionP4DapLauncherExt {
     Launcher<IDebugProtocolClient> launcher =
         DSPLauncher.createServerLauncher(adapter, System.in, System.out);
     adapter.connect(launcher.getRemoteProxy());
-    launcher.startListening();
+    Runtime.getRuntime().addShutdownHook(new Thread(adapter::closeJava));
+    try {
+      launcher.startListening().get();
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+    } catch (java.util.concurrent.ExecutionException error) {
+      throw new IOException(error);
+    } finally {
+      adapter.closeJava();
+    }
   }
 }
