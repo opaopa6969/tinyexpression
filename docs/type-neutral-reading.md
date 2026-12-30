@@ -113,11 +113,11 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
 
 ## エラー
 
-書き方の誤りは、既定と同じように場所を指す。型の誤りは、合わない式の場所と理由を言う
+書き方の誤りは、`ubnfc` と同じように場所を指す。型の誤りは、合わない式の場所と理由を言う
 （Rust は `"stage":"type"`、終了コード 4。Java は `IllegalArgumentException`、`Parse failed at offset 4 (expected a number expression, found boolean): 1 + true`）。
 よくある書き間違い 16 個で比べた。▲ が指す場所。
 
-| 式と、既定が指す場所 | `type-neutral` |
+| 式と、`ubnfc` が指す場所 | `type-neutral` |
 |---|---|
 | `if($a > 1){1}▲` | 同じ |
 | `1 +▲` | 同じ |
@@ -136,8 +136,55 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
 | `▲foo(1)` | 同じ場所。理由は「知らない関数」 |
 | `if(1▲){2}else{3}` | `if(▲1){2}else{3}`。真偽でないのは `1` |
 
-固定している試験は `rust/tinyexpression-rs/tests/type-neutral/errors.tsv`。文の言い方と補完の比較は段 2
-（[#290](https://github.com/opaopa6969/tinyexpression/issues/290)）で行う。
+固定している試験は `rust/tinyexpression-rs/tests/type-neutral/errors.tsv`。
+
+### 既定を切り替えたときの、エラーの文と補完の比較（#290）
+
+テストで使っている 953 式、`tests/type-neutral/corpus.jsonl` の 7,102 式（でたらめな式・入れ替えた式・テストにある断られる文字列）、
+上の 16 個を合わせた 7,139 式を、`ubnfc` と `type-neutral` の両方で読んで比べた。補完は、953 式の各語の頭（4,729 か所）で、
+その前までを読ませた。**悪くなったのは、下の 4 式の TE コード（より一般的な TE020 になる）だけ**で、どれも位置はより先を指す。
+
+| 比べたもの | 結果 |
+|---|---|
+| 両方が読む | 4,028 式。木も同じ（段 1） |
+| `type-neutral` だけ読む | 239 式（`corpus.jsonl` で `"new":true` の印の式） |
+| `type-neutral` だけ断る | 0 式 |
+| 両方が書き方の誤りとする（Rust・playground） | 1,747 式。同じ位置 898、より先 849（`ubnfc` は頭だけ読めたところで諦めるため）。TE コードは 1,647 式が同じ、96 式がより具体的に（TE020 → TE002 60、→ TE004 31、→ TE011 4、TE002 → TE004 1）、4 式が TE020 に（下） |
+| `ubnfc` は書き方の誤り、`type-neutral` は型の誤り | 1,116 式。型の誤りは「場所と理由」を言う（`expected a number expression, found boolean`、`unknown name b` など）。場所は 915 式が同じ、199 式がより前（合わない式の頭）、2 式がより先 |
+| 両方が型の誤り | 9 式。同じ文 |
+| Java の文（`P4PreferredAstMapper`） | 書き方の誤りは、どちらも `Parse failed: …`。型の誤りの 1,116 式は `Parse failed: …` から `Parse failed at offset N (理由): …` になる。計算機（`Calculator`）の例外の文は、どちらも `generated P4 grammar rejected formula: …` で変わらない |
+| LSP の診断（`tools/tinyexpression-p4-lsp-vscode`） | 6,900 式で同じ。`type-neutral` だけ読む 239 式は、構文エラーを出さない（うち 2 式は、TE020 の代わりに、`match` の場合の値に関数の呼び出しを書いた TE025 を出す）。補完はカタログの語の前方一致なので、読み方に関係しない |
+| playground の補完（`expected` で候補を絞る） | 4,729 か所のうち、同じ 2,402、候補が増える 536、絞らなくなる 6（型の誤りになるところ）、両方絞らない 1,785。**消える候補は 0** |
+
+TE020 になる 4 式。
+
+| 式 | `ubnfc` | `type-neutral` |
+|---|---|---|
+| `not number` | 4 文字目、TE002（`(` がいる） | 10 文字目、TE020。`not` を名前、`number` をメソッドの宣言の頭と読み、名前が足りないと言う |
+| `periodStartInclusive:2018-05-01_00:00:00` | 0 文字目、TE002 | 20 文字目（`:`）、TE020 |
+| `remitterAccountHolderKana:` | 0 文字目、TE002 | 25 文字目（`:`）、TE020 |
+| `@annotation(niku='meat' , age = 63 , isDead=1==1)` | 45 文字目、TE004 | 49 文字目（終わり）、TE020。注釈は正しく、後ろの式がない |
+
+直したこと:
+
+- **期待される入力を語で並べる。** 型中立の文法は、関数名・`true`/`false`・`.trim` などのメソッド・`.in`・`as`・型の語を、
+  字句の名前（`BARE_NAME`・`TRUTH`・`MEMBER`・`IN`・`AS`・`TYPE_WORD`・`RETURN_TYPE_WORD`・`CALLEE`）で返す。
+  Rust の診断の `expected` では、これを `ubnfc` と同じ語に直す（`frontend::spell_neutral`）。`inDayTimeRange(` の中では
+  曜日（`MONDAY` … `SUNDAY`）も並べる。playground は `expected` にある語だけを補完に出すので、直さないと関数・`true`・曜日の候補が
+  消えていた。`farthestExpected` は、パーサーの言葉のまま。
+  - 型で絞らないので、`1 + ` の後にも文字列の関数が並ぶ（候補が増える側）。型に合うものだけに絞るのは、型の表（段 4）の後。
+- **書きかけの語には続きを言う。** `ubnfc` は `sqrt` の後に `(`、`var` の後に `$` がいると言った。`type-neutral` は名前として読むので、
+  型の誤り `unknown name sqrt` に、`(a function call is written sqrt(...))`、`var`・`variable`・`import` にも書き方を添える
+  （Java の `TypeNeutralReader.unknownName`、Rust の `type_neutral::unknown_name`）。
+- **LSP は、既定の入口が読む式を構文エラーにしない。** LSP の構文診断は、型つきの文法（Classic）のまま。Classic が断っても、
+  既定の入口（`P4PreferredAstMapper`）が読めば、構文エラーを出さず、その木を使う。`-Dtinyexpression.p4.engine=ubnfc` なら前と同じ。
+- **演算子の診断の共有表**（`catalog/fixtures/operator-diagnostics.json`）: `1&&2` などの 4 行は、`type-neutral` が 2 つ目の `&` を
+  指す（`1 &` までは書き方として正しいので）。`$a&&$b` などほかの行と同じ指し方になる。wasm 用の位置を `wasmFailureCp` に書いた。
+  TE023 の判定は変わらない。
+
+比べ直す道具は [`experiments/type-neutral/errors-290/`](../experiments/type-neutral/errors-290/README.md)
+（`tinyexpression check --p4-engine …`、playground の `parseDiagnostic`・補完の絞り方、Java の `P4PreferredAstMapper` と
+LSP の `parseDocument` を、そのまま使う）。
 
 ## 確かめ方
 
@@ -152,5 +199,8 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
   コンパイラの版によって数段前後する）。Java は呼び出し元のスタックの大きさで決まり、どちらの入口も数百段まで読める
   （既定のスタックで、括弧だけの入れ子は 1,400 段ほど → 600 段ほど）。
 
-文法を変えるとき（段 2 で既定を切り替えるまで）は、`tinyexpression-p4.ubnf` と `tinyexpression-neutral.ubnf` の
+- 既定の入口で #284 の表が正しく答えることは、Java の `NewlyReadableAllBackendsTest`（6 方式）と Rust の
+  `tests/default_engine.rs` が、同じ表（`src/test/resources/newly-readable/cases.tsv`）で確かめる。
+
+`ubnfc` を残している間は、文法を変えるときに `tinyexpression-p4.ubnf` と `tinyexpression-neutral.ubnf` の
 両方を直す。片方だけでは、上の試験が落ちる。

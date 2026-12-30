@@ -5,8 +5,9 @@
 
 **結果: テストで使っている 953 式を 1 回で全部読めて、いまとまったく同じ木に組み立てられた。この案は続ける価値がある。**
 
-ここにあるファイルは、ビルドにも配布物にも入らない。製品には #289 で、Java・Rust のもう 1 つの入口 `type-neutral` として入れた
-（[docs/type-neutral-reading.md](../../docs/type-neutral-reading.md)）。`neutral.ubnf` と `retype.py` は実験の記録で、
+ここにあるファイルは、ビルドにも配布物にも入らない。製品には #289 で、Java・Rust のもう 1 つの入口 `type-neutral` として入れ、
+#290 で既定にした（[docs/type-neutral-reading.md](../../docs/type-neutral-reading.md)。既定を切り替えたときの
+エラーの文と補完の比較は [`errors-290/`](errors-290/README.md)）。`neutral.ubnf` と `retype.py` は実験の記録で、
 製品の文法（`tinyexpression-neutral.ubnf`）とは次の点が違う。
 
 - 製品の文法には、利用者の型のために足した 2 つがない（段 4 で足す）。

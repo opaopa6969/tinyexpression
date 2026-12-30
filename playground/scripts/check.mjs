@@ -84,7 +84,9 @@ for (const row of operatorCases) {
   if (row.operator != null) {
     const failure = te.check(row.input).result;
     assert.equal(failure.stage, 'parse', row.input);
-    assert.equal(failure.diagnostic.offset, row.failureCp, row.input);
+    // #290: wasm reads with the default (type-neutral) engine, which accepts the first `&` / `|`
+    // after a number and fails at the second, like after `$a`; the Java LSP keeps the typed grammar.
+    assert.equal(failure.diagnostic.offset, row.wasmFailureCp ?? row.failureCp, row.input);
     const original = JSON.stringify(failure.diagnostic);
     const located = parseDiagnostic(catalog, row.input, failure.diagnostic);
     assert.equal(located.from, [...row.input].slice(0, failure.diagnostic.offset).join('').length, row.input);
