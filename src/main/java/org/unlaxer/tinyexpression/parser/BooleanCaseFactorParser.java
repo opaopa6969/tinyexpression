@@ -37,8 +37,11 @@ public class BooleanCaseFactorParser extends JavaStyleDelimitedLazyChain{
 
   @TokenExtractor(timings = {Timing.UseOperatorOperandTree})
 	public static Token getExpression(Token thisParserParsed) {
-		return thisParserParsed.getChild(
-		    TokenPredicators.parserImplements(BooleanExpression.class, VariableParser.class));
+		// 条件も真偽の式なので、最初の子でなく、-> の後ろの子が場合の値になる（#294）
+		return thisParserParsed.getChildren(
+		    TokenPredicators.parserImplements(BooleanExpression.class, VariableParser.class))
+		    .reduce((condition, value) -> value)
+		    .orElseThrow();
 	}
 
 }
