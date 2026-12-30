@@ -58,6 +58,12 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   // ── AOT program mode (issue #265): "aotProgram" in launch.json ──
 
+  private volatile JavaBlockSession javaSession;
+  private Map<String, String> javaValues;
+  private int lineBase = 1;
+  private int columnBase = 1;
+  private boolean configuring;
+
   private volatile AotProgramSession aotSession;
   private String aotRequest = "";
   private volatile AotProgramSession.Outcome aotOutcome;
@@ -68,7 +74,11 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   @Override
   public CompletableFuture<Capabilities> initialize(InitializeRequestArguments args) {
+    lineBase = args != null && Boolean.FALSE.equals(args.getLinesStartAt1()) ? 0 : 1;
+    columnBase = args != null && Boolean.FALSE.equals(args.getColumnsStartAt1()) ? 0 : 1;
     return super.initialize(args).thenApply(capabilities -> {
+      capabilities.setSupportsExceptionInfoRequest(true);
+      capabilities.setSupportsTerminateRequest(true);
       capabilities.setSupportsSetVariable(true);
       capabilities.setSupportsEvaluateForHovers(true);
       return capabilities;
@@ -85,7 +95,11 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
         args == null ? Map.of() : args);
     // Reset the process-global policy on every launch, including launches that later fail
     // validation, so a previous trusted session cannot leak its opt-in to the next one.
-    JavaCodeBlockPolicy.setEnabled(Boolean.TRUE.equals(effectiveArgs.get("allowJavaCodeBlocks")));
+    closeJava();
+    JavaCodeBlockPolicy.reset();
+    javaValues = null;
+    configuring = false;
+    List<FormulaInfoSourceDocument.Section> sections = List.of();
     aotSession = null;
     aotOutcome = null;
     if (effectiveArgs.get("aotProgram") != null) {
@@ -108,6 +122,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
     if (looksLikeFormulaInfo(capturedOriginalSource)) {
       FormulaInfoSourceDocument document = FormulaInfoSourceDocument.parse(capturedOriginalSource);
+      sections = document.sections();
       selectedFormulaSection = document.section(selectedCalculatorName).orElseThrow(() ->
           new IllegalArgumentException("Unknown FormulaInfo calculatorName: " + selectedCalculatorName));
       selectedCalculatorName = selectedFormulaSection.calculatorName();
@@ -129,12 +144,35 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
       }
     }
 
+    if (Boolean.TRUE.equals(effectiveArgs.get("allowJavaCodeBlocks")) && capturedOriginalSource.contains("```")) {
+      long timeout = effectiveArgs.get("javaDebugTimeoutMs") instanceof Number n ? n.longValue() : 300000;
+      if (timeout < 1 || timeout > Integer.MAX_VALUE) {
+        return CompletableFuture.failedFuture(new IllegalArgumentException("javaDebugTimeoutMs が範囲外です"));
+      }
+      var input = new JavaEvaluation(capturedOriginalSource, capturedRuntimeMode,
+          selectedFormulaSection == null ? null : selectedCalculatorName, Map.copyOf(injectedVariables));
+      var session = new JavaBlockSession(input, sections, capturedProgram, lineBase, columnBase,
+          timeout, client::stopped);
+      if (session.hasBlocks()) javaSession = session;
+    }
     return super.launch(effectiveArgs);
   }
 
   @Override
   protected DebugSource resolveDebugSource(
       String program, String originalSource, Map<String, Object> launchArguments) {
+    if (javaSession != null) {
+      String text = selectedFormulaSection == null ? capturedOriginalSource : selectedFormulaSection.debugSource();
+      int offset = selectedFormulaSection == null ? 0 : selectedFormulaSection.lineOffset();
+      // 評価済みの先頭ブロックは式のステップから外し、元の行番号を保つ。
+      int end = 0;
+      for (var block : org.unlaxer.tinyexpression.codeblock.CodeBlockSource.parse(text)) {
+        end = text.offsetByCodePoints(0, block.span().end());
+      }
+      while (end < text.length() && Character.isWhitespace(text.charAt(end))) end++;
+      return debugSource(text.substring(end), offset + (int) text.substring(0, end).chars()
+          .filter(c -> c == '\n').count());
+    }
     if (selectedFormulaSection == null) {
       return super.resolveDebugSource(program, originalSource, launchArguments);
     }
@@ -145,6 +183,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   protected Map<String, String> runtimeVariables(
       String source, String runtimeMode, Map<String, Object> launchArguments) {
+    if (javaSession != null) return javaValues;
     if (selectedFormulaSection != null) {
       // Evaluate the dependency graph exactly once. Calling debugVariables first would execute
       // the selected formula a second time, which is observable for Java/side-effect formulas.
@@ -167,8 +206,63 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
       CompletableFuture.runAsync(() -> runAot(session));
       return CompletableFuture.completedFuture(null);
     }
+    JavaBlockSession session = javaSession;
+    if (session != null) {
+      if (configuring) return CompletableFuture.failedFuture(new IllegalStateException("評価済みです"));
+      configuring = true;
+      Thread.startVirtualThread(() -> evaluateJava(session, args));
+      return CompletableFuture.completedFuture(null);
+    }
     CompletableFuture<Void> base = super.configurationDone(args);
     return base.thenRun(this::runP4Probe);
+  }
+
+  private void evaluateJava(JavaBlockSession session, org.eclipse.lsp4j.debug.ConfigurationDoneArguments args) {
+    try {
+      var values = session.evaluate();
+      synchronized (this) {
+        if (javaSession != session) return;
+        javaValues = values;
+        if (session.returning()) stopOnEntry = true;
+        super.configurationDone(args).join();
+        runP4Probe();
+      }
+    } catch (Exception error) {
+      synchronized (this) {
+        if (javaSession != session) return;
+        sendOutputEvent("stderr", "Java 評価を終了しました " + error + "\n");
+        finishProcess(1);
+      }
+    }
+  }
+
+  synchronized void closeJava() {
+    var session = javaSession;
+    javaSession = null;
+    if (session != null) session.close();
+  }
+
+  private JavaBlockSession.Stop javaStop() {
+    var session = javaSession;
+    return session == null ? null : session.stopped;
+  }
+
+  private CompletableFuture<Void> move(JavaBlockSession.Move move) {
+    var stop = javaStop();
+    if (stop == null || !stop.resume().complete(move)) {
+      return CompletableFuture.failedFuture(new IllegalStateException("Java の停止中だけ操作できます"));
+    }
+    return CompletableFuture.completedFuture(null);
+  }
+
+  @Override
+  public CompletableFuture<Void> stepIn(org.eclipse.lsp4j.debug.StepInArguments args) {
+    return move(JavaBlockSession.Move.INTO);
+  }
+
+  @Override
+  public CompletableFuture<Void> stepOut(org.eclipse.lsp4j.debug.StepOutArguments args) {
+    return move(JavaBlockSession.Move.OUT);
   }
 
   // =========================================================================
@@ -177,6 +271,8 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
 
   @Override
   public CompletableFuture<VariablesResponse> variables(VariablesArguments args) {
+    var stop = javaStop();
+    if (stop != null) return CompletableFuture.completedFuture(stop.variables(args.getVariablesReference()));
     if (aotSession != null) return CompletableFuture.completedFuture(aotVariables());
     return super.variables(args).thenApply(response -> {
       List<Variable> vars = new ArrayList<>(Arrays.asList(response.getVariables()));
@@ -203,6 +299,8 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<SetVariableResponse> setVariable(SetVariableArguments args) {
     if (aotSession != null) return unsupportedInAot("setVariable");
+    if (javaSession != null) return CompletableFuture.failedFuture(
+        new IllegalStateException("Java の再実行を避けるため変数は読み取り専用です"));
     String requestedName = args.getName();
     String name = requestedName != null && requestedName.startsWith("$")
         ? requestedName.substring(1) : requestedName;
@@ -331,7 +429,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   private void runAot(AotProgramSession session) {
     AotProgramSession.Outcome outcome;
     try {
-      aotOutput("console", "Running the AOT program " + session.binary() + "\n");
+      sendOutputEvent("console", "Running the AOT program " + session.binary() + "\n");
       outcome = session.run(aotRequest);
     } catch (Exception failure) {
       if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
@@ -340,10 +438,10 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     }
     if (aotSession != session) return; // a new launch replaced this one
     aotOutcome = outcome;
-    if (!outcome.response().isEmpty()) aotOutput("stdout", outcome.response() + "\n");
+    if (!outcome.response().isEmpty()) sendOutputEvent("stdout", outcome.response() + "\n");
     if (outcome.ok() || outcome.location().isEmpty()) {
-      if (!outcome.ok()) aotOutput("stderr", outcome.errorKind() + ": " + outcome.message() + "\n");
-      aotFinish(outcome.exitCode());
+      if (!outcome.ok()) sendOutputEvent("stderr", outcome.errorKind() + ": " + outcome.message() + "\n");
+      finishProcess(outcome.exitCode());
       return;
     }
     AotProgramSession.Location location = outcome.location().get();
@@ -364,7 +462,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     if (client != null) client.stopped(stopped);
   }
 
-  private void aotOutput(String category, String text) {
+  private void sendOutputEvent(String category, String text) {
     if (client == null) return;
     org.eclipse.lsp4j.debug.OutputEventArguments event = new org.eclipse.lsp4j.debug.OutputEventArguments();
     event.setCategory(category);
@@ -372,7 +470,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
     client.output(event);
   }
 
-  private void aotFinish(int exitCode) {
+  private void finishProcess(int exitCode) {
     if (client == null) return;
     org.eclipse.lsp4j.debug.ExitedEventArguments exited = new org.eclipse.lsp4j.debug.ExitedEventArguments();
     exited.setExitCode(exitCode);
@@ -415,6 +513,8 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<org.eclipse.lsp4j.debug.StackTraceResponse> stackTrace(
       org.eclipse.lsp4j.debug.StackTraceArguments args) {
+    var stop = javaStop();
+    if (stop != null) return CompletableFuture.completedFuture(stop.trace());
     if (aotSession == null) return super.stackTrace(args);
     org.eclipse.lsp4j.debug.StackTraceResponse response = new org.eclipse.lsp4j.debug.StackTraceResponse();
     AotProgramSession.Outcome outcome = aotOutcome;
@@ -442,6 +542,8 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<org.eclipse.lsp4j.debug.ScopesResponse> scopes(
       org.eclipse.lsp4j.debug.ScopesArguments args) {
+    var stop = javaStop();
+    if (stop != null) return CompletableFuture.completedFuture(stop.scopes(args.getFrameId()));
     if (aotSession == null) return super.scopes(args);
     org.eclipse.lsp4j.debug.Scope scope = new org.eclipse.lsp4j.debug.Scope();
     scope.setName("AOT program");
@@ -455,6 +557,13 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<org.eclipse.lsp4j.debug.ExceptionInfoResponse> exceptionInfo(
       org.eclipse.lsp4j.debug.ExceptionInfoArguments args) {
+    var stop = javaStop();
+    if (stop != null && stop.exception() != null) {
+      var info = new org.eclipse.lsp4j.debug.ExceptionInfoResponse();
+      info.setExceptionId(stop.exception());
+      info.setBreakMode(org.eclipse.lsp4j.debug.ExceptionBreakMode.ALWAYS);
+      return CompletableFuture.completedFuture(info);
+    }
     AotProgramSession.Outcome outcome = aotOutcome;
     if (aotSession == null || outcome == null || outcome.ok()) return unsupportedInAot("exceptionInfo");
     org.eclipse.lsp4j.debug.ExceptionInfoResponse response = new org.eclipse.lsp4j.debug.ExceptionInfoResponse();
@@ -467,7 +576,19 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<org.eclipse.lsp4j.debug.SetBreakpointsResponse> setBreakpoints(
       org.eclipse.lsp4j.debug.SetBreakpointsArguments args) {
-    if (aotSession == null) return super.setBreakpoints(args);
+    if (aotSession == null) {
+      var session = javaSession;
+      return super.setBreakpoints(args).thenApply(response -> {
+        if (session != null) {
+          var points = response.getBreakpoints();
+          if (points.length == 0 || points[0].isVerified()) {
+            session.lines = Arrays.stream(points).map(org.eclipse.lsp4j.debug.Breakpoint::getLine)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+          }
+        }
+        return response;
+      });
+    }
     org.eclipse.lsp4j.debug.SourceBreakpoint[] requested = args.getBreakpoints();
     int count = requested == null ? 0 : requested.length;
     org.eclipse.lsp4j.debug.Breakpoint[] breakpoints = new org.eclipse.lsp4j.debug.Breakpoint[count];
@@ -486,23 +607,34 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<Void> next(org.eclipse.lsp4j.debug.NextArguments args) {
     if (aotSession != null) return unsupportedInAot("next");
+    if (javaStop() != null) return move(JavaBlockSession.Move.OVER);
     return super.next(args);
   }
 
   @Override
   public CompletableFuture<org.eclipse.lsp4j.debug.ContinueResponse> continue_(
       org.eclipse.lsp4j.debug.ContinueArguments args) {
+    if (javaStop() != null) return move(JavaBlockSession.Move.CONTINUE).thenApply(ignored -> {
+      var response = new org.eclipse.lsp4j.debug.ContinueResponse();
+      response.setAllThreadsContinued(true);
+      return response;
+    });
     if (aotSession == null) return super.continue_(args);
     AotProgramSession.Outcome outcome = aotOutcome;
     if (outcome == null) return unsupportedInAot("continue before the program finished");
     org.eclipse.lsp4j.debug.ContinueResponse response = new org.eclipse.lsp4j.debug.ContinueResponse();
     response.setAllThreadsContinued(true);
-    aotFinish(outcome.exitCode());
+    finishProcess(outcome.exitCode());
     return CompletableFuture.completedFuture(response);
   }
 
   @Override
   public CompletableFuture<Void> terminate(org.eclipse.lsp4j.debug.TerminateArguments args) {
+    if (javaSession != null) {
+      closeJava();
+      client.terminated(new org.eclipse.lsp4j.debug.TerminatedEventArguments());
+      return super.disconnect(new org.eclipse.lsp4j.debug.DisconnectArguments());
+    }
     AotProgramSession session = aotSession;
     if (session == null) {
       return CompletableFuture.failedFuture(new org.eclipse.lsp4j.jsonrpc.ResponseErrorException(
@@ -519,6 +651,7 @@ public class TinyExpressionP4DebugAdapterExt extends TinyExpressionP4DebugAdapte
   @Override
   public CompletableFuture<Void> disconnect(org.eclipse.lsp4j.debug.DisconnectArguments args) {
     AotProgramSession session = aotSession;
+    closeJava();
     if (session != null) session.kill();
     return super.disconnect(args);
   }

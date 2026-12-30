@@ -88,6 +88,12 @@ public class CompileContext implements Closeable{
 
   public Try<ClassAndByteCode> compile(ClassName className , String javaSourceCode) {
     
+    return compile(className, javaSourceCode, false);
+  }
+
+  public Try<ClassAndByteCode> compile(ClassName className, String javaSourceCode, boolean debug) {
+    var options = new java.util.ArrayList<>(compilationOptions());
+    if (debug) options.add("-g");
     JavaFileObject javaFileObjectForJava = new MemoryJavaFileObjectForJava(className, javaSourceCode);
 
     StringWriter output = new StringWriter();
@@ -96,7 +102,7 @@ public class CompileContext implements Closeable{
 
       JavaCompiler.CompilationTask task = compiler.getTask(
           new PrintWriter(output), memoryFileManager, null,
-          compilationOptions(), null, Arrays.asList(javaFileObjectForJava));
+          options, null, Arrays.asList(javaFileObjectForJava));
 
       boolean success = task.call();
 
