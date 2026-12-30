@@ -77,7 +77,7 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
   `$x as string == …`）は `ParseException` になる。
 - 真偽の枝の中の比較で、型の書いていない変数を真偽として読む（`if($vip){$price > 0}else{false}` が `CompileError`）。
 
-どれも段 2 の範囲の外なので、別の issue で扱う。
+どれも段 2 の範囲の外なので、[#300](https://github.com/opaopa6969/tinyexpression/issues/300) で扱う。
 
 ## しくみ
 

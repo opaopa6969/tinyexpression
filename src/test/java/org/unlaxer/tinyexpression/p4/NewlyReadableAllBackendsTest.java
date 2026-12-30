@@ -32,7 +32,7 @@ import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
  *   <li>{@code DSL_JAVA_CODE} and {@code P4_DSL_JAVA_CODE} also read the formula with the
  *       {@code JAVA_CODE} grammar before they emit Java from the P4 tree, and their emitter reads
  *       an untyped variable in a comparison inside a boolean branch as a boolean. So they answer
- *       only part of the table; the rest fails, with either engine, as before.</li>
+ *       only part of the table; the rest fails, with either engine, as before (#300).</li>
  *   <li>{@code JAVA_CODE} and {@code JAVA_CODE_LEGACY_ASTCREATOR} have a grammar of their own and
  *       do not depend on the engine.</li>
  * </ul>

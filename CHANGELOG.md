@@ -12,7 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - これまで読めた式は、同じ木と同じ答えになる（Java の差分 golden の 953 式と、でたらめな式など 7,102 式で確かめた）。
   - 変数で始まる式を、枝・引数・条件の中に書ける（`if($vip){$name + '様'}else{$name}`、`if($a == $b.trim()){1}else{0}`、
     `external greet($first + ' ' + $last)` など）。`AST_EVALUATOR`・`P4_AST_EVALUATOR` と Rust は #284 の表のすべてを
-    正しく答える。`DSL_JAVA_CODE` 系は、作る前に `JAVA_CODE` の文法でも読むので、一部はこれまでどおり断る。
+    正しく答える。`DSL_JAVA_CODE` 系は、作る前に `JAVA_CODE` の文法でも読むので、一部はこれまでどおり断る（#300）。
     `JAVA_CODE` 系は自分の文法で読むので変わらない（docs/type-neutral-reading.md の「6 つの実行方式」）。
   - **前の既定に戻す方法**: `p4Engine:ubnfc`（FormulaInfo のブロック）、`-Dtinyexpression.p4.engine=ubnfc`（JVM 全体）、
     `P4ParserEngine.UBNFC`（Java）、`P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`（Rust）。
