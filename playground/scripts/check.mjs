@@ -30,7 +30,7 @@ import { externalCandidates, addExternalCandidates, stubsUsedBy, isMissingStubFa
 import { codeBlockFolding } from '../src/syntax-view.js';
 import { foldable } from '@codemirror/language';
 import { tourSteps, helpSections, selectorPresentInHtml } from '../src/guide-content.js';
-import { configuredServerUrl, DEFAULT_SERVER_EVAL_URL, probeServer, createServerRuntime, createHostRuntime, needsExplicitRun, compareWithWasm, withWasmDiagnostic, realClassesOf, REQUESTED_WITH } from '../src/eval-target.js';
+import { formulaResultText, configuredServerUrl, DEFAULT_SERVER_EVAL_URL, probeServer, createServerRuntime, createHostRuntime, needsExplicitRun, compareWithWasm, withWasmDiagnostic, realClassesOf, REQUESTED_WITH } from '../src/eval-target.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -492,6 +492,10 @@ assert.deepEqual(run.formulas.map((f) => f.value.value), ['42', true]);
   const withStubs = te.runContext(toRequest({ ...emptyState(), externals: rows }, { document: doc69 })).result;
   assert.ok(withStubs.ok, JSON.stringify(withStubs).slice(0, 400));
   assert.equal(withStubs.formulas.length, 10);
+  const calcLong = withStubs.formulas.find((f) => f.info.calculatorName === 'calcLong');
+  assert.equal(calcLong.value.kind, 'long');
+  assert.equal(formulaResultText(calcLong), '846744073709551614');
+  assert.equal(formulaResultText({ value: { kind: 'int', value: 0 } }), '0');
   assert.ok(withStubs.formulas.every((f) => f.value));
   assert.equal(withStubs.formulas[0].value.value, '1');
   rows[1].value = 'false';

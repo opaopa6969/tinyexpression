@@ -30,7 +30,7 @@ import { codeBlocksOf } from './code-block.js';
 import { externalCandidates, addExternalCandidates, stubsUsedBy, stubLabel, isMissingStubFailure } from './externals.js';
 import { createTour } from './tour.js';
 import { createHelp } from './help.js';
-import { configuredServerUrl, probeServer, createServerRuntime, createHostRuntime, needsExplicitRun, compareWithWasm, withWasmDiagnostic, realClassesOf, targetLabel } from './eval-target.js';
+import { formulaResultText, configuredServerUrl, probeServer, createServerRuntime, createHostRuntime, needsExplicitRun, compareWithWasm, withWasmDiagnostic, realClassesOf, targetLabel } from './eval-target.js';
 import './style.css';
 
 const STORAGE_KEY = 'tinyexpression-playground-v1';
@@ -493,7 +493,7 @@ function renderFormulaInfo(result, evaluated) {
         const used = f.value
           ? stubsUsedBy([info.formulaText], state.context.externals).filter((stub) => !real.includes(stub.class)) : [];
         cell = f.value
-          ? el('td', { class: 'ok' }, f.value.value === undefined ? kindLabel(f.value) : String(f.value.value),
+          ? el('td', { class: 'ok' }, formulaResultText(f),
             used.length ? [' ', el('span', { class: 'stub-tag', title: `仮の値で代用: ${used.map(stubLabel).join('、')}` }, '仮の値')] : null)
           : el('td', { class: 'ng', title: f.error?.message ?? '' }, `${f.error?.kind ?? 'error'}`,
             isMissingStubFailure(f.error) ? [' ', el('button', { class: 'link', title: f.error.message, onclick: () => pickExternals() }, '仮の値を追加')] : null);

@@ -240,9 +240,7 @@ public final class EvalContextService implements AutoCloseable {
       String json;
       int exit;
       try {
-        Object value = calculator.apply(context);
-        json = "{\"ok\":true,\"value\":" + JsonOut.value(value) + ",\"text\":"
-            + JsonOut.string(String.valueOf(value)) + "}";
+        json = "{\"ok\":true," + resultFields(calculator.apply(context)) + "}";
         exit = EvalContextResponse.EXIT_SUCCESS;
       } catch (Throwable failure) {
         rethrowFatal(failure);
@@ -255,6 +253,10 @@ public final class EvalContextService implements AutoCloseable {
       }
       return new EvalContextResponse(exit, json);
     }
+  }
+
+  private static String resultFields(Object value) {
+    return "\"value\":" + JsonOut.value(value) + ",\"text\":" + JsonOut.string(String.valueOf(value));
   }
 
   private EvalContextResponse formulaInfo(ContextRequest request, boolean execute)
@@ -278,7 +280,7 @@ public final class EvalContextService implements AutoCloseable {
               new SpecifiedExpressionTypes(info.resultType, info.numberType), compiled.loader);
           context.setObject(ExternalInvocationHandler.CONTEXT_KEY,
               request.externals.forFormula(new HashSet<>(blocks.keySet()), compiled.realClasses));
-          result = "\"value\":" + JsonOut.value(calculator.apply(context));
+          result = resultFields(calculator.apply(context));
         } catch (Throwable failure) {
           rethrowFatal(failure);
           failed = true;
