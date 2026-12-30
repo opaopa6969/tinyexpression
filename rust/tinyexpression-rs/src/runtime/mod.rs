@@ -33,7 +33,7 @@ use std::fmt::{self, Display, Formatter};
 use std::sync::Arc;
 
 use crate::generated::ast::Ast;
-use crate::{FrontendError, ParseDiagnostic, Value};
+use crate::{FrontendError, P4Engine, ParseDiagnostic, Value};
 
 pub use compile::Compiled;
 pub use trace::{TraceHook, TraceNode, TraceRecorder, TraceSite};
@@ -122,6 +122,8 @@ pub struct Options {
     /// Nested `call` depth before the evaluator reports `StackOverflowError`. Java's limit is the
     /// thread stack; Rust needs an explicit bound to stay within its own stack.
     pub max_call_depth: usize,
+    /// Which reading of the formula text builds the program (Java: `P4ParserEngine`).
+    pub engine: P4Engine,
 }
 
 /// Default nested `call` depth. On wasm32 the evaluator runs on the host engine's call stack
@@ -138,6 +140,7 @@ impl Default for Options {
             result_type: ResultType::Float,
             number_type: NumberType::Float,
             max_call_depth: DEFAULT_MAX_CALL_DEPTH,
+            engine: P4Engine::default(),
         }
     }
 }
@@ -152,6 +155,11 @@ impl Options {
 
     pub fn with_number_type(mut self, number_type: NumberType) -> Self {
         self.number_type = number_type;
+        self
+    }
+
+    pub fn with_engine(mut self, engine: P4Engine) -> Self {
+        self.engine = engine;
         self
     }
 }
@@ -620,7 +628,7 @@ impl Program {
                 code_blocks: Vec::new(),
             });
         }
-        let root = select::select_root(source, &stripped, options.result_type)?;
+        let root = select::select_root(source, &stripped, options.result_type, options.engine)?;
         let code_blocks = crate::code_blocks::from_ast(&root)?;
         if let Some(diagnostic) =
             crate::code_blocks::uncompiled_rust(&code_blocks).filter(|_| !linked)

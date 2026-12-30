@@ -56,6 +56,7 @@ public class P4SingleRootRecognitionTest {
   public void aRejectedSourceIsNotRetriedUnderAnotherRoot() {
     for (String source : List.of("", "1+", "$名 as string", "1<2@", "if(1==1){1}else{")) {
       assertEquals(source, 1, count(P4ParserEngine.UBNFC, () -> P4PreferredAstMapper.parse(source)));
+      assertEquals(source, 1, count(P4ParserEngine.TYPE_NEUTRAL, () -> P4PreferredAstMapper.parse(source)));
       // Classic repeats the same root once to collect the diagnostics it deferred.
       int classic = count(P4ParserEngine.CLASSIC, () -> P4PreferredAstMapper.parse(source));
       assertTrue(source + ": " + classic, classic == 1 || classic == 2);

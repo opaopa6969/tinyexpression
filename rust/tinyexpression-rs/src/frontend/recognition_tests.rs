@@ -34,6 +34,9 @@ fn every_public_entry_recognizes_a_source_once() {
         assert_eq!(count(|| crate::parse(source)), 1, "{source}");
         assert_eq!(count(|| crate::parse_formula_root(source)), 1, "{source}");
         assert_eq!(count(|| crate::api::parse_json(source)), 1, "{source}");
+        let neutral = || crate::parse_with_engine(source, crate::P4Engine::TypeNeutral);
+        assert!(neutral().is_ok(), "{source}");
+        assert_eq!(count(neutral), 1, "{source}");
     }
     for source in ["", "1+", "$名 as string", "1<2@", "if(1==1){1}else{"] {
         assert!(crate::parse(source).is_err(), "{source}");

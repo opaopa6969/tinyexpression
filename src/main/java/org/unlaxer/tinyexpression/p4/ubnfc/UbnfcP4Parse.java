@@ -8,6 +8,9 @@ import java.util.Optional;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.TinyExpressionP4Parser;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.ParseOptions;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.ParseResult;
+import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Span;
+import org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader;
+import org.unlaxer.tinyexpression.p4.P4ParserEngine;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
 import org.unlaxer.tinyexpression.p4.P4SourceText;
 import org.unlaxer.tinyexpression.p4.P4RootProjection;
@@ -235,10 +238,13 @@ public final class UbnfcP4Parse {
      */
     private static ParsedRoot parseRootToken(String parserSource, long deadlineNanos) {
         checkDeadline(deadlineNanos);
+        if (P4ParserEngine.current() == P4ParserEngine.TYPE_NEUTRAL) {
+            return parseTypeNeutral(parserSource);
+        }
         ParseResult<org.unlaxer.tinyexpression.p4.ubnfc.generated.TinyExpressionP4AST> primary =
             parseEntry("Formula", parserSource);
         if (fullyConsumed(primary, parserSource)) {
-            return toParsedRoot(primary, parserSource);
+            return toParsedRoot(primary.ast().orElseThrow(), primary.nodeSpans(), parserSource);
         }
         if (!primary.ok()) {
             throw new IllegalArgumentException("Parse failed: " + parserSource);
@@ -246,6 +252,20 @@ public final class UbnfcP4Parse {
         throw new IllegalArgumentException(
             "Parse failed at offset " + utf16Offset(parserSource, primary.consumedCp())
                 + ": " + parserSource);
+    }
+
+    /** 型を後から決める読み方（issue #289）。返す木は既定の入口と同じなので、この後の処理は共通。 */
+    private static ParsedRoot parseTypeNeutral(String parserSource) {
+        P4RootRecognition.started();
+        try {
+            TypeNeutralReader.Reading reading = TypeNeutralReader.read(parserSource)
+                .orElseThrow(() -> new IllegalArgumentException("Parse failed: " + parserSource));
+            return toParsedRoot(reading.tree(), reading.spans(), parserSource);
+        } catch (TypeNeutralReader.TypeDecisionException wrongType) {
+            throw new IllegalArgumentException("Parse failed at offset "
+                + utf16Offset(parserSource, wrongType.span().start()) + " (" + wrongType.getMessage()
+                + "): " + parserSource, wrongType);
+        }
     }
 
     /**
@@ -267,9 +287,10 @@ public final class UbnfcP4Parse {
     }
 
     private static ParsedRoot toParsedRoot(
-            ParseResult<org.unlaxer.tinyexpression.p4.ubnfc.generated.TinyExpressionP4AST> result, String parserSource) {
-        UbnfcAstConverter converter = new UbnfcAstConverter(result.nodeSpans(), parserSource);
-        TinyExpressionP4AST root = converter.convert(result.ast().orElseThrow());
+            org.unlaxer.tinyexpression.p4.ubnfc.generated.TinyExpressionP4AST tree,
+            Map<Object, Span> nodeSpans, String parserSource) {
+        UbnfcAstConverter converter = new UbnfcAstConverter(nodeSpans, parserSource);
+        TinyExpressionP4AST root = converter.convert(tree);
         Map<Object, int[]> spans = converter.spans();
         P4SourceText sourceText = snapshot(parserSource, spans);
         Map<String, TinyExpressionP4AST> best = converter.bestByName();

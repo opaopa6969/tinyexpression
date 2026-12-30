@@ -37,7 +37,7 @@ use crate::generated::ubnfc_formula_info::{
 use crate::runtime::{
     calculator_result, java, Context, EvalError, Host, NumberType, Options, Program, ResultType,
 };
-use crate::{json_string, Span, Value};
+use crate::{json_string, P4Engine, Span, Value};
 
 /// The end mark that closes a block (`FormulaInfo.END_MARK`).
 pub const END_MARK: &str = "---END_OF_PART---";
@@ -756,7 +756,15 @@ fn runtime_options(info: &FormulaInfo) -> Result<Options, LoadError> {
         // also the number type, anything else computes in float.
         None => NumberType::parse(&info.result_type).unwrap_or(NumberType::Float),
     };
-    Ok(Options::new(result_type).with_number_type(number_type))
+    // `p4Engine:type-neutral` selects the other reading, as in Java. The other values (`ubnfc`,
+    // the Java-only `classic`, anything unknown) stay plain extra fields read by the default.
+    let engine = info
+        .extra("p4Engine")
+        .and_then(P4Engine::parse)
+        .unwrap_or_default();
+    Ok(Options::new(result_type)
+        .with_number_type(number_type)
+        .with_engine(engine))
 }
 
 /// `HexFormat.of().parseHex(value)`: even UTF-16 length, then every digit hexadecimal.

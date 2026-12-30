@@ -73,6 +73,17 @@ public class P4ParserEngineTest {
   }
 
   @Test
+  public void typeNeutralIsOptIn() {
+    assertEquals(Optional.of(P4ParserEngine.TYPE_NEUTRAL), P4ParserEngine.parse(" Type-Neutral "));
+    System.setProperty(P4ParserEngine.SYSTEM_PROPERTY, "type-neutral");
+    assertEquals(P4ParserEngine.TYPE_NEUTRAL, P4ParserEngine.current());
+    String newlyReadable = "if($vip){$name + '様'}else{$name}";
+    assertTrue(P4PreferredAstMapper.parse(newlyReadable) != null);
+    System.clearProperty(P4ParserEngine.SYSTEM_PROPERTY);
+    assertThrows(IllegalArgumentException.class, () -> P4PreferredAstMapper.parse(newlyReadable));
+  }
+
+  @Test
   public void unknownValuesAreRejectedNotIgnored() {
     assertEquals(Optional.empty(), P4ParserEngine.parse("combinator"));
     assertEquals(Optional.empty(), P4ParserEngine.parseStrict("  ", "test"));

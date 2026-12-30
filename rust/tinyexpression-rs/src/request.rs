@@ -15,6 +15,8 @@
 //!                 "registered": true, "result": {"type": "float", "value": "12.5"}}]}
 //! ```
 //!
+//! - `p4Engine` chooses how the formula is read: `ubnfc` (default) or `type-neutral`
+//!   ([`crate::type_neutral`]). A FormulaInfo document says it per block instead.
 //! - `variables[].type` is the value kind (`float`/`number`, `double`, `int`, `long`, `short`,
 //!   `byte`, `boolean`, `string`); `map` is the `CalculationContext` map it goes into (`number`,
 //!   `string`, `boolean`, `object`) and defaults to the map of the kind. `value` may be a JSON
@@ -34,7 +36,7 @@
 
 use crate::runtime::{java, Angle, Context, ExternalCall, ExternalError, ExternalHost, Variables};
 use crate::runtime::{NumberType, ResultType};
-use crate::Value;
+use crate::{P4Engine, Value};
 
 // ------------------------------------------------------------------ JSON reader
 
@@ -252,6 +254,7 @@ impl Reader {
 pub(crate) struct Request {
     pub result_type: ResultType,
     pub number_type: NumberType,
+    pub engine: P4Engine,
     pub context: Context,
     pub externals: StubExternals,
     pub seed: u64,
@@ -268,6 +271,10 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
     let number_type = match json.str_field("numberType") {
         None => NumberType::Float,
         Some(name) => NumberType::parse(name).ok_or(format!("unknown numberType {name:?}"))?,
+    };
+    let engine = match json.str_field("p4Engine") {
+        None => P4Engine::default(),
+        Some(name) => P4Engine::parse(name).ok_or(format!("unknown p4Engine {name:?}"))?,
     };
     let angle = match json.str_field("angle") {
         None | Some("degree") => Angle::Degree,
@@ -300,6 +307,7 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
     Ok(Request {
         result_type,
         number_type,
+        engine,
         context,
         externals,
         seed,

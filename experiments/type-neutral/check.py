@@ -7,6 +7,7 @@
   check.py random 種 個数    いまの文法から、でたらめに作った式
   check.py mixed 種 個数     953 式の部分を、互いに入れ替えた式
   check.py types            利用者の型の試し
+  check.py write 場所        製品の試験（Java・Rust）が読む式の束を作る（full.jsonl と、その一部の corpus.jsonl）
 
 いま読める式の木が 1 つでも違うか、読めなくなったら、1 を返す。
 
@@ -34,25 +35,13 @@ problems = []       # 1 つでもあれば、終わりに失敗を返す
 
 
 # ── 2 つのパーサーを呼ぶ ──────────────────────────────────────────────────
-def today(texts):
+def today(texts, *options):
     """いまの木。断られた式は None。"""
     def one(text):
-        run = subprocess.run([os.environ['TE_CLI'], 'parse', '-'], input=text.encode(), capture_output=True)
-        return clean(json.loads(run.stdout)['ast']) if run.returncode == 0 else None
+        run = subprocess.run([os.environ['TE_CLI'], 'parse', *options, '-'], input=text.encode(), capture_output=True)
+        return json.loads(run.stdout)['ast'] if run.returncode == 0 else None
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
         return list(pool.map(one, texts))
-
-
-def clean(tree):
-    """引数の型の後ろのコメントが、いまの木の型の名前に入る誤り（#283）を取り除く。"""
-    if isinstance(tree, list):
-        return [clean(x) for x in tree]
-    if not isinstance(tree, dict):
-        return tree
-    out = {k: clean(v) for k, v in tree.items()}
-    if out.get('type') == 'MethodParameterExpr' and out['fields']['type']:
-        out['fields']['type'] = re.match(r'\w+', out['fields']['type']).group()
-    return out
 
 
 def json_lines(output):
@@ -158,18 +147,12 @@ def answers(texts, trees, now):
 
 # ── そのほかの式 ─────────────────────────────────────────────────────────────
 def check_rejected():
-    """テストから式らしい文字列を集める道具（java-diff/build_corpus.py）の出力を使う。"""
-    run = subprocess.run([sys.executable, str(ROOT / 'rust/tinyexpression-rs/tests/java-diff/build_corpus.py')],
-                         capture_output=True, check=True)
-    texts = dict.fromkeys(row['formula'] for row in json_lines(run.stdout))
-    parity = json.load(open(ROOT / 'src/test/resources/p4/ubnfc-parity/te-formulas.json', encoding='utf-8'))
-    texts.update(dict.fromkeys(row['source'] for row in parity))
-    for text in compare(list(texts), 'テストから集めた文字列')['新しく読める']:
+    for text in compare(rejected_texts(), 'テストから集めた文字列')['新しく読める']:
         print('    新しく読める:', brief(text, 200))
 
 
 def check_natural():
-    texts = [line for line in open(HERE / 'natural.txt', encoding='utf-8').read().split('\n') if line and line[0] != '#']
+    texts = natural_texts()
     for text, now, tree in zip(texts, today(texts), neutral(texts)):
         later = tree and retype.rebuild(tree)
         print('  いま %s  型中立 %s  %s' % ('○' if now else '×', '○' if later else '×', text))
@@ -206,11 +189,29 @@ def check_errors():
         print('  いま %-36s 型中立 %s' % (text[:at] + '▲' + text[at:], later))
 
 
+def rejected_texts():
+    """テストから式らしい文字列を集める道具（java-diff/build_corpus.py）の出力を使う。"""
+    run = subprocess.run([sys.executable, str(ROOT / 'rust/tinyexpression-rs/tests/java-diff/build_corpus.py')],
+                         capture_output=True, check=True)
+    texts = dict.fromkeys(row['formula'] for row in json_lines(run.stdout))
+    parity = json.load(open(ROOT / 'src/test/resources/p4/ubnfc-parity/te-formulas.json', encoding='utf-8'))
+    texts.update(dict.fromkeys(row['source'] for row in parity))
+    return list(texts)
+
+
+def natural_texts():
+    return [line for line in open(HERE / 'natural.txt', encoding='utf-8').read().split('\n') if line and line[0] != '#']
+
+
 def check_random(seed, count):
     compare(Generator(random.Random(seed)).formulas(count), 'でたらめな式（種 %d）' % seed)
 
 
 def check_mixed(seed, count):
+    compare(mixed_texts(seed, count), '入れ替えた式（種 %d）' % seed)
+
+
+def mixed_texts(seed, count):
     rnd = random.Random(seed)
     texts, trees = corpus()
     chosen = [(t, tree) for t, tree in zip(texts, trees) if len(t) < 700 and '`' not in t]
@@ -222,7 +223,25 @@ def check_mixed(seed, count):
         text, (a, b) = rnd.choice(slots)
         part = rnd.choice(pool)
         made.add(text[:a] + ('(%s) ' if rnd.random() < .5 else '%s ') % part + text[b:])
-    compare(sorted(made), '入れ替えた式（種 %d）' % seed)
+    return sorted(made)
+
+
+def check_write(place):
+    """製品の試験が読む式。種を固定してあるので、同じ版なら同じ束になる。"""
+    made = [Generator(random.Random(seed), wide=seed > 2).formulas(4000) for seed in range(1, 6)]
+    made += [mixed_texts(seed, 4000) for seed in (1, 2)]
+    tests = natural_texts() + [t for t in rejected_texts() if '\0' not in t]
+    full = list(dict.fromkeys(t for part in made + [tests] for t in part))
+    small = list(dict.fromkeys([t for part in made for t in part[::8]] + [t for t in tests if len(t) < 300]))
+    place = Path(place)
+    with open(place / 'full.jsonl', 'w', encoding='utf-8') as out:
+        out.writelines(json.dumps({'text': t}, ensure_ascii=False) + '\n' for t in full)
+    flags = [n is None and later is not None
+             for n, later in zip(today(small), today(small, '--p4-engine', 'type-neutral'))]
+    with open(place / 'corpus.jsonl', 'w', encoding='utf-8') as out:
+        out.writelines(json.dumps({'text': t, 'new': True} if new else {'text': t}, ensure_ascii=False,
+                                  separators=(',', ':')) + '\n' for t, new in zip(small, flags))
+    print('full.jsonl %d 式、corpus.jsonl %d 式（新しく読める %d）' % (len(full), len(small), sum(flags)))
 
 
 def nodes(tree):
@@ -237,15 +256,22 @@ class Generator:
     """いまの文法の IR をたどって、文法どおりの式を作る。"""
     TOKENS = {
         'NUMBER': ['1', '2', '0', '3.5', '-1', '+2', '.5', '10', '1e3'],
-        # 型の名前で始まるもの（numbers など）は、いまの読み方が誤っているので使わない（#283）
         'IDENTIFIER': ['a', 'b', 'c', 'x1', 'foo', 'bar', 'price', 'inside', 'asset', 'iffy', 'notes', 'trueish', 'defaultRate'],
         'STRING': ["'a'", "'b'", '"c"', "''", "'a b'", "'1'", "'true'", "'x+y'"],
         'EOF': [''],
+        'NUMBER_TYPE_WORD': ['number', 'float'], 'STRING_TYPE_WORD': ['string'], 'BOOLEAN_TYPE_WORD': ['boolean'],
+        'OBJECT_TYPE_WORD': ['object'], 'RETURN_TYPE_WORD': ['number', 'float', 'string', 'boolean', 'object'],
     }
+    # 決まり文句と同じ名前・決まり文句で始まる名前。製品の試験（write）だけで使う。
+    TRICKY = ['numberOf', 'string', 'number', 'floatRate', 'booleanFlag', 'object', 'asNumber', 'as', 'returning',
+              'returningX', 'inRange', 'in', 'internal', 'internals', 'call', 'calls', 'default', 'defaults', 'if', 'ifx',
+              'match', 'matcher', 'else', 'external', 'externals', 'true', 'trueish', 'false', 'not', 'notify', 'sin',
+              'sinus', 'trim', 'length', 'MONDAY', 'set', 'description', 'var', 'variables', 'import', 'e1', '_x']
     STARTS = ['Formula'] * 5 + ['Expression', 'BranchExpression', 'IfExpression', 'BooleanExpression', 'ArgumentExpression']
     WORD = re.compile(r'\w')
 
-    def __init__(self, rnd):
+    def __init__(self, rnd, wide=False):
+        self.wide = wide
         meaning = json.load(open(os.environ['P4_IR'], encoding='utf-8'))['semantics']
         self.node = {e['id']: e['node'] for e in meaning['expressions']}
         self.rule = {r['symbolId'].split('::')[1]: r['body'] for r in meaning['rules']}
@@ -314,11 +340,15 @@ class Generator:
         elif kind == 'ruleRef':
             self.write(self.rule[n['symbolId'].split('::')[1]], depth + 1)
         else:
-            self.emit(n['value'] if kind == 'literal' else rnd.choice(self.TOKENS[n['symbolId'].split('::')[1]]))
+            name = n.get('symbolId', '').split('::')[-1]
+            words = self.TRICKY if self.wide and name == 'IDENTIFIER' and rnd.random() < .3 else self.TOKENS.get(name)
+            self.emit(n['value'] if kind == 'literal' else rnd.choice(words))
 
     def emit(self, text):
         if self.out and text:
             glue = self.WORD.match(self.out[-1][-1]) and self.WORD.match(text)
+            if self.wide and self.rnd.random() < .05:
+                glue = False        # 続けて書いた語（`asstring` など）。読めないことも多い
             p = self.rnd.random()
             self.out.append(' ' if glue or p < .25 else '\n' if p < .27 else '/*c*/' if p < .28 else '')
         if text:
@@ -338,5 +368,5 @@ def check_types():
 
 
 if __name__ == '__main__':
-    globals()['check_' + sys.argv[1]](*map(int, sys.argv[2:]))
+    globals()['check_' + sys.argv[1]](*(int(a) if a.isdigit() else a for a in sys.argv[2:]))
     sys.exit(1 if problems else 0)

@@ -30,12 +30,14 @@ mod request;
 pub mod runtime;
 #[cfg(feature = "runtime-bundle")]
 pub mod runtime_bundle;
+pub mod type_neutral;
 
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
 pub use diagnostic::{json_string, ParseDiagnostic, ParseError, Span};
-pub use evaluator::{evaluate, evaluate_ast, EvaluationError, Value};
+pub use evaluator::{evaluate, evaluate_ast, evaluate_with_engine, EvaluationError, Value};
+pub use frontend::P4Engine;
 pub use generated::ast::Ast;
 use generated::ast::AstValue;
 
@@ -76,7 +78,13 @@ pub fn parse_formula_root_with_options(
 
 /// Parses the complete UTF-8 source and returns an owned, source-preserving typed AST.
 pub fn parse(source: &str) -> Result<Ast, FrontendError> {
-    select_explicit_result_family(source, frontend::parse_entry(None, source)?)
+    parse_with_engine(source, P4Engine::default())
+}
+
+/// [`parse`] with the reading chosen by the caller. Both engines return the same tree for a
+/// formula both accept (`docs/type-neutral-reading.md`).
+pub fn parse_with_engine(source: &str, engine: P4Engine) -> Result<Ast, FrontendError> {
+    select_explicit_result_family(source, frontend::parse_root(source, engine)?)
 }
 
 fn normalize_direct_match_root(ast: Ast, source: &str) -> Ast {

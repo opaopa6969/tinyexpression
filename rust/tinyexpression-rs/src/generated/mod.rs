@@ -20,6 +20,13 @@ pub mod ubnfc;
 #[path = "ubnfc_formula_info/mod.rs"]
 pub mod ubnfc_formula_info;
 
+// The type-neutral P4 grammar (tinyexpression-neutral.ubnf, issue #289), vendored the same way;
+// `crate::type_neutral` decides the types and builds the published typed AST from it.
+#[rustfmt::skip]
+#[allow(clippy::all)]
+#[path = "ubnfc_type_neutral/mod.rs"]
+pub mod ubnfc_type_neutral;
+
 #[rustfmt::skip]
 pub mod ast;
 #[rustfmt::skip]
