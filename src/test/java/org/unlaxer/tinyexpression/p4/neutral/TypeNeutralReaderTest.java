@@ -197,16 +197,29 @@ public class TypeNeutralReaderTest {
     }
   }
 
-  /** Java stops at the stack of the calling thread, several hundred levels down with either engine. */
+  /**
+   * Java stops only at the stack of the calling thread, several hundred levels down with either
+   * engine. How far exactly depends on what the JIT has compiled, so both get a large stack here:
+   * the type-neutral reading must have no limit of its own.
+   */
   @Test
-  public void nestingIsNotMoreLimitedThanToday() {
+  public void nestingIsNotMoreLimitedThanToday() throws Exception {
+    List<Throwable> failures = new ArrayList<>();
+    Thread deep = new Thread(null, TypeNeutralReaderTest::compareNesting, "nesting", 256L << 20);
+    deep.setUncaughtExceptionHandler((thread, failure) -> failures.add(failure));
+    deep.start();
+    deep.join();
+    assertEquals(List.of(), failures);
+  }
+
+  private static void compareNesting() {
     for (String[] shape : new String[][] {
         {"(", "1", ")"}, {"(", "'a'", ")"}, {"(", "true", ")"},
         {"if(true){", "1", "}else{0}"}, {"if(true){1}else{", "1", "}"},
         {"if(", "true", "){true}else{false}"}, {"max(", "1", ")"}, {"trim(", "'a'", ")"},
         {"not(", "true", ")"}, {"call f(", "1", ")"}, {"(true?", "1", ":0)"},
         {"match{true->", "1", ",default->0}"}}) {
-      for (int depth : new int[] {10, 100, 200}) {
+      for (int depth : new int[] {10, 100, 400}) {
         String text = shape[0].repeat(depth) + shape[1] + shape[2].repeat(depth);
         if (readable(P4ParserEngine.UBNFC, text)) {
           assertTrue(shape[0] + " at " + depth, readable(P4ParserEngine.TYPE_NEUTRAL, text));
