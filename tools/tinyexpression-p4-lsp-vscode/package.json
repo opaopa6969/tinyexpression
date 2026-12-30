@@ -236,7 +236,14 @@
               "allowJavaCodeBlocks": {
                 "type": "boolean",
                 "default": false,
-                "description": "Explicitly allow embedded Java compilation/execution in this isolated debug-adapter process. Disabled by default because Java blocks execute arbitrary code."
+                "description": "信頼できる式の Java ブロックを子 JVM で実行し、JDI でデバッグします。任意のコードが利用者権限で動くため既定では無効です。"
+              },
+              "javaDebugTimeoutMs": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "default": 300000,
+                "description": "Java 評価の実行区間と停止中の操作待ちにそれぞれ適用する上限（ミリ秒）。"
               },
               "aotProgram": {
                 "type": "string",
