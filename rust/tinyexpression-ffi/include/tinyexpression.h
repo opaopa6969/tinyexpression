@@ -48,7 +48,7 @@ int32_t te_formula_info(const uint8_t *source, size_t len, int32_t run, uint64_t
                         char **out);
 
 /* issue #201: source is a JSON request {"formula":..., "resultType", "numberType", "angle",
- * "seed", "variables":[{"name","type","value","map"?}], "externals":[{"class","method",
+ * "p4Engine", "seed", "variables":[{"name","type","value","map"?}], "externals":[{"class","method",
  * "arity"?,"registered"?,"result":{"type","value"}}]} (see rust/README.md). Evaluates with that
  * CalculationContext: {"ok":true,"value":{...},"text":"<String.valueOf>"} or
  * {"ok":false,"stage":"create"|"apply"|"request","error":{"kind":<Java exception>,...}}. */

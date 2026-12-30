@@ -4712,12 +4712,12 @@ let mut out=self.b275_c(state);self.display_reach(out.state.consumed.max(out.sta
 if out.ok {
 out.events=self.relabel_token(out.events,275,32);
 out.events=self.event(Event::Capture {site:67,span:[state.consumed,out.state.consumed],child:out.events,token_extent:false});
-} else {self.display_failures(state.consumed.max(state.matched),&["NAMEParser", "__CaptureSite"]);}
+} else {self.display_failures(state.consumed.max(state.matched),&["BARE_NAMEParser", "__CaptureSite"]);}
 out
 }
 fn b275_c(&mut self,mut state:State)->Step {
 let mut out=Step::yes(state);
-out=self.token_15::<false>(out.state,"NAME","NAMEParser");
+out=self.token_15::<false>(out.state,"BARE_NAME","BARE_NAMEParser");
 out
 }
 fn e276_c(&mut self,state:State)->Step {
@@ -5003,12 +5003,12 @@ fn e295_c(&mut self,state:State)->Step {
 let mut out=self.b295_c(state);self.display_reach(out.state.consumed.max(out.state.matched));
 if out.ok {
 out.events=self.relabel_token(out.events,295,33);
-} else {self.display_failures(state.consumed.max(state.matched),&["NAMEParser"]);}
+} else {self.display_failures(state.consumed.max(state.matched),&["BARE_NAMEParser"]);}
 out
 }
 fn b295_c(&mut self,mut state:State)->Step {
 let mut out=Step::yes(state);
-out=self.token_15::<false>(out.state,"NAME","NAMEParser");
+out=self.token_15::<false>(out.state,"BARE_NAME","BARE_NAMEParser");
 out
 }
 fn e296_c(&mut self,state:State)->Step {

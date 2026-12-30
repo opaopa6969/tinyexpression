@@ -15,6 +15,8 @@
 //!                 "registered": true, "result": {"type": "float", "value": "12.5"}}]}
 //! ```
 //!
+//! - `p4Engine` chooses how the formula is read: `ubnfc` (default) or `type-neutral`
+//!   ([`crate::type_neutral`]). A FormulaInfo document says it per block instead.
 //! - `variables[].type` is the value kind (`float`/`number`, `double`, `int`, `long`, `short`,
 //!   `byte`, `boolean`, `string`); `map` is the `CalculationContext` map it goes into (`number`,
 //!   `string`, `boolean`, `object`) and defaults to the map of the kind. `value` may be a JSON

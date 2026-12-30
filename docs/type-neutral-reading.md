@@ -51,8 +51,9 @@ Rust の FormulaInfo は、`type-neutral` のほかの値（`ubnfc`・`classic`�
 3 までの結果は、既定のパーサーが返す木と同じ。評価の根を選ぶ処理や、書いた型への投影は、既定の入口と同じコードが行う。
 
 実装は Java が `org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader`、Rust が `rust/tinyexpression-rs/src/type_neutral.rs`。
-同じ作りなので、片方を直したらもう片方も直す。生成物は既定の文法と同じ手順で作る
-（`scripts/regenerate-ubnfc-parser.sh`、`rust/scripts/regenerate-ubnfc.sh`）。Classic 版はない（`classic` は 3.0 でなくなるため）。
+同じ作りなので、片方を直したらもう片方も直す。生成物は既定の文法と同じ手順（ubnfc）で作る
+（`scripts/regenerate-ubnfc-parser.sh`、`rust/scripts/regenerate-ubnfc.sh`）。公開版の unlaxer（Classic）も、この文法から
+パーサーを生成できる。ただし `classic` は退避路なので、その上の `type-neutral` は用意していない。
 
 ### 名前を付けた決まり（`HiddenRule`）
 

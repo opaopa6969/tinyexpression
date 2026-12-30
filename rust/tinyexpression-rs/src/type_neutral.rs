@@ -3,13 +3,13 @@
 //! The default entry decides a type while it parses: it tries the number rules, then the
 //! boolean rules, then the string rules. This entry reads the shape once with
 //! `tinyexpression-neutral.ubnf`, which knows no types, and decides the types afterwards, on
-//! the finished tree. The result is the same typed [`Ast`] the default entry returns for the
-//! same formula (`Raw Formula`, before the root-hint projection), so every evaluator runs on it
-//! unchanged.
+//! the finished tree. The result is the typed [`Ast`] the default grammar's root rule gives for the
+//! same formula, so everything after it - root selection, root-hint projection, the evaluators -
+//! runs unchanged.
 //!
 //! Two steps, neither of which backtracks:
-//! 1. [`Retyper::expression_types`] and friends compute which of number / string / boolean an
-//!    expression can be, from its literals, operators and functions;
+//! 1. `expression_types` and friends compute which of number / string / boolean an expression can
+//!    be, from its literals, operators and functions;
 //! 2. the builders pick one of them - the type the position asks for, else a named
 //!    [`HiddenRule`] - and build the tree once.
 //!
