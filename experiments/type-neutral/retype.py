@@ -508,7 +508,8 @@ class Retype:
             if family == O:
                 raise Fail
             value = self.match(match, family)
-            if not document and family == N:
+            read_as = next(t for t in (N, B, S) if self.fits(e, t))     # ヒントを見る前に決まっていた型
+            if not document and read_as == family:
                 return node('ExpressionExpr', plain['span'], value=value)
         # いまの実装は、置き直した式の位置を、式の全体（注釈や空白も含む）に広げる。
         if document:

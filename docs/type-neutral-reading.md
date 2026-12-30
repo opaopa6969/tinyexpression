@@ -105,12 +105,13 @@ Rust の FormulaInfo は、`type-neutral` のほかの値（`ubnfc`・`classic`�
 
 - `rust/tinyexpression-rs/tests/type_neutral.rs` と Java の `TypeNeutralReaderTest` が、同じ式の束を読む。
   - テストで使っている 953 式（`tests/java-diff/golden/formulas.jsonl`）。
-  - `tests/type-neutral/corpus.jsonl` の約 7,000 式: いまの文法からでたらめに作った式、953 式の部分を入れ替えた式、
+  - `tests/type-neutral/corpus.jsonl` の約 7,100 式: いまの文法からでたらめに作った式、953 式の部分を入れ替えた式、
     テストにある断られる文字列。新しく読める式には `"new":true` の印がある。
 - 全部（約 31,000 式）は [`experiments/type-neutral/run.sh`](../experiments/type-neutral/README.md) で作り直して比べる。
 - 入れ子の深さも試験している。生成パーサーは木を組み立てる深さに上限があり、優先順位ごとに節を作る文法では、
-  いま読める入れ子の 3 分の 1 で断っていた。文法を平らにしたので、Rust ではどの形でもいまより深く読める
-  （入れ子 56〜142 段まで → 113〜177 段まで）。Java は呼び出し元のスタックの大きさで決まり、どちらの入口も数百段まで読める
+  いま読める入れ子の 3 分の 1 で断っていた。文法を平らにしたので、Rust では同じくらいか、より深く読める
+  （12 の形で測って、入れ子 56〜142 段まで → 113〜177 段まで。`trim(` だけを重ねた形はほぼ同じで、
+  コンパイラの版によって数段前後する）。Java は呼び出し元のスタックの大きさで決まり、どちらの入口も数百段まで読める
   （既定のスタックで、括弧だけの入れ子は 1,400 段ほど → 600 段ほど）。
 
 文法を変えるとき（段 2 で既定を切り替えるまで）は、`tinyexpression-p4.ubnf` と `tinyexpression-neutral.ubnf` の

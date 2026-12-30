@@ -4932,8 +4932,11 @@
 {"text":"tinyexpression.p4.probe.timeout.millis"}
 {"text":"P4AstClassicTest_CalculatorClass"}
 {"text":"P4AstTest_CalculatorClass"}
+{"text":"type-neutral"}
+{"text":"P4AstTypeNeutralTest_CalculatorClass"}
 {"text":"P4DslClassicTest_CalculatorClass"}
 {"text":"P4DslTest_CalculatorClass"}
+{"text":"P4DslTypeNeutralTest_CalculatorClass"}
 {"text":"1 +"}
 {"text":"failed"}
 {"text":"parse-failed"}
@@ -5413,6 +5416,7 @@
 {"text":"boom"}
 {"text":"scope restored after a failure"}
 {"text":" LEGACY "}
+{"text":" Type-Neutral "}
 {"text":"tinyexpression.p4.memoize"}
 {"text":"repeat uses shadow AbstractParser children"}
 {"text":"tinyexpression.expected.mapper.snapshot"}
@@ -5616,6 +5620,34 @@
 {"text":"match{true->1,default->0}"}
 {"text":"default selection failed"}
 {"text":"AbsentExpr"}
+{"text":"rust/tinyexpression-rs/tests"}
+{"text":"java-diff/golden/formulas.jsonl"}
+{"text":"type-neutral/corpus.jsonl"}
+{"text":"new"}
+{"text":"tinyexpression.type.neutral.corpus"}
+{"text":"rejected: "}
+{"text":"different tree: "}
+{"text":"newly readable "}
+{"text":", marked "}
+{"text":"%d formulas: same tree %d, newly readable %d, rejected by both %d%n"}
+{"text":" problems: "}
+{"text":"if(true){"}
+{"text":"}else{0}"}
+{"text":"if(true){1}else{"}
+{"text":"){true}else{false}"}
+{"text":"call f("}
+{"text":"(true?"}
+{"text":":0)"}
+{"text":"match{true->"}
+{"text":",default->0}"}
+{"text":" at "}
+{"text":"1 + "}
+{"text":"1)"}
+{"text":"foo(1)"}
+{"text":"1){2}else{3}"}
+{"text":"'😀' + "}
+{"text":"'😀' + 1"}
+{"text":"Parse failed at offset 7 ("}
 {"text":"AST component is not accessible"}
 {"text":"src/test/resources/p4-lexical-conformance.json"}
 {"text":"entry"}
@@ -6742,25 +6774,37 @@
 {"text":"if(true){1}else{$missing}"}
 {"text":"(true?2:$missing)"}
 {"text":"match{true->3,false->$missing,default->$missing}"}
-{"text":"\"new\":true"}
-{"text":"\"text\":"}
-{"text":"a text field"}
-{"text":"'));\n    let mut units: Vec<u16> = Vec::new();\n    loop {\n        match chars.next().expect("}
-{"text":") {\n            '"}
-{"text":"valid UTF-16"}
-{"text":"an escape"}
-{"text":"java-diff/golden/formulas.jsonl"}
+{"text":"type-neutral/jsonl.rs"}
 {"text":"{typed_errors} of 953 end in a type error with both readings"}
 {"text":"the type-neutral reading rejects {source}"}
 {"text":"{later:?}"}
 {"text":"{expected:?}"}
 {"text":"different trees for {source}\n later: {}\n today: {}"}
-{"text":"newly readable, but not marked: {source}"}
-{"text":"marked as newly readable: {source}"}
+{"text":"newly readable: {}, marked: {new}: {source}"}
 {"text":"{} formulas: same tree {}, newly readable {}, rejected by both {}"}
-{"text":"type-neutral/corpus.jsonl"}
+{"text":"{} problems:\n{}"}
 {"text":"{counts:?}"}
 {"text":"TYPE_NEUTRAL_CORPUS"}
+{"text":"a closed span"}
+{"text":"{of:?} {source}"}
+{"text":"vip"}
+{"text":"Aki"}
+{"text":" x "}
+{"text":"Aki様"}
+{"text":"{source}: {other}"}
+{"text":"type-neutral/errors.tsv"}
+{"text":"{field}calculatorName:one\nresultType:string\nformula:\nif(true){{$name + '様'}}else{{''}}\n"}
+{"text":"p4Engine:type-neutral\n"}
+{"text":"p4Engine:ubnfc\n"}
+{"text":"{{\"formula\":\"if(true){{$name + '様'}}else{{''}}\",\"resultType\":\"string\"{engine},\"variables\":[{{\"name\":\"name\",\"type\":\"string\",\"value\":\"Aki\"}}]}}"}
+{"text":",\"p4Engine\":\"type-neutral\""}
+{"text":",\"p4Engine\":\"antlr\""}
+{"text":"type-neutral-{}.tiny"}
+{"text":"if(1 > 0){$n + 1 > 0 & true}else{false}","new":true}
+{"text":"--p4-engine"}
+{"text":"antl"}
+{"text":"{}{inner}{}"}
+{"text":"{shape:?} at {deepest}"}
 {"text":" => ("}
 {"text":"));\n        let request = format!(\n            "}
 {"text":"');\n    out\n}\n\nfn variables_json(variables: &str) -> String {\n    if variables == "}
