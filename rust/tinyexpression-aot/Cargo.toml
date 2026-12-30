@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Explicitly permitted, trusted Rust code-block AOT builder for TinyExpression"
-exclude = ["tests/native_shared.rs", "tests/java_translation.rs", "tests/document_formula_info.rs", "tests/document_java_differential.rs"]
+exclude = ["tests/native_shared.rs", "tests/java_translation.rs", "tests/document_formula_info.rs", "tests/document_java_differential.rs", "tests/variable_equality.rs"]
 
 [dependencies]
 tinyexpression-rs = { path = "../tinyexpression-rs", version = "=3.0.0", features = ["runtime-bundle"] }

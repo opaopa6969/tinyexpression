@@ -384,29 +384,57 @@ fn shortest_decimal(value: &Value) -> String {
     }
 }
 
-/// `$left == $right` of two variables (#282). A type written for either operand (`as`, a
-/// declaration or a method parameter) decides the comparison and a missing value becomes that
-/// type's empty value; without one the values are compared by kind ([`equal_values`]).
+/// `$left == $right` of two variables (#282), each read as the type written for it (`as`, a
+/// declaration or a method parameter) or for the other ([`written_value`]), compared by kind
+/// ([`equal_values`]).
 pub fn variables_equal(
     scope: &Scope<'_>,
     left: &str,
+    left_written: Option<Declared>,
     right: &str,
-    written: Option<Declared>,
+    right_written: Option<Declared>,
 ) -> bool {
-    match written {
-        None | Some(Declared::Object) => {
-            equal_values(&equality_value(scope, left), &equality_value(scope, right))
-        }
-        Some(Declared::Number) => equal_values(
-            &scope.number(left).unwrap_or(Value::Int(0)),
-            &scope.number(right).unwrap_or(Value::Int(0)),
+    equal_values(
+        &written_value(scope, left, left_written),
+        &written_value(scope, right, right_written),
+    )
+}
+
+/// `VariableEquality.valueAs` (#282): the value of a variable read as the type written for it. A
+/// value of another kind stays what it is (so it differs from any value of that type), and the
+/// type's empty value stands for a variable that was not passed.
+pub fn written_value(scope: &Scope<'_>, name: &str, written: Option<Declared>) -> Value {
+    let (typed, empty) = match written {
+        None | Some(Declared::Object) => return equality_value(scope, name),
+        Some(Declared::Number) => (scope.number(name), Value::Int(0)),
+        Some(Declared::Boolean) => (
+            scope.boolean(name).map(Value::Boolean),
+            Value::Boolean(false),
         ),
-        Some(Declared::Boolean) => {
-            scope.boolean(left).unwrap_or(false) == scope.boolean(right).unwrap_or(false)
-        }
-        Some(Declared::String) => {
-            scope.string(left).unwrap_or_default() == scope.string(right).unwrap_or_default()
-        }
+        Some(Declared::String) => (
+            scope.string(name).map(Value::String),
+            Value::String(String::new()),
+        ),
+    };
+    typed.unwrap_or_else(|| match equality_value(scope, name) {
+        Value::Null => empty,
+        other => other,
+    })
+}
+
+/// `VariableEquality.equalOperands` (#282): at least one side is computed (an `if`, a `match` or a
+/// method call). The values are compared by kind ([`equal_values`]), except that a variable that was
+/// not passed is `false` next to a computed boolean, as in `$flag == false`.
+pub fn operands_equal(
+    left: &Value,
+    left_computed: bool,
+    right: &Value,
+    right_computed: bool,
+) -> bool {
+    match (left, left_computed, right, right_computed) {
+        (Value::Boolean(computed), true, Value::Null, false)
+        | (Value::Null, false, Value::Boolean(computed), true) => !computed,
+        _ => equal_values(left, right),
     }
 }
 

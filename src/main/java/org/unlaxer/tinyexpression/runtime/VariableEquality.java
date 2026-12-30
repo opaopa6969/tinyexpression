@@ -5,12 +5,14 @@ import java.math.BigInteger;
 import java.util.Optional;
 
 import org.unlaxer.tinyexpression.CalculationContext;
+import org.unlaxer.tinyexpression.parser.ExpressionType;
 
 /**
- * 変数どうしの {@code ==}・{@code !=}（issue #282）。
+ * 型が書いていないものどうしの {@code ==}・{@code !=}（issue #282）。
  *
- * <p>型をどこにも書いていない変数どうし（{@code $a == $b}）は、式からは何の比較か決まらない。
- * そこで、渡された値の種類を実行時に見て比べる。6 つの実行方式と Rust 版が同じ決まりで答える。
+ * <p>変数・{@code if}・{@code match}・メソッドの呼び出しは、式からは値の種類が決まらない
+ * （{@code $a == $b}、{@code $a == call f()}）。そこで、値の種類を実行時に見て比べる。6 つの実行方式と
+ * Rust 版が同じ決まりで答える。
  *
  * <ul>
  *   <li>数と数は、値で比べる（{@code 1} と {@code 1.0} は同じ）。</li>
@@ -19,6 +21,8 @@ import org.unlaxer.tinyexpression.CalculationContext;
  *   <li>片方だけ渡されていなければ「違う」。両方とも渡されていなければ「同じ」。</li>
  * </ul>
  *
+ * <p>型を書いた変数は、その型の値として読む（{@link #valueAs}）。
+ *
  * <p>値は、数・文字列・真偽・オブジェクトの順に探す（{@link CalculationContext#getFromNumberOrStringOrBoolean}
  * の順のあとにオブジェクト）。オブジェクトとして置いた数・文字列・真偽は、その種類として比べる。
  * それ以外のオブジェクトどうしは {@code equals} で比べる。
@@ -26,16 +30,6 @@ import org.unlaxer.tinyexpression.CalculationContext;
 public final class VariableEquality {
 
   private VariableEquality() {
-  }
-
-  /** 型の書いていない {@code $left == $right}。 */
-  public static boolean equal(CalculationContext context, String left, String right) {
-    return equalValues(valueOf(context, left), valueOf(context, right));
-  }
-
-  /** 型の書いていない {@code $left != $right}。 */
-  public static boolean notEqual(CalculationContext context, String left, String right) {
-    return false == equal(context, left, right);
   }
 
   /** 名前に置かれた数・文字列・真偽・オブジェクトのどれか。どれもなければ {@code null}（渡されていない）。 */
@@ -53,6 +47,28 @@ public final class VariableEquality {
       return bool.get();
     }
     return context.getObject(name, Object.class).orElse(null);
+  }
+
+  /**
+   * {@code type} を書いた変数の値。その型の値がなくて別の種類の値が渡されていれば、その値のまま返す
+   * （種類が違うので、比べると「違う」になる）。何も渡されていなければ、その型の空の値（0・空文字・偽）。
+   *
+   * @param type 書いた型。{@code null} か object なら、{@link #valueOf} と同じ
+   */
+  public static Object valueAs(CalculationContext context, String name, ExpressionType type) {
+    if (type == null || type.isObject()) {
+      return valueOf(context, name);
+    }
+    Optional<?> typed = type.isNumber() ? context.getNumber(name)
+        : type.isString() ? context.getString(name) : context.getBoolean(name);
+    if (typed.isPresent()) {
+      return typed.get();
+    }
+    Object other = valueOf(context, name);
+    if (other != null) {
+      return other;
+    }
+    return type.isNumber() ? (Object) 0 : type.isString() ? "" : (Object) false;
   }
 
   /**
@@ -75,6 +91,25 @@ public final class VariableEquality {
       return false;
     }
     return left.equals(right);
+  }
+
+  /**
+   * どちらかが計算した値（{@code if}・{@code match}・メソッドの呼び出し）のときに、2 つの値が同じか。
+   *
+   * <p>{@link #equalValues} と同じく、値の種類で比べる。ただし、計算した値が真偽のときは、渡されていない
+   * 変数を偽とみなす（{@code $flag == false} や {@code $flag == ($x > 1)} と同じ扱い）。
+   *
+   * @param leftComputed 左が計算した値か。変数の値なら {@code false}
+   * @param rightComputed 右が計算した値か。変数の値なら {@code false}
+   */
+  public static boolean equalOperands(Object left, boolean leftComputed, Object right, boolean rightComputed) {
+    if (leftComputed && left instanceof Boolean && !rightComputed && right == null) {
+      return left.equals(false);
+    }
+    if (rightComputed && right instanceof Boolean && !leftComputed && left == null) {
+      return right.equals(false);
+    }
+    return equalValues(left, right);
   }
 
   private static boolean isScalar(Object value) {

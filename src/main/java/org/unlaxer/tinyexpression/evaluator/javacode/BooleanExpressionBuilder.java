@@ -42,17 +42,16 @@ public class BooleanExpressionBuilder implements TokenCodeBuilder {
 			builder.append("^");
 			build(builder, filteredChildren.get(2),tinyExpressionTokens);
 			
-		}else if(parser instanceof EqualEqualParser) {
+		}else if(parser instanceof EqualEqualParser || parser instanceof NotEqualParser) {
 			
-			build(builder, filteredChildren.get(1),tinyExpressionTokens);
-			builder.append("==");
-			build(builder, filteredChildren.get(2),tinyExpressionTokens);
-
-		}else if(parser instanceof NotEqualParser) {
-			
-			build(builder, filteredChildren.get(1),tinyExpressionTokens);
-			builder.append("!=");
-			build(builder, filteredChildren.get(2),tinyExpressionTokens);
+			boolean notEqual = parser instanceof NotEqualParser;
+			// ($a) == ($b): the kind of a variable or a method call is only known from its value (#282)
+			if(false == VariableEqualityCode.build(builder, filteredChildren.get(1),
+			    filteredChildren.get(2), notEqual, tinyExpressionTokens)) {
+				build(builder, filteredChildren.get(1),tinyExpressionTokens);
+				builder.append(notEqual ? "!=" : "==");
+				build(builder, filteredChildren.get(2),tinyExpressionTokens);
+			}
 			
 		}else if(parser instanceof BooleanExpressionParser) {
 		  filteredChildren.forEach(child->{

@@ -4,8 +4,8 @@
 //! backends.
 //!
 //! Every row is evaluated with `eval-context` (the closure compiler) and `eval-context --trace`
-//! (the tree walker). The generated-Rust path (`tinyexpression-aot`) is covered by the Java
-//! differential corpus, which contains `$a==$b`.
+//! (the tree walker). The generated-Rust path reads the same table in
+//! `tinyexpression-aot/tests/variable_equality.rs`.
 
 use tinyexpression_rs::api::{eval_context_json, eval_trace_json};
 

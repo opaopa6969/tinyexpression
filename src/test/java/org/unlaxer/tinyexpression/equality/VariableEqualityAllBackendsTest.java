@@ -19,9 +19,9 @@ import org.unlaxer.tinyexpression.parser.ExpressionTypes;
 import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
 
 /**
- * 変数どうしの {@code ==}・{@code !=}（issue #282）を、6 つの実行方式で同じ表
- * （{@code src/test/resources/variable-equality/cases.tsv}）に照らす。Rust の
- * {@code tests/variable_equality.rs} も同じ表を読む。
+ * 型が書いていないもの（変数・{@code if}・メソッドの呼び出し）どうしの {@code ==}・{@code !=}（issue #282）を、
+ * 6 つの実行方式で同じ表（{@code src/test/resources/variable-equality/cases.tsv}）に照らす。Rust の
+ * {@code tests/variable_equality.rs}（tinyexpression-rs と tinyexpression-aot）も同じ表を読む。
  */
 public class VariableEqualityAllBackendsTest {
 

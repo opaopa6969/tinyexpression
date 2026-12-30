@@ -1,8 +1,12 @@
-# 変数どうしの == と != （issue #282）。6 つの実行方式（Java）と Rust の eval-context が同じ表を読む。
+# 型が書いていないもの（変数・if・メソッドの呼び出し）どうしの == と != （issue #282）。
+# 6 つの実行方式（Java）と、Rust の eval-context・AOT の生成コードが、同じ表を読む。
 # 列: id	式	変数（名前:種類=値 を , で区切る。種類は number・string・boolean・object（文字列をオブジェクトとして置く）。空なら -）	答え（float）
 # 決まり: 型を書いていない変数どうしは、渡された値の種類で比べる。種類が違えば「違う」。
 #         片方だけ渡されていなければ「違う」。両方とも渡されていなければ「同じ」。
-#         型を書いた変数どうし（その場の as・宣言・引数）は、その型で比べる。
+#         型を書いた変数（その場の as・宣言・引数）は、その型の値として読む。何も渡されていなければ空の値（0・空文字・false）、
+#         別の種類の値が渡されていればその値のまま（「違う」になる）。片方の変数にだけ型があれば、もう片方もその型で読む。
+#         括弧は型を決めない（($a) == ($b) は $a == $b と同じ）。
+#         if・メソッドの呼び出しは、計算した値の種類で比べる。計算した値が真偽のときだけ、渡されていない変数を偽とみなす。
 number_differ_eq	if($a == $b){1}else{0}	a:number=1,b:number=2	0
 number_differ_ne	if($a != $b){1}else{0}	a:number=1,b:number=2	1
 number_same_eq	if($a == $b){1}else{0}	a:number=1,b:number=1	1
@@ -45,3 +49,63 @@ argument_string_differ	call f('x', 'y')\nfloat f($x as string, $y as string){\ni
 argument_string_same	call f('x', 'x')\nfloat f($x as string, $y as string){\nif($x == $y){1}else{0}\n}	-	1
 literal_number_eq	if($a == 2){1}else{0}	a:number=2	1
 literal_string_eq	if($a == 'x'){1}else{0}	a:string=y	0
+paren_number_differ_eq	if(($a) == ($b)){1}else{0}	a:number=1,b:number=2	0
+paren_number_differ_ne	if(($a) != ($b)){1}else{0}	a:number=1,b:number=2	1
+paren_number_same_eq	if(($a) == ($b)){1}else{0}	a:number=2,b:number=2	1
+paren_first_differ_eq	if(($a) == $b){1}else{0}	a:number=1,b:number=2	0
+paren_second_differ_eq	if($a == ($b)){1}else{0}	a:number=1,b:number=2	0
+paren_twice_differ_eq	if((($a)) == (($b))){1}else{0}	a:number=1,b:number=2	0
+paren_string_differ_eq	if(($a) == ($b)){1}else{0}	a:string=x,b:string=y	0
+paren_string_same_eq	if(($a) == ($b)){1}else{0}	a:string=x,b:string=x	1
+paren_boolean_differ_eq	if(($a) == ($b)){1}else{0}	a:boolean=true,b:boolean=false	0
+paren_missing_eq	if(($a) == ($b)){1}else{0}	a:number=1	0
+paren_declared_string_differ	var $s as string set 'x' description='s'; var $t as string set 'y' description='t'; if(($s) == ($t)){1}else{0}	-	0
+paren_declared_string_same	var $s as string set 'x' description='s'; var $t as string set 'x' description='t'; if(($s) == ($t)){1}else{0}	-	1
+paren_declared_number_differ	var $s as number set 1 description='s'; var $t as number set 2 description='t'; if(($s) == ($t)){1}else{0}	-	0
+if_number_differ_eq	if($a == if($b > 0){10}else{20}){1}else{0}	a:number=5,b:number=1	0
+if_number_differ_ne	if($a != if($b > 0){10}else{20}){1}else{0}	a:number=5,b:number=1	1
+if_number_same_eq	if($a == if($b > 0){10}else{20}){1}else{0}	a:number=10,b:number=1	1
+if_first_differ_eq	if(if($b > 0){10}else{20} == $a){1}else{0}	a:number=5,b:number=1	0
+if_missing_eq	if($a == if($b > 0){10}else{20}){1}else{0}	b:number=1	0
+if_string_differ_eq	if($a == if($b > 0){'x'}else{'y'}){1}else{0}	a:string=y,b:number=1	0
+if_string_same_eq	if($a == if($b > 0){'x'}else{'y'}){1}else{0}	a:string=x,b:number=1	1
+if_both_differ_eq	if(if($a > 0){1}else{2} == if($b > 0){3}else{4}){1}else{0}	a:number=1,b:number=1	0
+if_both_same_eq	if(if($a > 0){1}else{2} == if($b > 0){1}else{4}){1}else{0}	a:number=1,b:number=1	1
+if_variable_branch_differ_eq	if($c == if($b > 0){$a}else{0}){1}else{0}	a:number=5,b:number=1,c:number=6	0
+if_variable_branch_same_eq	if($c == if($b > 0){$a}else{0}){1}else{0}	a:number=5,b:number=1,c:number=5	1
+if_boolean_same_eq	if($a == if($b > 0){true}else{false}){1}else{0}	a:boolean=true,b:number=1	1
+if_boolean_missing_eq	if($a == if($b > 0){true}else{false}){1}else{0}	b:number=0	1
+if_in_match_differ	match{$a == if($b > 0){10}else{20} -> 1, default -> 0}	a:number=5,b:number=1	0
+call_number_differ_eq	if($a == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=3,b:number=1	0
+call_number_differ_ne	if($a != call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=3,b:number=1	1
+call_number_same_eq	if($a == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=2,b:number=1	1
+call_first_same_eq	if(call twice($b) == $a){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=2,b:number=1	1
+call_missing_eq	if($a == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	b:number=0	0
+call_paren_same_eq	if(($a) == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=2,b:number=1	1
+call_paren_differ_eq	if(($a) == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=3,b:number=1	0
+call_both_differ_eq	if(call twice($a) == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=3,b:number=1	0
+call_both_same_eq	if(call twice($a) == call twice($b)){1}else{0}\nfloat twice($x as number){\n$x * 2\n}	a:number=3,b:number=3	1
+call_boolean_same_eq	if($a == call big($b)){1}else{0}\nboolean big($x as number){\n$x > 3\n}	a:boolean=true,b:number=9	1
+call_boolean_differ_eq	if($a == call big($b)){1}else{0}\nboolean big($x as number){\n$x > 3\n}	a:boolean=true,b:number=1	0
+call_boolean_missing_eq	if($a == call big($b)){1}else{0}\nboolean big($x as number){\n$x > 3\n}	b:number=1	1
+call_boolean_number_eq	if($a == call big($b)){1}else{0}\nboolean big($x as number){\n$x > 3\n}	a:number=1,b:number=1	0
+literal_boolean_paren_eq	if(($a) == true){1}else{0}	a:boolean=true	1
+literal_boolean_missing_eq	if($a == false){1}else{0}	-	1
+condition_boolean_eq	if($a == ($b > 0)){1}else{0}	a:boolean=true,b:number=1	1
+other_kind_number_string_eq	if($a as number == $b){1}else{0}	a:number=0,b:string=x	0
+other_kind_number_string_ne	if($a as number != $b){1}else{0}	a:number=0,b:string=x	1
+other_kind_first_untyped_eq	if($b == $a as number){1}else{0}	a:number=0,b:string=x	0
+other_kind_number_both_eq	if($a as number == $b as number){1}else{0}	a:number=0,b:string=x	0
+other_kind_string_number_eq	if($a as string == $b){1}else{0}	a:string=,b:number=1	0
+other_kind_string_same_text_eq	if($a as string == $b){1}else{0}	a:string=1.0,b:number=1	0
+other_kind_string_both_eq	if($a as string == $b as string){1}else{0}	a:string=,b:number=1	0
+other_kind_boolean_string_eq	if($a as boolean == $b){1}else{0}	a:boolean=false,b:string=x	0
+other_kind_boolean_both_eq	if($a as boolean == $b as boolean){1}else{0}	a:boolean=false,b:number=5	0
+one_type_missing_number_eq	if($a as number == $b){1}else{0}	a:number=0	1
+one_type_missing_string_eq	if($a as string == $b){1}else{0}	a:string=	1
+other_kind_declared_number_eq	var $a as number set 0 description='a'; if($a == $b){1}else{0}	b:string=x	0
+other_kind_declared_string_eq	var $a as string set '' description='a'; if($a == $b){1}else{0}	b:number=1	0
+two_kinds_declared_string_differ	var $a as string set if not exists 'x' description='a'; if($a == $b){1}else{0}	a:string=x,a:number=0,b:string=y,b:number=0	0
+if_zero_other_kind_eq	if($a == if($b > 0){1}else{0}){1}else{0}	a:string=x,b:number=0	0
+if_empty_other_kind_eq	if($a == if($b > 0){'x'}else{''}){1}else{0}	a:number=1,b:number=0	0
+if_false_other_kind_eq	if($a == if($b > 0){true}else{false}){1}else{0}	a:number=1,b:number=0	0

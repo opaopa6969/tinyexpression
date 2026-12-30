@@ -1,10 +1,12 @@
 package org.unlaxer.tinyexpression.evaluator.javacode;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST.*;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4Evaluator;
+import org.unlaxer.tinyexpression.p4.P4EqualityOperands;
 import org.unlaxer.tinyexpression.p4.P4SourceText;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
@@ -1033,22 +1035,28 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalBooleanEqualityExpr(BooleanEqualityExpr node) {
-    if (isStringOperand(node.left()) || isStringOperand(node.right())) {
-      String left = renderStringLeaf(node.left());
-      String right = renderStringLeaf(node.right());
-      String op = node.op() == null ? "==" : node.op().strip();
+    // Parentheses decide no type: `($a) == ($b)` is `$a == $b` (#282).
+    Object leftOperand = P4EqualityOperands.withoutParentheses(node.left());
+    Object rightOperand = P4EqualityOperands.withoutParentheses(node.right());
+    String op = node.op() == null ? "==" : node.op().strip();
+    String byValue = renderVariableEquality(leftOperand, rightOperand);
+    if (byValue == null) {
+      byValue = renderComputedEquality(leftOperand, rightOperand);
+    }
+    if (byValue != null) {
+      return switch (op) {
+        case "==" -> byValue;
+        case "!=" -> "(!" + byValue + ")";
+        default -> "false";
+      };
+    }
+    // A string variable next to a boolean by form (`$name as string == true`) is compared as text.
+    if (isStringOperand(leftOperand) || isStringOperand(rightOperand)) {
+      String left = renderStringLeaf(leftOperand);
+      String right = renderStringLeaf(rightOperand);
       return "!=".equals(op)
           ? "!String.valueOf(" + left + ").equals(String.valueOf(" + right + "))"
           : "String.valueOf(" + left + ").equals(String.valueOf(" + right + "))";
-    }
-    String op = node.op() == null ? "==" : node.op().strip();
-    String variables = renderVariableEquality(node.left(), node.right());
-    if (variables != null) {
-      return switch (op) {
-        case "==" -> variables;
-        case "!=" -> "(!" + variables + ")";
-        default -> "false";
-      };
     }
     String left = renderBooleanOperandSource(node.left());
     String right = renderBooleanOperandSource(node.right());
@@ -1063,9 +1071,9 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   /**
    * Equality of two variable operands (#282), the same rule as {@code P4TypedAstEvaluator}: a type
-   * written for either operand ({@code as}, a declaration or a method parameter) decides the
-   * comparison; otherwise the values are compared by the kind they were passed as. Null when either
-   * operand is not a variable.
+   * written for a variable ({@code as}, a declaration or a method parameter) decides how its value is
+   * read, one written type reads both variables, and the values are compared by kind. Null when
+   * either operand is not a variable.
    */
   private String renderVariableEquality(Object left, Object right) {
     if (!(left instanceof VariableRefExpr leftVariable) || !(right instanceof VariableRefExpr rightVariable)) {
@@ -1073,29 +1081,93 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     }
     String leftName = resolveVariableRefName(leftVariable);
     String rightName = resolveVariableRefName(rightVariable);
-    ExpressionType type = writtenVariableType(leftVariable, leftName);
-    if (type == null) {
-      type = writtenVariableType(rightVariable, rightName);
+    ExpressionType leftType = writtenVariableType(leftVariable, leftName);
+    ExpressionType rightType = writtenVariableType(rightVariable, rightName);
+    return VARIABLE_EQUALITY + ".equalValues("
+        + renderVariableValue(leftName, leftType == null ? rightType : leftType) + ","
+        + renderVariableValue(rightName, rightType == null ? leftType : rightType) + ")";
+  }
+
+  /** The value of a variable read as {@code type}, or as the kind it was passed as without one. */
+  private String renderVariableValue(String varName, ExpressionType type) {
+    if (type != null && !type.isObject() && !hasOwnValue(varName)) {
+      String kind = type.isNumber() ? "number" : type.isString() ? "string" : "_boolean";
+      return VARIABLE_EQUALITY + ".valueAs(calculateContext,\"" + escapeJava(varName) + "\",org.unlaxer"
+          + ".tinyexpression.parser.ExpressionTypes." + kind + ")";
     }
-    if (type == null || type.isObject()) {
-      if (!localBindings.containsKey(leftName) && !localBindings.containsKey(rightName)
-          && !declarations.containsKey(leftName) && !declarations.containsKey(rightName)) {
-        return VARIABLE_EQUALITY + ".equal(calculateContext,\"" + escapeJava(leftName) + "\",\""
-            + escapeJava(rightName) + "\")";
-      }
-      return VARIABLE_EQUALITY + ".equalValues((Object)(" + renderUntypedVariableValue(leftName)
-          + "),(Object)(" + renderUntypedVariableValue(rightName) + "))";
+    return "(Object)(" + renderUntypedVariableValue(varName) + ")";
+  }
+
+  /** Whether the formula itself gives the variable its value: an argument, or a declaration's set. */
+  private boolean hasOwnValue(String varName) {
+    if (localBindings.containsKey(varName)) {
+      return true;
     }
-    if (type.isBoolean()) {
-      return "((" + renderVariableAccess(leftName, ExpressionTypes._boolean) + ")==("
-          + renderVariableAccess(rightName, ExpressionTypes._boolean) + "))";
+    TinyExpressionP4AST declaration = declarations.get(varName);
+    return declaration != null && renderDeclaredVariableAccess(varName, declaration) != null;
+  }
+
+  /**
+   * Equality when at least one operand is computed (an {@code if}, a {@code match} or a method call)
+   * and the other is computed or a variable (#282): the values are compared by kind, the same rule as
+   * {@code P4TypedAstEvaluator}. Null when either operand is a boolean by form.
+   */
+  private String renderComputedEquality(Object left, Object right) {
+    boolean leftComputed = P4EqualityOperands.isComputed(left);
+    boolean rightComputed = P4EqualityOperands.isComputed(right);
+    if (!leftComputed && !(left instanceof VariableRefExpr)
+        || !rightComputed && !(right instanceof VariableRefExpr)) {
+      return null;
     }
-    if (type.isString()) {
-      return "String.valueOf(" + renderVariableAccess(leftName, ExpressionTypes.string)
-          + ").equals(String.valueOf(" + renderVariableAccess(rightName, ExpressionTypes.string) + "))";
+    return VARIABLE_EQUALITY + ".equalOperands(" + renderOperandValue(left) + "," + leftComputed + ","
+        + renderOperandValue(right) + "," + rightComputed + ")";
+  }
+
+  /**
+   * The value of an operand as an {@code Object}. A bare variable keeps the kind it was passed as,
+   * also in a branch or a case: the result type of the formula says nothing about this comparison.
+   */
+  private String renderOperandValue(Object operand) {
+    if (operand instanceof VariableRefExpr variable) {
+      String name = resolveVariableRefName(variable);
+      return renderVariableValue(name, writtenVariableType(variable, name));
     }
-    return VARIABLE_EQUALITY + ".equalValues((Object)(" + renderVariableAccess(leftName, numberType)
-        + "),(Object)(" + renderVariableAccess(rightName, numberType) + "))";
+    if (operand instanceof IfExpr node) {
+      return "(((boolean)(" + eval(node.condition()) + "))?" + renderBranchValue(node.thenExpr().value())
+          + ":" + renderBranchValue(node.elseExpr().value()) + ")";
+    }
+    if (operand instanceof BooleanMatchExpr node) {
+      StringBuilder code = new StringBuilder("(");
+      Stream.concat(Stream.of(node.firstCase()), node.moreCases().stream())
+          .forEach(one -> code.append("((boolean)(").append(eval(one.condition())).append("))?")
+              .append(renderBranchValue(one.value().value())).append(':'));
+      return code.append(renderBranchValue(node.defaultCase().value().value())).append(')').toString();
+    }
+    return "(Object)(" + eval((TinyExpressionP4AST) operand) + ")";
+  }
+
+  private String renderBranchValue(Object branch) {
+    Object value = P4EqualityOperands.withoutParentheses(branch);
+    if (P4EqualityOperands.isComputed(value)) {
+      return renderOperandValue(value);
+    }
+    VariableRefExpr variable = bareVariable(value);
+    if (variable != null) {
+      // A variable that was not passed is 0 in a branch of a number formula, as in P4TypedAstEvaluator.
+      String code = renderOperandValue(variable);
+      return resultType.isNumber() ? "java.util.Objects.requireNonNullElse(" + code + ",(Object)0)" : code;
+    }
+    return "(Object)(" + (value instanceof TinyExpressionP4AST ast ? eval(ast) : String.valueOf(value)) + ")";
+  }
+
+  /** The variable when {@code value} is nothing but a variable; a branch wraps it in a number. */
+  private static VariableRefExpr bareVariable(Object value) {
+    Object current = value;
+    while (current instanceof BinaryExpr binary && binary.op().isEmpty() && binary.right().isEmpty()
+        && binary.left() != null) {
+      current = binary.left();
+    }
+    return current instanceof VariableRefExpr variable ? variable : null;
   }
 
   private String renderUntypedVariableValue(String varName) {
