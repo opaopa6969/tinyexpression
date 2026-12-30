@@ -286,6 +286,9 @@ import package.ClassName#methodName as alias;
 external returning as returnType alias(arg1, arg2, ...)
 ```
 
+`returning as` may be omitted (`external boolean checkDigits($input)`). Without a return type, `external alias(...)` is a number-returning call.
+A return-type word (`number`, `float`, `string`, `boolean`, `object`) is not read as a type when a letter, digit or `_` follows it directly; it is part of the name. `external numberOf(1)` calls `numberOf`. A boolean or string call names its type before the name (`external boolean booleanFlag(1)`).
+
 ### Example
 
 Formula:

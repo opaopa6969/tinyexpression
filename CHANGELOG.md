@@ -12,6 +12,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   its own with a 10 s limit; a formula with code blocks runs only on the "Java で実行" button. Without code blocks
   and stubs the result is compared with wasm (Rust). No new third-party dependency. See ADR-003.
 
+### Fixed
+- A return-type word (`number` / `float` / `string` / `boolean` / `object`) is a type only when no letter, digit or
+  `_` follows it (#283). `external numberOf(1)`, `external floatRate(1)` and `external numbers.Fee#calculate(1)` now
+  call `numberOf` / `floatRate` / `numbers.Fee#calculate` instead of a number external named `Of` / `Rate` /
+  `s.Fee#calculate`, in Java (both engines) and Rust. An untyped external stays a number call, so
+  `if(external booleanFlag(1)){1}else{0}` and `toUpperCase(external stringOf(1))` are now syntax errors like
+  `if(external flag(1)){1}else{0}` instead of calling `Flag` / `Of`; write the type (`external boolean booleanFlag(1)`).
+  The grammar keeps `@literalBoundary: none`; only these words became boundary-checked tokens. The 953 formulas of
+  the Java differential corpus parse to the same trees in Java and Rust as before.
+- Rust: a comment after a method parameter type is no longer part of `MethodParameterExpr.type`
+  (`$a as string /*name*/` gives `string`). Java already dropped it.
+
 ### Tests
 - One public parse call recognizes its source once (unlaxer-parser #1147): every entry of both Java engines and of the
   Rust crate is counted over the root-family and fraud fixtures. A source that Classic rejects is read at most twice
