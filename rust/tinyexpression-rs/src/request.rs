@@ -34,7 +34,7 @@
 
 use crate::runtime::{java, Angle, Context, ExternalCall, ExternalError, ExternalHost, Variables};
 use crate::runtime::{NumberType, ResultType};
-use crate::Value;
+use crate::{P4Engine, Value};
 
 // ------------------------------------------------------------------ JSON reader
 
@@ -252,6 +252,7 @@ impl Reader {
 pub(crate) struct Request {
     pub result_type: ResultType,
     pub number_type: NumberType,
+    pub engine: P4Engine,
     pub context: Context,
     pub externals: StubExternals,
     pub seed: u64,
@@ -268,6 +269,10 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
     let number_type = match json.str_field("numberType") {
         None => NumberType::Float,
         Some(name) => NumberType::parse(name).ok_or(format!("unknown numberType {name:?}"))?,
+    };
+    let engine = match json.str_field("p4Engine") {
+        None => P4Engine::default(),
+        Some(name) => P4Engine::parse(name).ok_or(format!("unknown p4Engine {name:?}"))?,
     };
     let angle = match json.str_field("angle") {
         None | Some("degree") => Angle::Degree,
@@ -300,6 +305,7 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
     Ok(Request {
         result_type,
         number_type,
+        engine,
         context,
         externals,
         seed,

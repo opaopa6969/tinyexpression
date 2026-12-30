@@ -9,9 +9,10 @@ use std::process::ExitCode;
 
 use tinyexpression_rs::api::{self, Response, EXIT_IO, EXIT_USAGE};
 use tinyexpression_rs::formula_info::{ExecutionBackend, LoaderOptions};
+use tinyexpression_rs::P4Engine;
 
 fn usage() -> &'static str {
-    "usage: tinyexpression <parse|check|eval> [FILE|-]\n       tinyexpression eval --trace [FILE|-]\n       tinyexpression <load|run> [--default-backend NAME] [FILE|-]\n       tinyexpression eval-context [--trace] [FILE|-]\n       tinyexpression run-context [FILE|-]"
+    "usage: tinyexpression <parse|check|eval> [--p4-engine NAME] [FILE|-]\n       tinyexpression eval --trace [FILE|-]\n       tinyexpression <load|run> [--default-backend NAME] [FILE|-]\n       tinyexpression eval-context [--trace] [FILE|-]\n       tinyexpression run-context [FILE|-]"
 }
 
 fn help() -> String {
@@ -39,6 +40,8 @@ Commands (input is FILE, or stdin when FILE is `-` or omitted):
                                                          {{...,\"trace\":{{\"steps\":...,\"root\":...}}}}
 
 Options:
+  --p4-engine NAME         parse/check/eval: how the formula is read, ubnfc (default) or
+                           type-neutral
   --default-backend NAME   load/run: the backend for formulas without an explicit one
   --trace                  eval/eval-context: include the evaluation trace
   --help                   print this help
@@ -144,12 +147,22 @@ fn run(arguments: &[String]) -> Result<Response, u8> {
                 Err(response) => response,
             })
         }
-        Some("parse" | "check" | "eval") if arguments.len() <= 2 => {
-            Ok(match source(arguments.get(1).map(String::as_str)) {
+        Some("parse" | "check" | "eval") => {
+            let (engine, rest) = match &arguments[1..] {
+                [flag, name, rest @ ..] if flag == "--p4-engine" => match P4Engine::parse(name) {
+                    Some(engine) => (engine, rest),
+                    None => return usage_error(),
+                },
+                rest => (P4Engine::default(), rest),
+            };
+            if rest.len() > 1 {
+                return usage_error();
+            }
+            Ok(match source(rest.first().map(String::as_str)) {
                 Ok(input) => match command {
-                    Some("parse") => api::parse_json(&input),
-                    Some("check") => api::check_json(&input),
-                    _ => api::eval_json(&input),
+                    Some("parse") => api::parse_json_with_engine(&input, engine),
+                    Some("check") => api::check_json_with_engine(&input, engine),
+                    _ => api::eval_json_with_engine(&input, engine),
                 },
                 Err(response) => response,
             })

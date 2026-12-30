@@ -8,7 +8,7 @@ use super::ast_meta::{children, node_name, record_children};
 use super::java;
 use super::{ErrorKind, EvalError, ResultType};
 use crate::generated::ast::{Ast, AstValue};
-use crate::{frontend, Span};
+use crate::{frontend, P4Engine, Span};
 
 /// `TinyExpressionParserCapabilities.stripJavaStyleCommentsPreservingLayout`, per code point:
 /// comments outside quotes become spaces (line breaks kept), so offsets are unchanged.
@@ -254,8 +254,8 @@ fn map_candidates(
 }
 
 /// Recognizes Formula once and preserves the historical public subtree for bare comparisons.
-fn parse_root(source: &str) -> Result<Ast, EvalError> {
-    let ast = frontend::parse_entry(None, source)?;
+fn parse_root(source: &str, engine: P4Engine) -> Result<Ast, EvalError> {
+    let ast = frontend::parse_root(source, engine)?;
     let stripped = strip_comments(source);
     if !is_document(&ast, &stripped) {
         if let Ast::FormulaExpr { expression, .. } = &ast {
@@ -357,8 +357,9 @@ pub(crate) fn select_root(
     source: &str,
     stripped: &[char],
     result_type: ResultType,
+    engine: P4Engine,
 ) -> Result<Ast, EvalError> {
-    let tree = parse_root(source)?;
+    let tree = parse_root(source, engine)?;
     let candidates = candidates(result_type);
     let (parsed, parsed_name) = map_candidates(&tree, stripped, &candidates, false)?;
     let parsed_index = parsed_name

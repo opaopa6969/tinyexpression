@@ -15,7 +15,7 @@ use crate::Span;
 
 // Recognition retains raw quotes. Preserve the published AST's historical
 // single-quote normalization in the value conversion layer (no escape decode).
-fn lexical_text(text: &str) -> String {
+pub(crate) fn lexical_text(text: &str) -> String {
     text.strip_prefix(char::from(39))
         .and_then(|inner| inner.strip_suffix(char::from(39)))
         .unwrap_or(text).to_owned()

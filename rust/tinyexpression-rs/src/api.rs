@@ -14,7 +14,10 @@ use crate::runtime::{
     calculator_result, java_string, Context, ContextClock, ErrorKind, EvalError, ExternalHost,
     Host, NoExternals, Options, Program, TraceRecorder, XorShiftRandom,
 };
-use crate::{evaluate, json_string, parse, EvaluationError, FrontendError, Value};
+use crate::{
+    evaluate_with_engine, json_string, parse_with_engine, EvaluationError, FrontendError, P4Engine,
+    Value,
+};
 
 /// Success.
 pub const EXIT_SUCCESS: u8 = 0;
@@ -106,7 +109,12 @@ fn frontend_failure(error: FrontendError) -> Response {
 
 /// `parse`: `{"ok":true,"ast":...}`.
 pub fn parse_json(source: &str) -> Response {
-    match parse(source) {
+    parse_json_with_engine(source, P4Engine::default())
+}
+
+/// `parse --p4-engine NAME`.
+pub fn parse_json_with_engine(source: &str, engine: P4Engine) -> Response {
+    match parse_with_engine(source, engine) {
         Ok(ast) => Response::ok(format!("{{\"ok\":true,\"ast\":{}}}", ast.canonical_json())),
         Err(error) => frontend_failure(error),
     }
@@ -115,7 +123,12 @@ pub fn parse_json(source: &str) -> Response {
 /// `check`: parse, map and type-check without printing the AST: `{"ok":true}`. Failures are
 /// the `parse` failures.
 pub fn check_json(source: &str) -> Response {
-    match parse(source) {
+    check_json_with_engine(source, P4Engine::default())
+}
+
+/// `check --p4-engine NAME`.
+pub fn check_json_with_engine(source: &str, engine: P4Engine) -> Response {
+    match parse_with_engine(source, engine) {
         Ok(_) => Response::ok("{\"ok\":true}".to_owned()),
         Err(error) => frontend_failure(error),
     }
@@ -123,7 +136,12 @@ pub fn check_json(source: &str) -> Response {
 
 /// `eval`: the context-free evaluator, `{"ok":true,"value":...}`.
 pub fn eval_json(source: &str) -> Response {
-    match evaluate(source) {
+    eval_json_with_engine(source, P4Engine::default())
+}
+
+/// `eval --p4-engine NAME`.
+pub fn eval_json_with_engine(source: &str, engine: P4Engine) -> Response {
+    match evaluate_with_engine(source, engine) {
         Ok(value) => Response::ok(format!(
             "{{\"ok\":true,\"value\":{}}}",
             value.canonical_json()
@@ -347,7 +365,9 @@ fn evaluate_request(
     mut trace: Option<&mut TraceRecorder>,
     linked: Option<&mut crate::runtime::bindings::LinkedCode>,
 ) -> Response {
-    let options = Options::new(request.result_type).with_number_type(request.number_type);
+    let options = Options::new(request.result_type)
+        .with_number_type(request.number_type)
+        .with_engine(request.engine);
     let program = match linked
         .as_ref()
         .map_or_else(|| Program::new(formula, options), |l| l.program(options))
