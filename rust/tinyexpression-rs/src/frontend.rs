@@ -23,14 +23,17 @@ thread_local! {
 pub(crate) const GRAMMAR: &str = "TinyExpressionP4";
 
 /// Which reading of the P4 language produces the typed AST. The names are those of the Java
-/// `P4ParserEngine` (`classic` is Java only).
+/// `P4ParserEngine` (`classic` is Java only). The default is [`P4Engine::TypeNeutral`] since
+/// issue #290; [`P4Engine::Ubnfc`] stays selectable as the way back through 3.x
+/// (`docs/type-neutral-reading.md`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum P4Engine {
-    /// The typed grammar `tinyexpression-p4.ubnf`: types are decided while parsing.
-    #[default]
+    /// The typed grammar `tinyexpression-p4.ubnf`: types are decided while parsing. The default
+    /// before issue #290.
     Ubnfc,
     /// The type-neutral grammar `tinyexpression-neutral.ubnf`: types are decided afterwards
-    /// ([`crate::type_neutral`]).
+    /// ([`crate::type_neutral`]). The default since issue #290.
+    #[default]
     TypeNeutral,
 }
 
@@ -72,7 +75,15 @@ pub(crate) fn parse_neutral(
     )
     .expect("the vendored parser knows its own root rule");
     if !result.ok {
-        return Err(FrontendError::Parse(neutral_diagnostic(&result, source)));
+        let mut diagnostic = neutral_diagnostic(&result, source);
+        diagnostic.expected = spell_neutral(&diagnostic.expected);
+        if diagnostic.expected.iter().any(|word| word == "inDayTimeRange")
+            && in_day_time_range(source, diagnostic.offset)
+        {
+            // The typed grammar expected a day of the week here; a bare name is one.
+            diagnostic.expected.extend(DAYS.iter().map(|day| (*day).to_owned()));
+        }
+        return Err(FrontendError::Parse(diagnostic));
     }
     let tree = result
         .ast
@@ -198,6 +209,71 @@ macro_rules! diagnostics_of {
 }
 diagnostics_of!(ubnfc, diagnostic, kind);
 diagnostics_of!(neutral, neutral_diagnostic, neutral_kind);
+
+/// The type-neutral grammar names some terminals by token (`BARE_NAME`, `TRUTH`, `MEMBER`, ...)
+/// where the typed grammar spells the words (`sin`, `true`, `.trim`, ...). Messages list the
+/// expected set and editors filter their completions by it (the playground keeps a function or a
+/// keyword only when its name is expected), so the reading that is the default since #290 spells
+/// these tokens out the way the typed grammar did. Only `expected` is spelled; `farthest` stays
+/// the parser's own vocabulary.
+pub(crate) fn spell_neutral(expected: &[String]) -> Vec<String> {
+    let mut spelled: Vec<String> = Vec::with_capacity(expected.len());
+    let mut push = |word: &str| {
+        if !spelled.iter().any(|seen| seen == word) {
+            spelled.push(word.to_owned());
+        }
+    };
+    for label in expected {
+        let words: &[&str] = match label.as_str() {
+            "BARE_NAME" => type_neutral::FUNCTIONS,
+            "MEMBER" => type_neutral::MEMBERS,
+            "TRUTH" => &["true", "false"],
+            "IN" => &[".in"],
+            "AS" => &["as"],
+            "TYPE_WORD" => &[
+                "number", "Number", "float", "Float", "string", "String", "boolean", "Boolean",
+                "object", "Object",
+            ],
+            "RETURN_TYPE_WORD" => &["number", "float", "string", "boolean", "object"],
+            "CALLEE" => &["IDENTIFIER"],
+            other => {
+                push(other);
+                continue;
+            }
+        };
+        for word in words {
+            push(word);
+        }
+    }
+    spelled
+}
+
+const DAYS: &[&str] = &[
+    "MONDAY",
+    "TUESDAY",
+    "WEDNESDAY",
+    "THURSDAY",
+    "FRIDAY",
+    "SATURDAY",
+    "SUNDAY",
+];
+
+/// Whether `offset` (code points) is directly inside the parentheses of `inDayTimeRange(`.
+fn in_day_time_range(source: &str, offset: usize) -> bool {
+    let before: String = source.chars().take(offset).collect();
+    let mut depth = 0usize;
+    for (index, c) in before.char_indices().rev() {
+        match c {
+            ')' => depth += 1,
+            '(' if depth == 0 => {
+                return before[..index].trim_end().ends_with("inDayTimeRange");
+            }
+            '(' => depth -= 1,
+            _ => {}
+        }
+    }
+    false
+}
 
 fn owned(values: &[&'static str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()

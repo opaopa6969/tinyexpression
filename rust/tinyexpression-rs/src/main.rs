@@ -40,8 +40,8 @@ Commands (input is FILE, or stdin when FILE is `-` or omitted):
                                                          {{...,\"trace\":{{\"steps\":...,\"root\":...}}}}
 
 Options:
-  --p4-engine NAME         parse/check/eval: how the formula is read, ubnfc (default) or
-                           type-neutral
+  --p4-engine NAME         parse/check/eval: how the formula is read, type-neutral (default)
+                           or ubnfc (the typed grammar, the previous default)
   --default-backend NAME   load/run: the backend for formulas without an explicit one
   --trace                  eval/eval-context: include the evaluation trace
   --help                   print this help

@@ -300,6 +300,50 @@ fn member_name(call: &neutral::g_TinyExpressionNeutralAST_2e_MemberCall) -> &str
     call.g_name.trim_start_matches('.')
 }
 
+/// The built-in functions, in the order the typed grammar lists them in its expected sets. Every
+/// name has a [`function_type`]; the diagnostics spell the token `BARE_NAME` as these names.
+pub(crate) const FUNCTIONS: &[&str] = &[
+    "not",
+    "toUpperCase",
+    "toLowerCase",
+    "trim",
+    "startsWith",
+    "endsWith",
+    "contains",
+    "isPresent",
+    "inTimeRange",
+    "inDayTimeRange",
+    "sin",
+    "cos",
+    "tan",
+    "sqrt",
+    "min",
+    "max",
+    "random",
+    "abs",
+    "round",
+    "ceil",
+    "floor",
+    "pow",
+    "log",
+    "exp",
+    "toNum",
+    "len",
+    "length",
+];
+
+/// The `.name(...)` methods; every name has a [`member_type`]. The diagnostics spell the token
+/// `MEMBER` as these.
+pub(crate) const MEMBERS: &[&str] = &[
+    ".toUpperCase",
+    ".toLowerCase",
+    ".trim",
+    ".startsWith",
+    ".endsWith",
+    ".contains",
+    ".length",
+];
+
 fn function_type(name: &str) -> Option<Type> {
     Some(match name {
         "sin" | "cos" | "tan" | "sqrt" | "min" | "max" | "random" | "abs" | "round" | "ceil"
@@ -309,6 +353,22 @@ fn function_type(name: &str) -> Option<Type> {
         | "not" => Type::Boolean,
         _ => return None,
     })
+}
+
+/// `unknown name X`, and how to go on when `X` is a function or a word that starts a declaration.
+/// The typed grammar said what it expected after these words (`sqrt` → `(`, `var` → `$`); the
+/// type-neutral reading reads them as a bare name, so the message says it instead (#290). Same
+/// wording as the Java `TypeNeutralReader.unknownName`.
+pub(crate) fn unknown_name(name: &str) -> String {
+    if function_type(name).is_some() {
+        format!("unknown name {name} (a function call is written {name}(...))")
+    } else if matches!(name, "var" | "variable") {
+        format!("unknown name {name} (a variable declaration is written {name} $name ...;)")
+    } else if name == "import" {
+        "unknown name import (an import is written import Class#method as name;)".to_owned()
+    } else {
+        format!("unknown name {name}")
+    }
 }
 
 fn member_type(name: &str) -> Option<Type> {
@@ -887,7 +947,7 @@ impl Retyper {
                 Some(_) => self.function(at, &node.g_name, &node.g_args),
             },
             Name(name) if self.primary_types(base) == Types::NONE => {
-                fail(at, format!("unknown name {}", name.g_text))
+                fail(at, unknown_name(&name.g_text))
             }
             _ => self.wrong_type(base, wanted),
         }
@@ -1483,5 +1543,37 @@ fn operand_span(operand: &Node) -> Span {
     match operand {
         Postfix(postfix) => span(postfix.span),
         base => primary_span(base),
+    }
+}
+
+#[cfg(test)]
+mod spelled_names {
+    use super::*;
+
+    #[test]
+    fn every_spelled_name_is_one_the_reader_types() {
+        for name in FUNCTIONS {
+            assert!(function_type(name).is_some(), "{name}");
+        }
+        for name in MEMBERS {
+            assert!(member_type(name.trim_start_matches('.')).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn unknown_names_say_how_to_go_on_after_a_function_or_a_declaration_word() {
+        assert_eq!(
+            unknown_name("sqrt"),
+            "unknown name sqrt (a function call is written sqrt(...))"
+        );
+        assert_eq!(
+            unknown_name("var"),
+            "unknown name var (a variable declaration is written var $name ...;)"
+        );
+        assert_eq!(
+            unknown_name("import"),
+            "unknown name import (an import is written import Class#method as name;)"
+        );
+        assert_eq!(unknown_name("absent"), "unknown name absent");
     }
 }

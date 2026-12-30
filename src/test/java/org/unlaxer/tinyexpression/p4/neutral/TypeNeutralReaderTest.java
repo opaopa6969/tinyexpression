@@ -251,4 +251,20 @@ public class TypeNeutralReaderTest {
     assertTrue(facade.getMessage(), facade.getMessage().startsWith("Parse failed at offset 7 ("));
     assertFalse(TypeNeutralReader.read("1 +").isPresent());
   }
+
+  /** #290: after these words the typed grammar said what comes next; the message says it too. */
+  @Test
+  public void anUnknownNameSaysHowToGoOnAfterAFunctionOrADeclarationWord() {
+    for (String[] sample : new String[][] {
+        {"sqrt", "unknown name sqrt (a function call is written sqrt(...))"},
+        {"var ", "unknown name var (a variable declaration is written var $name ...;)"},
+        {"variable", "unknown name variable (a variable declaration is written variable $name ...;)"},
+        {"import ", "unknown name import (an import is written import Class#method as name;)"},
+        {"absent", "unknown name absent"}}) {
+      var error = assertThrows(TypeNeutralReader.TypeDecisionException.class,
+          () -> TypeNeutralReader.read(sample[0]));
+      assertEquals(sample[1], error.getMessage());
+      assertEquals(0, error.span().start());
+    }
+  }
 }

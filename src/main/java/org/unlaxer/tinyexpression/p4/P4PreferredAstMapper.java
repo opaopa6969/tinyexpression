@@ -14,8 +14,9 @@ import org.unlaxer.tinyexpression.parser.ExpressionType;
  * {@code ExpressionExpr}.
  *
  * <p>Since 2.0.0 the implementation is chosen by {@link P4ParserEngine}: the ubnfc-generated
- * parser by default, or the pre-2.0 combinator path with {@code classic} (unlaxer Classic;
- * deprecated alias {@code legacy}). Both return the same
+ * parser of the type-neutral grammar by default (since #290), the ubnfc-generated parser of the
+ * typed grammar with {@code ubnfc}, or the pre-2.0 combinator path with {@code classic} (unlaxer
+ * Classic; deprecated alias {@code legacy}). All return the same
  * {@link ParsedAst} (same {@link TinyExpressionP4AST} records, same {@code selectionMode}
  * strings, code-point {@link P4SourceText} spans) and fail with the same exception types and
  * messages; {@code UbnfcParityTest} pins this over every formula the test suite feeds here.
