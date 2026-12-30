@@ -2,6 +2,7 @@ package org.unlaxer.tinyexpression.evaluator.javacode;
 
 import org.unlaxer.Token;
 import org.unlaxer.TypedToken;
+import org.unlaxer.parser.Parser;
 import org.unlaxer.tinyexpression.evaluator.javacode.SimpleJavaCodeBuilder.Kind;
 import org.unlaxer.tinyexpression.parser.BooleanIfExpressionParser;
 import org.unlaxer.tinyexpression.parser.BooleanMatchExpressionParser;
@@ -12,6 +13,7 @@ import org.unlaxer.tinyexpression.parser.MethodInvocationParser;
 import org.unlaxer.tinyexpression.parser.NakedVariableParser;
 import org.unlaxer.tinyexpression.parser.NumberIfExpressionParser;
 import org.unlaxer.tinyexpression.parser.NumberSetterParser;
+import org.unlaxer.tinyexpression.parser.ObjectSetterParser;
 import org.unlaxer.tinyexpression.parser.SetterParser;
 import org.unlaxer.tinyexpression.parser.StringIfExpressionParser;
 import org.unlaxer.tinyexpression.parser.StringSetterParser;
@@ -32,6 +34,8 @@ final class VariableEqualityCode {
 
   private static final String VARIABLE_EQUALITY = "org.unlaxer.tinyexpression.runtime.VariableEquality";
   private static final String EXPRESSION_TYPES = "org.unlaxer.tinyexpression.parser.ExpressionTypes";
+  /** The code of a variable declared without a type ({@code var $p set 1}). */
+  private static final GeneralJavaClassCreator OBJECTS = new GeneralJavaClassCreator() { };
 
   private VariableEqualityCode() {
   }
@@ -133,6 +137,12 @@ final class VariableEqualityCode {
           "getBoolean", ExpressionTypes._boolean, tinyExpressionTokens);
       return;
     }
+    if (isSetBy(ObjectSetterParser.class, name, tinyExpressionTokens)) {
+      builder.append("(Object)(");
+      OBJECTS.appendObjectVariableAccess(builder, tinyExpressionTokens, name);
+      builder.append(")");
+      return;
+    }
     ExpressionType written = writtenType(operand, tinyExpressionTokens);
     ExpressionType type = written != null ? written : otherType;
     String quoted = JavaStringLiterals.quote(name);
@@ -155,7 +165,7 @@ final class VariableEqualityCode {
     builder.append(")");
   }
 
-  private static boolean isSetBy(Class<? extends SetterParser> setter, String name,
+  private static boolean isSetBy(Class<? extends Parser> setter, String name,
       TinyExpressionTokens tinyExpressionTokens) {
     for (Token declaration : tinyExpressionTokens.getVariableDeclarationTokens()) {
       TypedToken<NakedVariableParser> declared = declaration.getChildWithParserTyped(NakedVariableParser.class);

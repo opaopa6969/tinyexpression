@@ -1,6 +1,7 @@
 package org.unlaxer.tinyexpression.evaluator.javacode;
 
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
@@ -27,6 +28,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   private final java.util.Map<String, TinyExpressionP4AST> declarations = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, ExpressionType> declaredVariableTypes = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, String> localBindings = new java.util.LinkedHashMap<>();
+  /** The arguments in {@link #localBindings} as an {@code Object} of the kind they were passed as (#282). */
+  private final java.util.Map<String, String> localBindingValues = new java.util.LinkedHashMap<>();
   /** Written types of the method parameters in {@link #localBindings} (#282). */
   private final java.util.Map<String, ExpressionType> localBindingTypes = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, ImportTarget> imports = new java.util.LinkedHashMap<>();
@@ -379,7 +382,12 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   private String renderStringLeaf(Object value) {
     if (value instanceof VariableRefExpr variable) {
-      return renderVariableAccess(resolveVariableRefName(variable), ExpressionTypes.string);
+      String name = resolveVariableRefName(variable);
+      if (localBindingValues.containsKey(name) && !localBindingTypes.containsKey(name)) {
+        // A parameter without a type holds what was passed, not what the result type reads (#282).
+        return "java.util.Objects.toString(" + localBindingValues.get(name) + ",\"\")";
+      }
+      return renderVariableAccess(name, ExpressionTypes.string);
     }
     if (value instanceof TinyExpressionP4AST ast) {
       return eval(ast);
@@ -693,6 +701,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalMethodInvocationExpr(MethodInvocationExpr node) {
+    return withArguments(node, body -> eval(body));
+  }
+
+  /** Renders the body of the called method while its parameters are bound to the arguments. */
+  private String withArguments(MethodInvocationExpr node, Function<TinyExpressionP4AST, String> render) {
     TinyExpressionP4AST method = methods.get(node.name());
     if (method == null) {
       throw new UnsupportedOperationException("Generated AST method not found: " + node.name());
@@ -705,27 +718,51 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       throw new UnsupportedOperationException(
           "Argument count mismatch for generated AST method " + node.name());
     }
-    List<String> emittedArguments = arguments.stream().map(this::eval).toList();
+    List<ExpressionType> types = new java.util.ArrayList<>();
+    List<String> codes = new java.util.ArrayList<>();
+    List<String> values = new java.util.ArrayList<>();
+    for (int i = 0; i < parameters.size(); i++) {
+      ExpressionType type = parameters.get(i).type().map(this::parseType)
+          .filter(written -> !written.isObject()).orElse(null);
+      String code = renderArgument(arguments.get(i), type);
+      types.add(type);
+      codes.add(code);
+      values.add(type != null ? "(Object)(" + code + ")" : renderValueByKind(arguments.get(i)));
+    }
     java.util.Map<String, String> previous = new java.util.LinkedHashMap<>(localBindings);
+    java.util.Map<String, String> previousValues = new java.util.LinkedHashMap<>(localBindingValues);
     java.util.Map<String, ExpressionType> previousTypes = new java.util.LinkedHashMap<>(localBindingTypes);
     try {
       for (int i = 0; i < parameters.size(); i++) {
-        MethodParameterExpr parameter = parameters.get(i);
-        localBindings.put(parameter.paramName(), emittedArguments.get(i));
-        ExpressionType type = parameter.type().map(this::parseType).orElse(null);
-        if (type != null && !type.isObject()) {
-          localBindingTypes.put(parameter.paramName(), type);
+        String name = parameters.get(i).paramName();
+        localBindings.put(name, codes.get(i));
+        localBindingValues.put(name, values.get(i));
+        if (types.get(i) != null) {
+          localBindingTypes.put(name, types.get(i));
         } else {
-          localBindingTypes.remove(parameter.paramName());
+          localBindingTypes.remove(name);
         }
       }
-      return eval(methodExpression(method));
+      return render.apply(methodExpression(method));
     } finally {
       localBindings.clear();
       localBindings.putAll(previous);
+      localBindingValues.clear();
+      localBindingValues.putAll(previousValues);
       localBindingTypes.clear();
       localBindingTypes.putAll(previousTypes);
     }
+  }
+
+  /** An argument; a bare variable without a type of its own is read as the parameter's type (#282). */
+  private String renderArgument(ArgumentExpressionExpr argument, ExpressionType parameterType) {
+    if (parameterType != null && unwrapped(argument) instanceof VariableRefExpr variable) {
+      String name = resolveVariableRefName(variable);
+      if (writtenVariableType(variable, name) == null && !hasOwnValue(name)) {
+        return renderVariableAccess(name, parameterType.isNumber() ? numberType : parameterType);
+      }
+    }
+    return eval(argument);
   }
 
   private static java.util.Optional<MethodParametersExpr> methodParameters(TinyExpressionP4AST method) {
@@ -1125,7 +1162,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   /**
    * The value of an operand as an {@code Object}. A bare variable keeps the kind it was passed as,
-   * also in a branch or a case: the result type of the formula says nothing about this comparison.
+   * also in a branch, a case or a method body: the result type of the formula says nothing about this
+   * comparison.
    */
   private String renderOperandValue(Object operand) {
     if (operand instanceof VariableRefExpr variable) {
@@ -1133,45 +1171,63 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return renderVariableValue(name, writtenVariableType(variable, name));
     }
     if (operand instanceof IfExpr node) {
-      return "(((boolean)(" + eval(node.condition()) + "))?" + renderBranchValue(node.thenExpr().value())
-          + ":" + renderBranchValue(node.elseExpr().value()) + ")";
+      return "(((boolean)(" + eval(node.condition()) + "))?" + renderValueByKind(node.thenExpr())
+          + ":" + renderValueByKind(node.elseExpr()) + ")";
     }
     if (operand instanceof BooleanMatchExpr node) {
       StringBuilder code = new StringBuilder("(");
       Stream.concat(Stream.of(node.firstCase()), node.moreCases().stream())
           .forEach(one -> code.append("((boolean)(").append(eval(one.condition())).append("))?")
-              .append(renderBranchValue(one.value().value())).append(':'));
-      return code.append(renderBranchValue(node.defaultCase().value().value())).append(')').toString();
+              .append(renderValueByKind(one.value())).append(':'));
+      return code.append(renderValueByKind(node.defaultCase().value())).append(')').toString();
     }
-    return "(Object)(" + eval((TinyExpressionP4AST) operand) + ")";
+    return withArguments((MethodInvocationExpr) operand, this::renderValueByKind);
   }
 
-  private String renderBranchValue(Object branch) {
-    Object value = P4EqualityOperands.withoutParentheses(branch);
+  /** The value of a branch, an argument or a method body, for {@link #renderOperandValue}. */
+  private String renderValueByKind(TinyExpressionP4AST node) {
+    Object value = unwrapped(node);
     if (P4EqualityOperands.isComputed(value)) {
       return renderOperandValue(value);
     }
-    VariableRefExpr variable = bareVariable(value);
-    if (variable != null) {
-      // A variable that was not passed is 0 in a branch of a number formula, as in P4TypedAstEvaluator.
-      String code = renderOperandValue(variable);
-      return resultType.isNumber() ? "java.util.Objects.requireNonNullElse(" + code + ",(Object)0)" : code;
+    if (value instanceof VariableRefExpr) {
+      // A variable that was not passed is 0 there in a number formula, as in P4TypedAstEvaluator.
+      String code = renderOperandValue(value);
+      return resultType.isNumber()
+          ? "java.util.Objects.requireNonNullElse(" + code + ",(Object)(" + castToNumberType("0") + "))" : code;
     }
     return "(Object)(" + (value instanceof TinyExpressionP4AST ast ? eval(ast) : String.valueOf(value)) + ")";
   }
 
-  /** The variable when {@code value} is nothing but a variable; a branch wraps it in a number. */
-  private static VariableRefExpr bareVariable(Object value) {
-    Object current = value;
-    while (current instanceof BinaryExpr binary && binary.op().isEmpty() && binary.right().isEmpty()
-        && binary.left() != null) {
-      current = binary.left();
+  /** The one expression inside nodes that only wrap it. A literal stays in the node that holds it. */
+  private static Object unwrapped(TinyExpressionP4AST node) {
+    Object current = P4EqualityOperands.withoutParentheses(node);
+    while (true) {
+      Object inner = null;
+      if (current instanceof ArgumentExpressionExpr n) {
+        inner = n.value();
+      } else if (current instanceof ExpressionExpr n) {
+        inner = n.value();
+      } else if (current instanceof BranchExpressionExpr n) {
+        inner = n.value();
+      } else if (current instanceof BooleanCaseValueExpr n) {
+        inner = n.value();
+      } else if (current instanceof ObjectExpr n) {
+        inner = n.value();
+      } else if (current instanceof BinaryExpr n && n.op().isEmpty() && n.right().isEmpty()) {
+        inner = n.left();
+      } else if (current instanceof StringConcatExpr n && n.op().isEmpty() && n.right().isEmpty()) {
+        inner = n.left();
+      }
+      if (!(inner instanceof TinyExpressionP4AST)) {
+        return current;
+      }
+      current = P4EqualityOperands.withoutParentheses(inner);
     }
-    return current instanceof VariableRefExpr variable ? variable : null;
   }
 
   private String renderUntypedVariableValue(String varName) {
-    String local = localBindings.get(varName);
+    String local = localBindingValues.get(varName);
     if (local != null) {
       return local;
     }

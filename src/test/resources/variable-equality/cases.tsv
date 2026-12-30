@@ -109,3 +109,26 @@ two_kinds_declared_string_differ	var $a as string set if not exists 'x' descript
 if_zero_other_kind_eq	if($a == if($b > 0){1}else{0}){1}else{0}	a:string=x,b:number=0	0
 if_empty_other_kind_eq	if($a == if($b > 0){'x'}else{''}){1}else{0}	a:number=1,b:number=0	0
 if_false_other_kind_eq	if($a == if($b > 0){true}else{false}){1}else{0}	a:number=1,b:number=0	0
+argument_object_string_differ	call f($a, $b)\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:string=q,b:string=r	0
+argument_object_string_same	call f($a, $b)\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:string=q,b:string=q	1
+argument_object_string_differ_ne	call f($a, $b)\nfloat f($x as object, $y as object){\nif($x != $y){1}else{0}\n}	a:string=q,b:string=r	1
+argument_object_number_differ	call f($a, $b)\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:number=1,b:number=2	0
+argument_object_boolean_differ	call f($a, $b)\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:boolean=true,b:boolean=false	0
+argument_object_kinds	call f($a, $b)\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:string=x,b:number=0	0
+argument_object_literal_differ	call f($a, 'r')\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:string=q	0
+argument_object_literal_same	call f($a, 'q')\nfloat f($x as object, $y as object){\nif($x == $y){1}else{0}\n}	a:string=q	1
+argument_untyped_string_same	call f($a)\nfloat f($x as string){\nif($x == $c){1}else{0}\n}	a:string=q,c:string=q	1
+argument_untyped_string_differ	call f($a)\nfloat f($x as string){\nif($x == $c){1}else{0}\n}	a:string=q,c:string=r	0
+argument_untyped_number_differ	call f($a)\nfloat f($x as number){\nif($x == $c){1}else{0}\n}	a:number=1,c:number=2	0
+argument_untyped_boolean_differ	call f($a)\nfloat f($x as boolean){\nif($x == $c){1}else{0}\n}	a:boolean=true,c:boolean=false	0
+argument_untyped_boolean_same	call f($a)\nfloat f($x as boolean){\nif($x == $c){1}else{0}\n}	a:boolean=true,c:boolean=true	1
+call_object_string_same	if($a == call give($b)){1}else{0}\nobject give($x as object){\n$x\n}	a:string=q,b:string=q	1
+call_object_string_differ	if($a == call give($b)){1}else{0}\nobject give($x as object){\n$x\n}	a:string=q,b:string=r	0
+call_object_number_same	if($a == call give($b)){1}else{0}\nobject give($x as object){\n$x\n}	a:number=2,b:number=2	1
+call_object_kinds	if($a == call give($b)){1}else{0}\nobject give($x as object){\n$x\n}	a:string=q,b:number=0	0
+call_object_body_string_same	if($a == call free()){1}else{0}\nobject free(){\n$c\n}	a:string=q,c:string=q	1
+call_object_body_string_differ	if($a == call free()){1}else{0}\nobject free(){\n$c\n}	a:string=q,c:string=r	0
+untyped_declaration_number_differ	var $p set 1 description='p'; var $q set 2 description='q'; if($p == $q){1}else{0}	-	0
+untyped_declaration_number_same	var $p set 2 description='p'; var $q set 2 description='q'; if($p == $q){1}else{0}	-	1
+untyped_declaration_string_differ	var $p set 'x' description='p'; var $q set 'y' description='q'; if($p == $q){1}else{0}	-	0
+untyped_declaration_other	var $p set 'x' description='p'; if($p == $a){1}else{0}	a:string=x	1
