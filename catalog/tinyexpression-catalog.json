@@ -3015,7 +3015,7 @@
         "classic",
         "legacy"
       ],
-      "default": "ubnfc",
+      "default": "type-neutral",
       "source": "src/main/java/org/unlaxer/tinyexpression/p4/P4ParserEngine.java"
     },
     {
