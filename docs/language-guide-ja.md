@@ -313,6 +313,9 @@ import パッケージ.クラス名#メソッド名 as エイリアス;
 external returning as 戻り値型 エイリアス(引数1, 引数2, ...)
 ```
 
+`returning as` は省けます（`external boolean checkDigits($input)`）。戻り値型を書かない `external エイリアス(...)` は number を返す呼び出しです。
+戻り値型の語（`number`・`float`・`string`・`boolean`・`object`）は、すぐ後ろに英数字や `_` が続くときは型と読まず、名前の一部として読みます。`external numberOf(1)` は `numberOf` を呼びます。boolean や string を返す呼び出しは、名前の前に型を書きます（`external boolean booleanFlag(1)`）。
+
 ### 例
 
 式:

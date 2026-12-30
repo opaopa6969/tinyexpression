@@ -1,0 +1,34 @@
+# issue #283: a return-type word (number / float / string / boolean / object) is a type only when
+# no identifier character follows it. Shared by the Java (P4ReturnTypeWordBoundaryTest, both
+# engines) and Rust (return_type_word_boundary.rs) tests.
+#
+# kind	id	source	expected...
+#   external	id	source	invocation AST type	class name ('-' = none)	method name
+#   rejected	id	source	the split name an earlier parser read (must not come back)
+#   param	id	source	MethodParameterExpr.type values, comma separated
+#
+# The five formulas of the issue table. An untyped external is a number external (the existing
+# compatibility rule), so the boolean / string rows are syntax errors exactly like
+# `if(external flag(1)){1}else{0}`; they used to read `boolean Flag` / `string Of`.
+external	number-of	external numberOf(1)	ExternalNumberInvocationExpr	-	numberOf
+external	float-rate	external floatRate(1)	ExternalNumberInvocationExpr	-	floatRate
+external	numbers-class	external numbers.Fee#calculate(1)	ExternalNumberInvocationExpr	numbers.Fee	calculate
+rejected	boolean-flag-untyped	if(external booleanFlag(1)){1}else{0}	Flag
+rejected	string-of-untyped	toUpperCase(external stringOf(1))	Of
+# The same names with an explicit type keep working.
+external	boolean-flag-typed	if(external boolean booleanFlag(1)){1}else{0}	ExternalBooleanInvocationExpr	-	booleanFlag
+external	boolean-flag-returning	if(external returning as boolean booleanFlag(1)){1}else{0}	ExternalBooleanInvocationExpr	-	booleanFlag
+external	string-of-typed	toUpperCase(external string stringOf(1))	ExternalStringInvocationExpr	-	stringOf
+external	object-of-typed	external object objectOf(1)	ExternalObjectInvocationExpr	-	objectOf
+external	number-of-typed	external number numberOf(1)	ExternalNumberInvocationExpr	-	numberOf
+external	number-of-returning	external returning as number numberOf(1)	ExternalNumberInvocationExpr	-	numberOf
+external	number-of-colon	external: numberOf(1)	ExternalNumberInvocationExpr	-	numberOf
+external	number-of-typed-colon	external returning as number:numberOf(1)	ExternalNumberInvocationExpr	-	numberOf
+# Digits and '_' are identifier characters too; a qualifier may start with a type word.
+external	float-digit	external float2(1)	ExternalNumberInvocationExpr	-	float2
+external	number-underscore	external number_x(1)	ExternalNumberInvocationExpr	-	number_x
+external	objects-class	external objects.Box#get(1)	ExternalNumberInvocationExpr	objects.Box	get
+# A comment after a parameter type is trivia, not part of MethodParameterExpr.type.
+param	comment-after-type	call f('x') string f($a as string /*名前*/){$a}	string
+param	comment-without-space	call f(1) number f($a as number/*c*/,$b as float){$a}	number,float
+param	plain	call f(1) number f($a as number){$a}	number
