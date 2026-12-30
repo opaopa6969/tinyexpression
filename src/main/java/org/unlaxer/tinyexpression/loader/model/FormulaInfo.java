@@ -152,7 +152,7 @@ public class FormulaInfo{
   }
 
   /**
-   * The P4 parser engine this block asks for with {@code p4Engine:ubnfc|classic} (the deprecated
+   * The P4 parser engine this block asks for with {@code p4Engine:ubnfc|classic|type-neutral} (the deprecated
    * alias {@code legacy} is also accepted); empty when the block does not say (then
    * {@code -Dtinyexpression.p4.engine}, then the default applies).
    */

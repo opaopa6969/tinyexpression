@@ -10,8 +10,8 @@
 #      (rust/scripts/regenerate-ubnfc.sh --check; the ubnfc checkout is $UBNFC_DIR or
 #      ../ubnfc next to this repository). Where no ubnfc checkout exists (CI: the ubnfc
 #      repository is private) the vendored files are checked against the SHA-256 manifest
-#      rust/ubnfc-vendored.sha256 / rust/ubnfc-formula-info-vendored.sha256 that --write
-#      records, which still catches hand edits;
+#      rust/ubnfc-vendored.sha256 / rust/ubnfc-formula-info-vendored.sha256 (and the Java body
+#      and type-neutral ones) that --write records, which still catches hand edits;
 #   2. src/generated/compat.rs against the two ast.rs files it is derived from.
 set -euo pipefail
 
@@ -36,6 +36,10 @@ else
     find . -type f | LC_ALL=C sort | xargs sha256sum) |
     diff - "$script_dir/ubnfc-java-body-vendored.sha256"
   echo "vendored Java body manifest: matches"
+  (cd "$script_dir/tinyexpression-rs/src/generated/ubnfc_type_neutral" &&
+    find . -type f | LC_ALL=C sort | xargs sha256sum) |
+    diff - "$script_dir/ubnfc-type-neutral-vendored.sha256"
+  echo "vendored type-neutral manifest: matches"
 fi
 python3 "$script_dir/scripts/generate-compat.py" --check
 # The pin that `tinyexpression --version` and te_version() report (issue #181).

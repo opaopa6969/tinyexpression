@@ -47,6 +47,8 @@ grammar TinyExpressionNeutral {
   token CALLEE ::= NEGATIVE_LOOKAHEAD( ( 'number' | 'float' ) NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT) )
     names.IDENTIFIER;
 
+  token TRUTH ::= 'true' | 'false';
+
   // 予約語は、括弧の付かない名前にも、関数の名前にもならない。
   token NAME ::= NEGATIVE_LOOKAHEAD( ( 'default' | 'if' | 'else' | 'match' | 'external' | 'call' | 'internal' )
     NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT) ) names.IDENTIFIER;
@@ -190,8 +192,9 @@ grammar TinyExpressionNeutral {
   Function ::= NAME @name '(' [ Arguments @args ] ')' ;
 
   // 括弧の付かない名前: true・false・曜日。ほかの名前は型を決める側が断る。
+  // true・false の後ろには境界がない（いまの文法と同じ。`truefloat f(){1}` は `true` とメソッド）。
   @mapping(Name, params=[text])
-  Name ::= NAME @text ;
+  Name ::= ( TRUTH | NAME ) @text ;
 
   @mapping(External, params=[type, className, name, args])
   External ::=
