@@ -1078,7 +1078,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       type = writtenVariableType(rightVariable, rightName);
     }
     if (type == null || type.isObject()) {
-      if (!localBindings.containsKey(leftName) && !localBindings.containsKey(rightName)) {
+      if (!localBindings.containsKey(leftName) && !localBindings.containsKey(rightName)
+          && !declarations.containsKey(leftName) && !declarations.containsKey(rightName)) {
         return VARIABLE_EQUALITY + ".equal(calculateContext,\"" + escapeJava(leftName) + "\",\""
             + escapeJava(rightName) + "\")";
       }
@@ -1099,7 +1100,12 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   private String renderUntypedVariableValue(String varName) {
     String local = localBindings.get(varName);
-    return local != null ? local
+    if (local != null) {
+      return local;
+    }
+    TinyExpressionP4AST declaration = declarations.get(varName);
+    String declared = declaration == null ? null : renderDeclaredVariableAccess(varName, declaration);
+    return declared != null ? declared
         : VARIABLE_EQUALITY + ".valueOf(calculateContext,\"" + escapeJava(varName) + "\")";
   }
 

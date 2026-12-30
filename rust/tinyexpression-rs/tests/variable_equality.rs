@@ -64,7 +64,10 @@ fn shared_variable_equality_table() {
     let table = include_str!("../../../src/test/resources/variable-equality/cases.tsv");
     let mut failures = Vec::new();
     let mut rows = 0;
-    for row in table.lines().filter(|r| !r.is_empty() && !r.starts_with('#')) {
+    for row in table
+        .lines()
+        .filter(|r| !r.is_empty() && !r.starts_with('#'))
+    {
         let fields: Vec<&str> = row.split('\t').collect();
         assert_eq!(fields.len(), 4, "{row}");
         let (id, formula, variables, expected) = (fields[0], fields[1], fields[2], fields[3]);

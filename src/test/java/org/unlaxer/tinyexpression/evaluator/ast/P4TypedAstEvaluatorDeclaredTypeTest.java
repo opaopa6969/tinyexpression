@@ -51,11 +51,12 @@ public class P4TypedAstEvaluatorDeclaredTypeTest {
   }
 
   /**
-   * Without a declared type, behavior is unchanged: operands coerce to boolean
-   * (number/string == is the legacy default), so two non-boolean values compare equal.
+   * Without a declared type the values are compared by the kind they were passed as (#282):
+   * "opa" and "opai" are different strings. (Before #282 the operands were coerced to boolean,
+   * so the two strings compared equal.)
    */
   @Test
-  public void undeclaredVariablesKeepBooleanEqualityBehavior() {
-    assertEquals(true, evalEquality(Map.of()));
+  public void undeclaredVariablesCompareByPassedKind() {
+    assertEquals(false, evalEquality(Map.of()));
   }
 }

@@ -723,7 +723,10 @@ impl Compiler<'_> {
         }
         for (offset, (_, expression)) in bodies.iter().enumerate() {
             let saved_declared = self.declared.clone();
-            declare_parameters(&mut self.declared, &self.methods[base + offset].params.clone());
+            declare_parameters(
+                &mut self.declared,
+                &self.methods[base + offset].params.clone(),
+            );
             let body = self.node(expression);
             self.declared = saved_declared;
             self.methods[base + offset].body = body;
