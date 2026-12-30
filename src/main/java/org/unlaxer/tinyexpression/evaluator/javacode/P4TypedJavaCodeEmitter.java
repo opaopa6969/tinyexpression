@@ -25,6 +25,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   private final java.util.Map<String, TinyExpressionP4AST> declarations = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, ExpressionType> declaredVariableTypes = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, String> localBindings = new java.util.LinkedHashMap<>();
+  /** Written types of the method parameters in {@link #localBindings} (#282). */
+  private final java.util.Map<String, ExpressionType> localBindingTypes = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, ImportTarget> imports = new java.util.LinkedHashMap<>();
   private record ImportTarget(String className, String methodName) {}
   @Override protected String evalQualifiedNameExpr(QualifiedNameExpr node) { return qualifiedName(node); }
@@ -703,14 +705,24 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     }
     List<String> emittedArguments = arguments.stream().map(this::eval).toList();
     java.util.Map<String, String> previous = new java.util.LinkedHashMap<>(localBindings);
+    java.util.Map<String, ExpressionType> previousTypes = new java.util.LinkedHashMap<>(localBindingTypes);
     try {
       for (int i = 0; i < parameters.size(); i++) {
-        localBindings.put(parameters.get(i).paramName(), emittedArguments.get(i));
+        MethodParameterExpr parameter = parameters.get(i);
+        localBindings.put(parameter.paramName(), emittedArguments.get(i));
+        ExpressionType type = parameter.type().map(this::parseType).orElse(null);
+        if (type != null && !type.isObject()) {
+          localBindingTypes.put(parameter.paramName(), type);
+        } else {
+          localBindingTypes.remove(parameter.paramName());
+        }
       }
       return eval(methodExpression(method));
     } finally {
       localBindings.clear();
       localBindings.putAll(previous);
+      localBindingTypes.clear();
+      localBindingTypes.putAll(previousTypes);
     }
   }
 
@@ -1029,14 +1041,77 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
           ? "!String.valueOf(" + left + ").equals(String.valueOf(" + right + "))"
           : "String.valueOf(" + left + ").equals(String.valueOf(" + right + "))";
     }
+    String op = node.op() == null ? "==" : node.op().strip();
+    String variables = renderVariableEquality(node.left(), node.right());
+    if (variables != null) {
+      return switch (op) {
+        case "==" -> variables;
+        case "!=" -> "(!" + variables + ")";
+        default -> "false";
+      };
+    }
     String left = renderBooleanOperandSource(node.left());
     String right = renderBooleanOperandSource(node.right());
-    String op = node.op() == null ? "==" : node.op().strip();
     return switch (op) {
       case "==" -> "((" + left + ")==(" + right + "))";
       case "!=" -> "((" + left + ")!=(" + right + "))";
       default -> "false";
     };
+  }
+
+  private static final String VARIABLE_EQUALITY = "org.unlaxer.tinyexpression.runtime.VariableEquality";
+
+  /**
+   * Equality of two variable operands (#282), the same rule as {@code P4TypedAstEvaluator}: a type
+   * written for either operand ({@code as}, a declaration or a method parameter) decides the
+   * comparison; otherwise the values are compared by the kind they were passed as. Null when either
+   * operand is not a variable.
+   */
+  private String renderVariableEquality(Object left, Object right) {
+    if (!(left instanceof VariableRefExpr leftVariable) || !(right instanceof VariableRefExpr rightVariable)) {
+      return null;
+    }
+    String leftName = resolveVariableRefName(leftVariable);
+    String rightName = resolveVariableRefName(rightVariable);
+    ExpressionType type = writtenVariableType(leftVariable, leftName);
+    if (type == null) {
+      type = writtenVariableType(rightVariable, rightName);
+    }
+    if (type == null || type.isObject()) {
+      if (!localBindings.containsKey(leftName) && !localBindings.containsKey(rightName)) {
+        return VARIABLE_EQUALITY + ".equal(calculateContext,\"" + escapeJava(leftName) + "\",\""
+            + escapeJava(rightName) + "\")";
+      }
+      return VARIABLE_EQUALITY + ".equalValues((Object)(" + renderUntypedVariableValue(leftName)
+          + "),(Object)(" + renderUntypedVariableValue(rightName) + "))";
+    }
+    if (type.isBoolean()) {
+      return "((" + renderVariableAccess(leftName, ExpressionTypes._boolean) + ")==("
+          + renderVariableAccess(rightName, ExpressionTypes._boolean) + "))";
+    }
+    if (type.isString()) {
+      return "String.valueOf(" + renderVariableAccess(leftName, ExpressionTypes.string)
+          + ").equals(String.valueOf(" + renderVariableAccess(rightName, ExpressionTypes.string) + "))";
+    }
+    return VARIABLE_EQUALITY + ".equalValues((Object)(" + renderVariableAccess(leftName, numberType)
+        + "),(Object)(" + renderVariableAccess(rightName, numberType) + "))";
+  }
+
+  private String renderUntypedVariableValue(String varName) {
+    String local = localBindings.get(varName);
+    return local != null ? local
+        : VARIABLE_EQUALITY + ".valueOf(calculateContext,\"" + escapeJava(varName) + "\")";
+  }
+
+  private ExpressionType writtenVariableType(VariableRefExpr variable, String varName) {
+    ExpressionType explicit = variable.type().map(this::parseType).orElse(null);
+    if (explicit != null) {
+      return explicit;
+    }
+    if (localBindings.containsKey(varName)) {
+      return localBindingTypes.get(varName);
+    }
+    return declaredVariableTypes.get(varName);
   }
 
   private boolean isStringOperand(Object operand) {
@@ -1049,7 +1124,9 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       if (explicit != null) {
         return explicit.isString();
       }
-      ExpressionType declared = declaredVariableTypes.get(resolveVariableRefName(variable));
+      String varName = resolveVariableRefName(variable);
+      ExpressionType declared = localBindings.containsKey(varName)
+          ? localBindingTypes.get(varName) : declaredVariableTypes.get(varName);
       return declared != null && declared.isString();
     }
     return false;
