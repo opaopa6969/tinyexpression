@@ -333,6 +333,83 @@ impl Equality {
     }
 }
 
+/// `VariableEquality.valueOf` (#282): the number, string, boolean or object a variable holds,
+/// `Null` when it holds none of them.
+pub fn equality_value(scope: &Scope<'_>, name: &str) -> Value {
+    if let Some(v) = scope.number(name) {
+        return v;
+    }
+    if let Some(v) = scope.string(name) {
+        return Value::String(v);
+    }
+    if let Some(v) = scope.boolean(name) {
+        return Value::Boolean(v);
+    }
+    scope.object(name).unwrap_or(Value::Null)
+}
+
+/// `VariableEquality.equalValues` (#282): numbers by value, strings and booleans as they are,
+/// different kinds are different, `Null` (not passed) equals only `Null`.
+pub fn equal_values(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Null, Value::Null) => true,
+        (Value::Null, _) | (_, Value::Null) => false,
+        (l, r) if is_number(l) && is_number(r) => numbers_equal(l, r),
+        (Value::String(l), Value::String(r)) => l == r,
+        (Value::Boolean(l), Value::Boolean(r)) => l == r,
+        (Value::Object(l), Value::Object(r)) => l == r,
+        _ => false,
+    }
+}
+
+/// `new BigDecimal(Float.toString(f))`-style comparison: a float equals the double or integer
+/// with the same shortest decimal digits (`0.1f` and `0.1`).
+fn numbers_equal(left: &Value, right: &Value) -> bool {
+    let (l, r) = (double_value(left), double_value(right));
+    if !l.is_finite() || !r.is_finite() || (l == 0.0 && r == 0.0) {
+        return l == r;
+    }
+    shortest_decimal(left) == shortest_decimal(right)
+}
+
+fn shortest_decimal(value: &Value) -> String {
+    match value {
+        Value::Number(v) => format!("{v:e}"),
+        Value::Double(v) => format!("{v:e}"),
+        Value::Int(v) => format!("{v:e}"),
+        Value::Long(v) => format!("{v:e}"),
+        Value::Short(v) => format!("{v:e}"),
+        Value::Byte(v) => format!("{v:e}"),
+        _ => String::new(),
+    }
+}
+
+/// `$left == $right` of two variables (#282). A type written for either operand (`as`, a
+/// declaration or a method parameter) decides the comparison and a missing value becomes that
+/// type's empty value; without one the values are compared by kind ([`equal_values`]).
+pub fn variables_equal(
+    scope: &Scope<'_>,
+    left: &str,
+    right: &str,
+    written: Option<Declared>,
+) -> bool {
+    match written {
+        None | Some(Declared::Object) => {
+            equal_values(&equality_value(scope, left), &equality_value(scope, right))
+        }
+        Some(Declared::Number) => equal_values(
+            &scope.number(left).unwrap_or(Value::Int(0)),
+            &scope.number(right).unwrap_or(Value::Int(0)),
+        ),
+        Some(Declared::Boolean) => {
+            scope.boolean(left).unwrap_or(false) == scope.boolean(right).unwrap_or(false)
+        }
+        Some(Declared::String) => {
+            scope.string(left).unwrap_or_default() == scope.string(right).unwrap_or_default()
+        }
+    }
+}
+
 /// `((Number) value).doubleValue()` for math functions.
 pub fn number_arg(value: &Value) -> Result<f64, EvalError> {
     match value {

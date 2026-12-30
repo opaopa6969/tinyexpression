@@ -18,6 +18,7 @@ import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4Evaluator;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
 import org.unlaxer.tinyexpression.p4.P4SourceText;
+import org.unlaxer.tinyexpression.runtime.VariableEquality;
 
 /**
  * GGP concrete implementation: AST traversal evaluator.
@@ -857,6 +858,16 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
         declaredVariableTypes, sourceText);
     bodyEvaluator.methods.putAll(methods);
     bodyEvaluator.imports.putAll(imports);
+    // A parameter's written type shadows an outer declaration of the same name (#282).
+    for (MethodParameterExpr parameter : parameters) {
+      Optional<ExpressionType> type = parameter.type()
+          .flatMap(P4TypedAstEvaluator::parseExpressionType);
+      if (type.isPresent() && !type.get().isObject()) {
+        bodyEvaluator.declaredVariableTypes.put(parameter.paramName(), type.get());
+      } else {
+        bodyEvaluator.declaredVariableTypes.remove(parameter.paramName());
+      }
+    }
     return bodyEvaluator.eval(methodExpression(method));
   }
 
@@ -1201,6 +1212,17 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
         default -> false;
       };
     }
+    // `$a == $b` (#282): both operands are variables. The grammar maps them to BooleanEqualityExpr
+    // whatever their values are, so a boolean comparison would make every non-boolean pair equal.
+    Optional<Boolean> variables = equalVariableOperands(node.left(), node.right());
+    if (variables.isPresent()) {
+      boolean equal = variables.get();
+      return switch (op) {
+        case "==" -> equal;
+        case "!=" -> !equal;
+        default -> false;
+      };
+    }
     boolean left = resolveBooleanSourceOperand(node.left());
     boolean right = resolveBooleanSourceOperand(node.right());
     return switch (op) {
@@ -1239,6 +1261,49 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     }
     ExpressionType declared = declaredVariableTypes.get(varName);
     return declared != null && declared.isString();
+  }
+
+  /**
+   * Equality of two variable operands (#282). A type written for either operand — {@code as},
+   * a declaration or a method parameter — decides the comparison and a missing value becomes that
+   * type's empty value, as before. Without any written type the values are compared by the kind
+   * they were passed as ({@link VariableEquality}). Empty when either operand is not a variable.
+   */
+  private Optional<Boolean> equalVariableOperands(Object left, Object right) {
+    String leftName = equalityOperandVariableName(left);
+    String rightName = equalityOperandVariableName(right);
+    if (leftName == null || rightName == null) {
+      return Optional.empty();
+    }
+    ExpressionType type = writtenVariableType(left, leftName);
+    if (type == null) {
+      type = writtenVariableType(right, rightName);
+    }
+    if (type == null || type.isObject()) {
+      return Optional.of(VariableEquality.equal(context, leftName, rightName));
+    }
+    if (type.isNumber()) {
+      return Optional.of(VariableEquality.equalValues(
+          context.getNumber(leftName).map(Number.class::cast).orElse(0),
+          context.getNumber(rightName).map(Number.class::cast).orElse(0)));
+    }
+    if (type.isBoolean()) {
+      return Optional.of(context.getBoolean(leftName).orElse(false)
+          .equals(context.getBoolean(rightName).orElse(false)));
+    }
+    return Optional.of(context.getString(leftName).orElse("")
+        .equals(context.getString(rightName).orElse("")));
+  }
+
+  private ExpressionType writtenVariableType(Object operand, String varName) {
+    if (operand instanceof VariableRefExpr variable) {
+      Optional<ExpressionType> explicitType = variable.type()
+          .flatMap(P4TypedAstEvaluator::parseExpressionType);
+      if (explicitType.isPresent()) {
+        return explicitType.get();
+      }
+    }
+    return declaredVariableTypes.get(varName);
   }
 
   private String equalityOperandVariableName(Object operand) {

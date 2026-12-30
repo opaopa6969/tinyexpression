@@ -44,6 +44,51 @@ fn unwrap_transparent(node: &Ast) -> Unwrapped<'_> {
     }
 }
 
+/// The two variables of `$left == $right` and the type written for either one (#282): its `as`,
+/// else its declaration or method parameter in `declared`. `None` when either operand is not a
+/// variable reference.
+pub(crate) fn variable_equality_operands(
+    left: &AstValue,
+    right: &AstValue,
+    declared: &HashMap<String, Declared>,
+) -> Option<(String, String, Option<Declared>)> {
+    fn operand(
+        value: &AstValue,
+        declared: &HashMap<String, Declared>,
+    ) -> Option<(String, Option<Declared>)> {
+        let AstValue::Node(node) = value else {
+            return None;
+        };
+        let Ast::VariableRefExpr { name, r#type, .. } = node.as_ref() else {
+            return None;
+        };
+        let name = ops::variable_ref_name(name)?;
+        let written = r#type
+            .as_deref()
+            .and_then(ops::parse_declared)
+            .or_else(|| declared.get(&name).copied());
+        Some((name, written))
+    }
+    let (left, left_type) = operand(left, declared)?;
+    let (right, right_type) = operand(right, declared)?;
+    Some((left, right, left_type.or(right_type)))
+}
+
+/// Puts the written types of method parameters over `declared` (#282); an untyped or `object`
+/// parameter hides an outer declaration of the same name.
+pub(crate) fn declare_parameters(
+    declared: &mut HashMap<String, Declared>,
+    params: &[(String, Declared)],
+) {
+    for (name, kind) in params {
+        if *kind == Declared::Object {
+            declared.remove(name);
+        } else {
+            declared.insert(name.clone(), *kind);
+        }
+    }
+}
+
 /// `extractExactVariableReference` on a `BinaryExpr` chain of wrappers.
 pub(crate) fn exact_variable_of_binary(node: &Ast) -> Option<String> {
     match node {
@@ -474,6 +519,12 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                     let r = self.equality_string(right)?;
                     return Ok(Value::Boolean(equality.test(l, r)));
                 }
+                if let Some((l, r, written)) =
+                    variable_equality_operands(left, right, &self.declared)
+                {
+                    let equal = ops::variables_equal(&self.scope, &l, &r, written);
+                    return Ok(Value::Boolean(equality.test(equal, true)));
+                }
                 let l = self.boolean_operand(left)?;
                 let r = self.boolean_operand(right)?;
                 Ok(Value::Boolean(equality.test(l, r)))
@@ -880,6 +931,7 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
             ));
         }
         let mut bindings = HashMap::new();
+        let mut params = Vec::new();
         for (parameter, argument) in parameters.iter().zip(arguments) {
             let value = self.eval(argument)?;
             if let Ast::MethodParameterExpr {
@@ -894,6 +946,7 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                     paramName.clone(),
                     ops::coerce(value, declared, self.number_type()),
                 );
+                params.push((paramName.clone(), declared));
             }
         }
         if self.depth >= self.program.options.max_call_depth {
@@ -904,7 +957,10 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
         if pushed {
             self.scope.frames.push(bindings);
         }
+        let saved_declared = self.declared.clone();
+        declare_parameters(&mut self.declared, &params);
         let result = self.eval(body);
+        self.declared = saved_declared;
         if pushed {
             self.scope.frames.pop();
         }
