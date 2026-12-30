@@ -272,8 +272,11 @@ NUMBER / IDENTIFIER / STRING / code fence は旧 Parser への mapping を使わ
 | システムプロパティ（JVM 全体の非常口） | `-Dtinyexpression.p4.engine=classic` | 2 |
 | 既定 | `ubnfc` | 3 |
 
-値は `ubnfc` / `classic`（大文字小文字は無視。非推奨エイリアス `legacy` も `classic` として解釈される）。
+値は `ubnfc` / `classic` / `type-neutral`（大文字小文字は無視。非推奨エイリアス `legacy` も `classic` として解釈される）。
 それ以外はエラーになる（黙って既定に戻さない）。
+`type-neutral` は、式の形だけを 1 回で読み、型を後から決める入口（#289）。いま読める式は同じ木になり、
+`if($vip){$name + '様'}else{$name}` のように変数で始まる式も枝・引数・条件の中で読める。
+既定ではない。くわしくは [docs/type-neutral-reading.md](docs/type-neutral-reading.md)。
 構築した Calculator は `_tinyP4ParserEngine` マーカーに使ったエンジンを持つ。
 `tinyexpression.p4.memoize` は `classic` でだけ効く。`tinyexpression.p4.parse.timeout.millis` は
 両方で効くが、ubnfc は指数バックトラックを起こさない（packrat + 深さ上限）ので解析の前後でだけ見る。

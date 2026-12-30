@@ -17,6 +17,11 @@ import java.util.logging.Logger;
  *       the pre-2.0 unlaxer combinator path ({@code TinyExpressionP4Parsers} +
  *       {@code TinyExpressionP4Mapper}). Retained through 2.x as an escape hatch; scheduled for
  *       removal in 3.0.</li>
+ *   <li>{@link #TYPE_NEUTRAL} (id {@code type-neutral}, issue #289): the ubnfc parser of the
+ *       type-neutral grammar {@code tinyexpression-neutral.ubnf}, with the types decided after
+ *       parsing ({@code org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader}). Same tree as
+ *       {@link #UBNFC} for every formula both accept; opt-in, see
+ *       {@code docs/type-neutral-reading.md}.</li>
  * </ul>
  *
  * <p>Resolution order, most specific first:
@@ -24,7 +29,8 @@ import java.util.logging.Logger;
  *   <li>a scoped override: {@link #with(P4ParserEngine, Supplier)}, which is what
  *       {@code CalculatorCreatorRegistry.forBackend(backend, engine)} and a FormulaInfo block's
  *       {@code p4Engine:} field use;</li>
- *   <li>the system property {@value #SYSTEM_PROPERTY} ({@code ubnfc} or {@code classic}; the
+ *   <li>the system property {@value #SYSTEM_PROPERTY} ({@code ubnfc}, {@code classic} or
+ *       {@code type-neutral}; the
  *       deprecated alias {@code legacy} is still accepted, see {@link #DEPRECATED_ALIAS});</li>
  *   <li>{@link #DEFAULT} = {@link #UBNFC}.</li>
  * </ol>
@@ -32,7 +38,8 @@ import java.util.logging.Logger;
  */
 public enum P4ParserEngine {
   UBNFC("ubnfc"),
-  CLASSIC("classic");
+  CLASSIC("classic"),
+  TYPE_NEUTRAL("type-neutral");
 
   /** JVM-wide switch, e.g. {@code -Dtinyexpression.p4.engine=classic}. */
   public static final String SYSTEM_PROPERTY = "tinyexpression.p4.engine";
@@ -68,7 +75,7 @@ public enum P4ParserEngine {
   }
 
   /**
-   * Case-insensitive parse of {@code ubnfc} / {@code classic} (and the deprecated alias
+   * Case-insensitive parse of {@code ubnfc} / {@code classic} / {@code type-neutral} (and the deprecated alias
    * {@code legacy}, which resolves to {@link #CLASSIC} and logs a one-time warning); empty for
    * blank or unknown.
    */
@@ -101,7 +108,7 @@ public enum P4ParserEngine {
     Optional<P4ParserEngine> parsed = parse(value);
     if (parsed.isEmpty() && value != null && !value.isBlank()) {
       throw new IllegalArgumentException("unknown P4 parser engine in " + origin + ": '" + value
-          + "' (expected 'ubnfc' or 'classic')");
+          + "' (expected 'ubnfc', 'classic' or 'type-neutral')");
     }
     return parsed;
   }

@@ -18,7 +18,7 @@ else
 fi
 build() { cargo build --release --offline --quiet "$@"; }
 
-echo "[1/4] ubnfc（$revision）を作る" >&2
+echo "[1/5] ubnfc（$revision）を作る" >&2
 if [[ ! -d "$work/ubnfc-$revision" ]]; then
   mkdir "$work/ubnfc-$revision"
   git -C "$ubnfc_dir" archive "$revision" | tar -x -C "$work/ubnfc-$revision"
@@ -26,7 +26,7 @@ fi
 (cd "$work/ubnfc-$revision" && CARGO_TARGET_DIR="$work/target-ubnfc" build --bin ubnfc --bin ubnfc-rust)
 ubnfc="$work/target-ubnfc/release/ubnfc"
 
-echo "[2/4] 型中立の文法から、パーサーを作る" >&2
+echo "[2/5] 型中立の文法から、パーサーを作る" >&2
 rm -rf "$work/grammar" "$work/neutral"
 mkdir "$work/grammar"
 cp -R "$grammar/lexical" "$grammar/ubnf.json" "$grammar/ubnf.lock.json" "$grammar/.ubnf-cache" "$here/neutral.ubnf" "$work/grammar/"
@@ -35,10 +35,10 @@ cp -R "$grammar/lexical" "$grammar/ubnf.json" "$grammar/ubnf.lock.json" "$gramma
 (cd "$work/neutral" && CARGO_TARGET_DIR="$work/target-neutral" CARGO_PROFILE_RELEASE_OPT_LEVEL=1 build --bin driver)
 "$ubnfc" ir --grammar "$grammar/tinyexpression-p4.ubnf" --out "$work/p4.ir.json" 2> "$work/p4-warnings.txt"
 
-echo "[3/4] いまの実装の CLI を作る" >&2
+echo "[3/5] いまの実装の CLI を作る" >&2
 (cd "$repo/rust" && CARGO_TARGET_DIR="$work/target-te" build --locked -p tinyexpression-rs --bin tinyexpression)
 
-echo "[4/4] 比べる" >&2
+echo "[4/5] 比べる" >&2
 export TE_CLI="$work/target-te/release/tinyexpression" NEUTRAL_DRIVER="$work/target-neutral/release/driver" P4_IR="$work/p4.ir.json"
 rules() { grep -cE '^  [A-Z][A-Za-z]* +::=' "$1"; }
 echo "規則の数: いまの文法 $(rules "$grammar/tinyexpression-p4.ubnf")、型中立 $(rules "$here/neutral.ubnf")"
@@ -58,4 +58,10 @@ together "random 1 4000" "random 2 4000" "random 3 4000" "random 4 4000" "random
 echo "いまは読めない、普通の式:"; together natural
 echo "よくある書き間違いで、エラーが指す場所:"; together errors
 echo "利用者の型の試し:"; together types
+
+echo "[5/5] 製品の入口（Rust の type-neutral）を、同じ式で比べる" >&2
+mkdir -p "$work/corpus"
+python3 -B "$here/check.py" write "$work/corpus" || failed=1
+(cd "$repo/rust" && CARGO_TARGET_DIR="$work/target-te" TYPE_NEUTRAL_CORPUS="$work/corpus/full.jsonl" \
+  cargo test --release --locked --offline --quiet -p tinyexpression-rs --test type_neutral -- --nocapture) || failed=1
 exit "$failed"

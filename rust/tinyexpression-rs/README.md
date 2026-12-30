@@ -178,7 +178,8 @@ MVN_ARGS=-o bash rust/tinyexpression-rs/tests/java-diff/regenerate-java-golden.s
 | `src/generated/compat.rs` | ubnfc AST → 公開 `Ast` の変換。`rust/scripts/generate-compat.py` が両 `ast.rs` から生成 |
 | `src/generated/ast.rs`, `evaluator.rs` | 公開 typed AST と `Semantics` trait。旧 unlaxer 生成物を引き継ぎ、以後は手で保守（node 集合は文法由来なので、文法を変えたら `generate-compat.py` が不一致で止まる） |
 | `src/generated/ubnfc_formula_info/` | `grammar/formula-info.ubnf`（FormulaInfo 文書、issue #180）の `ubnfc ir` → `ubnfc-rust --no-emit-driver` の出力。extern token が無いので変更は (1) だけ。manifest は `rust/ubnfc-formula-info-vendored.sha256` |
-| `rust/ubnfc-pin.txt` | ubnfc commit（2 文法共通）、全 lexical module を含む文法・IR・scanner の SHA-256 |
+| `src/generated/ubnfc_type_neutral/` | `tinyexpression-neutral.ubnf`（型中立の P4 文法、issue #289）の出力。作り方は FormulaInfo と同じ。manifest は `rust/ubnfc-type-neutral-vendored.sha256` |
+| `rust/ubnfc-pin.txt` | ubnfc commit（全文法共通）、全 lexical module を含む文法・IR・scanner の SHA-256 |
 
 再生成と検査:
 
@@ -198,6 +199,8 @@ ubnfc checkout の HEAD は使わず、pin commit を `git archive` して再生
 旧 `rust/unlaxer-revision.txt` と unlaxer generator による検査は役目を終えたので削除した。
 
 ## FormulaInfo loader（issue #180）
+
+`tinyexpression-neutral.ubnf` は型を気にしない P4 の文法で、`tinyexpression_rs::type_neutral` が読んだ後で型を決め、既定の入口と同じ `Ast` に組み立てる。`parse_with_engine(source, P4Engine::TypeNeutral)`、CLI の `--p4-engine type-neutral`、要求 JSON と FormulaInfo の `p4Engine` で選ぶ（既定は `ubnfc`）。[docs/type-neutral-reading.md](../../docs/type-neutral-reading.md) を参照。
 
 `grammar/formula-info.ubnf` は Java loader（`org.unlaxer.tinyexpression.loader.FormulaInfo*Parser`）が読むブロック形式を UBNF v2 で書いた文法で、ubnfc の Rust backend 生成物を `src/generated/ubnfc_formula_info/` に vendoring している。`tinyexpression_rs::formula_info` がその typed AST を薄く変換する。
 

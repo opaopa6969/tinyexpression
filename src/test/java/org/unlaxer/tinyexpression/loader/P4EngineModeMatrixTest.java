@@ -27,7 +27,8 @@ import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
  * <p>Selections: none (default = ubnfc), {@code p4Engine:ubnfc}, {@code p4Engine:classic},
  * {@code -Dtinyexpression.p4.engine=classic}, {@code -D...=classic} overridden by
  * {@code p4Engine:ubnfc} (the block field is more specific than the JVM-wide property), and both
- * the block field and the property spelled with the deprecated {@code legacy} alias.
+ * the block field and the property spelled with the deprecated {@code legacy} alias, and
+ * {@code type-neutral} (issue #289) in both places.
  * For each, every formula must evaluate to its expected value and the calculator must carry the
  * engine that built it. Non-BMP formulas are part of the matrix.
  */
@@ -58,7 +59,9 @@ public class P4EngineModeMatrixTest {
     FIELD_BEATS_PROPERTY("ubnfc", "classic", P4ParserEngine.UBNFC),
     /** The deprecated {@code legacy} alias must still resolve to {@link P4ParserEngine#CLASSIC}. */
     FIELD_LEGACY_ALIAS("legacy", null, P4ParserEngine.CLASSIC),
-    PROPERTY_LEGACY_ALIAS(null, "legacy", P4ParserEngine.CLASSIC);
+    PROPERTY_LEGACY_ALIAS(null, "legacy", P4ParserEngine.CLASSIC),
+    FIELD_TYPE_NEUTRAL("type-neutral", null, P4ParserEngine.TYPE_NEUTRAL),
+    PROPERTY_TYPE_NEUTRAL(null, "type-neutral", P4ParserEngine.TYPE_NEUTRAL);
 
     final String field;
     final String property;
@@ -119,10 +122,13 @@ public class P4EngineModeMatrixTest {
     }
     List<FormulaInfo> classic = withProperty(null, () -> parse(document(backend, "classic")));
     List<FormulaInfo> ubnfc = withProperty(null, () -> parse(document(backend, "ubnfc")));
+    List<FormulaInfo> neutral = withProperty(null, () -> parse(document(backend, "type-neutral")));
     for (int i = 0; i < CASES.size(); i++) {
       assertNotNull(ubnfc.get(i).javaCodeText);
       assertEquals(backend + ": " + CASES.get(i).formula(),
           classic.get(i).javaCodeText, ubnfc.get(i).javaCodeText);
+      assertEquals(backend + ": " + CASES.get(i).formula(),
+          ubnfc.get(i).javaCodeText, neutral.get(i).javaCodeText);
     }
   }
 

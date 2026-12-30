@@ -1,0 +1,340 @@
+//! The type-neutral reading (issue #289) against the default one: the same tree - nodes, fields,
+//! values and positions - for every formula the default accepts, and still a rejection for what
+//! it rejects, except the formulas `corpus.jsonl` marks as newly readable.
+//!
+//! `TYPE_NEUTRAL_CORPUS=<file.jsonl>` adds a larger corpus (`experiments/type-neutral/run.sh`).
+
+use std::path::Path;
+
+#[path = "type-neutral/jsonl.rs"]
+mod jsonl;
+use jsonl::texts;
+
+use tinyexpression_rs::formula_info::{self, LoaderOptions};
+use tinyexpression_rs::runtime::{
+    Context, ContextClock, Host, NoExternals, Options, Program, ResultType, XorShiftRandom,
+};
+use tinyexpression_rs::type_neutral::{parse_without, HiddenRule};
+use tinyexpression_rs::{api, parse, parse_with_engine, Ast, FrontendError, P4Engine, Value};
+
+fn neutral(source: &str) -> Option<Ast> {
+    parse_with_engine(source, P4Engine::TypeNeutral).ok()
+}
+
+fn file(relative: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(relative)
+}
+
+#[test]
+fn every_formula_of_the_java_golden_reads_as_the_same_tree() {
+    let formulas = texts(&file("java-diff/golden/formulas.jsonl"));
+    assert_eq!(formulas.len(), 953);
+    let mut typed_errors = 0;
+    for (source, _) in &formulas {
+        match parse(source) {
+            Ok(expected) => assert_eq!(difference(source, neutral(source), &expected), None),
+            // Mixed explicit hints: both readings end in the same type error.
+            Err(expected) => {
+                typed_errors += 1;
+                let error = parse_with_engine(source, P4Engine::TypeNeutral).unwrap_err();
+                assert_eq!(error, expected, "{source}");
+            }
+        }
+    }
+    println!("{typed_errors} of 953 end in a type error with both readings");
+}
+
+/// Trees are compared whole, including the positions `canonical_json` does not print; a failure
+/// shows only where the two first differ.
+fn difference(source: &str, later: Option<Ast>, expected: &Ast) -> Option<String> {
+    let Some(later) = later else {
+        return Some(format!("the type-neutral reading rejects {source}"));
+    };
+    if later == *expected {
+        return None;
+    }
+    let (later, expected) = (format!("{later:?}"), format!("{expected:?}"));
+    let same = later
+        .char_indices()
+        .zip(expected.chars())
+        .find(|((_, a), b)| a != b)
+        .map_or(0, |((at, _), _)| at);
+    let near = |text: &str| -> String {
+        let from = same.saturating_sub(80);
+        text.chars().skip(from).take(200).collect()
+    };
+    Some(format!(
+        "different trees for {source}\n later: {}\n today: {}",
+        near(&later),
+        near(&expected)
+    ))
+}
+
+/// Returns (same tree, newly readable, rejected by both).
+fn compare(formulas: &[(String, bool)], marked: bool) -> [usize; 3] {
+    let mut counts = [0; 3];
+    let mut problems = Vec::new();
+    for (source, new) in formulas {
+        let kind = match (parse(source).ok(), neutral(source)) {
+            (Some(expected), later) => {
+                problems.extend(difference(source, later, &expected));
+                0
+            }
+            (None, Some(_)) => 1,
+            (None, None) => 2,
+        };
+        counts[kind] += 1;
+        if marked && (kind == 1) != *new {
+            problems.push(format!(
+                "newly readable: {}, marked: {new}: {source}",
+                kind == 1
+            ));
+        }
+    }
+    println!(
+        "{} formulas: same tree {}, newly readable {}, rejected by both {}",
+        formulas.len(),
+        counts[0],
+        counts[1],
+        counts[2]
+    );
+    let shown: Vec<_> = problems.iter().take(20).map(String::as_str).collect();
+    assert!(
+        problems.is_empty(),
+        "{} problems:\n{}",
+        problems.len(),
+        shown.join("\n")
+    );
+    counts
+}
+
+#[test]
+fn generated_mixed_and_rejected_formulas_agree() {
+    let counts = compare(&texts(&file("type-neutral/corpus.jsonl")), true);
+    assert!(counts.iter().all(|count| *count > 100), "{counts:?}");
+    if let Some(path) = std::env::var_os("TYPE_NEUTRAL_CORPUS") {
+        compare(&texts(Path::new(&path)), false);
+    }
+}
+
+/// The tree without its positions.
+fn shape(tree: Ast) -> String {
+    let json = tree.canonical_json();
+    let mut parts = json.split("\"span\":[");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str(part.split_once(']').expect("a closed span").1);
+    }
+    out
+}
+
+#[test]
+fn each_hidden_rule_decides_the_trees_issue_284_counted() {
+    let formulas = texts(&file("java-diff/golden/formulas.jsonl"));
+    // Issue #284 counts 386 for number-first. Here 18 more change: the root-hint projection is the
+    // default entry's own code, which starts from the number tree this rule builds, so
+    // `$b as boolean` and typed matches fail without it.
+    let expected = [386 + 18, 15, 8, 7, 5, 36];
+    for (rule, expected) in HiddenRule::ALL.into_iter().zip(expected) {
+        let changed = formulas
+            .iter()
+            .filter(|(source, _)| {
+                parse(source).ok().map(shape) != parse_without(source, rule).ok().map(shape)
+            })
+            .count();
+        assert_eq!(changed, expected, "{}", rule.name());
+    }
+}
+
+/// The evaluators start from the root [`Program`] selects, so equal roots mean equal answers.
+#[test]
+fn programs_select_the_same_root_for_every_result_type() {
+    let root = |source: &str, result_type, engine| {
+        Program::new(source, Options::new(result_type).with_engine(engine))
+            .map(|program| program.root().cloned())
+            .map_err(|error| (error.kind, error.message))
+    };
+    for (source, _) in texts(&file("java-diff/golden/formulas.jsonl")) {
+        for of in [
+            ResultType::Float,
+            ResultType::String,
+            ResultType::Boolean,
+            ResultType::Object,
+        ] {
+            let today = root(&source, of, P4Engine::Ubnfc);
+            let later = root(&source, of, P4Engine::TypeNeutral);
+            assert!(today == later, "{of:?} {source}");
+        }
+    }
+}
+
+/// The formulas of issue #284's table, which the default reading rejects.
+#[test]
+fn formulas_that_start_with_a_variable_are_readable_everywhere() {
+    let mut context = Context::new();
+    context.set_boolean("vip", true);
+    context.set_string("name", "Aki");
+    context.set_string("a", "x");
+    context.set_string("b", " x ");
+    context.set_float("price", 5.0);
+    for (source, of, expected) in [
+        (
+            "if($vip){$name + '様'}else{$name}",
+            ResultType::String,
+            Value::String("Aki様".to_owned()),
+        ),
+        (
+            "if($a == $b.trim()){1}else{0}",
+            ResultType::Float,
+            Value::Number(1.0),
+        ),
+        (
+            "if($a == $b + 'x'){1}else{0}",
+            ResultType::Float,
+            Value::Number(0.0),
+        ),
+        (
+            "if($vip){$price > 0 & $price < 10}else{false}",
+            ResultType::Boolean,
+            Value::Boolean(true),
+        ),
+    ] {
+        assert!(parse(source).is_err(), "{source}");
+        let program =
+            Program::new(source, Options::new(of).with_engine(P4Engine::TypeNeutral)).unwrap();
+        let mut externals = NoExternals;
+        let mut random = XorShiftRandom::new(1);
+        let mut host = Host {
+            external: &mut externals,
+            clock: &ContextClock,
+            random: &mut random,
+        };
+        assert_eq!(
+            program.eval_tree(&mut context, &mut host),
+            Ok(expected.clone()),
+            "{source}"
+        );
+        assert_eq!(
+            program.compile().eval(&mut context, &mut host),
+            Ok(expected),
+            "{source}"
+        );
+    }
+    for source in [
+        "external greet($first + ' ' + $last)",
+        "external check($hour > 0 & $hour < 5)",
+    ] {
+        assert!(
+            parse(source).is_err() && neutral(source).is_some(),
+            "{source}"
+        );
+    }
+}
+
+/// Common mistakes: where each reading points. A type error names the wrong expression.
+#[test]
+fn errors_point_at_the_mistake() {
+    let place = |source: &str, engine| match parse_with_engine(source, engine).unwrap_err() {
+        FrontendError::Parse(diagnostic) => ("syntax", diagnostic.farthest.offset),
+        FrontendError::TypeMismatch { span, .. } => ("type", span.start),
+        other => panic!("{source}: {other}"),
+    };
+    for line in include_str!("type-neutral/errors.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        let fields: Vec<_> = line.split('\t').collect();
+        let [source, today, kind, later] = fields[..] else {
+            panic!("{line}");
+        };
+        assert_eq!(
+            place(source, P4Engine::Ubnfc),
+            ("syntax", today.parse().unwrap()),
+            "{source}"
+        );
+        assert_eq!(
+            place(source, P4Engine::TypeNeutral),
+            (kind, later.parse().unwrap()),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn documents_and_requests_choose_the_reading_by_p4_engine() {
+    let document = |field: &str| {
+        format!("{field}calculatorName:one\nresultType:string\nformula:\nif(true){{$name + '様'}}else{{''}}\n")
+    };
+    let load = |field: &str| formula_info::load(&document(field), &LoaderOptions::java_tests());
+    assert!(load("p4Engine:type-neutral\n").is_ok());
+    assert!(load("").is_err());
+    assert!(load("p4Engine:ubnfc\n").is_err());
+
+    let request = |engine: &str| {
+        api::eval_context_json(&format!(
+            "{{\"formula\":\"if(true){{$name + '様'}}else{{''}}\",\"resultType\":\"string\"{engine},\
+             \"variables\":[{{\"name\":\"name\",\"type\":\"string\",\"value\":\"Aki\"}}]}}"
+        ))
+    };
+    let answer = request(",\"p4Engine\":\"type-neutral\"");
+    assert_eq!(answer.exit_code, 0, "{}", answer.json);
+    assert!(answer.json.contains("Aki様"), "{}", answer.json);
+    assert_eq!(request("").exit_code, 3);
+    assert_eq!(request(",\"p4Engine\":\"antlr\"").exit_code, 2);
+}
+
+#[test]
+fn the_cli_takes_the_engine_before_the_file() {
+    let run = |arguments: &[&str]| {
+        let path = std::env::temp_dir().join(format!("type-neutral-{}.tiny", std::process::id()));
+        std::fs::write(&path, "if(1 > 0){$n + 1 > 0 & true}else{false}").unwrap();
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_tinyexpression"))
+            .args(arguments)
+            .arg(&path)
+            .output()
+            .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        output.status.code()
+    };
+    assert_eq!(run(&["check"]), Some(3));
+    assert_eq!(run(&["check", "--p4-engine", "ubnfc"]), Some(3));
+    assert_eq!(run(&["check", "--p4-engine", "type-neutral"]), Some(0));
+    assert_eq!(run(&["parse", "--p4-engine", "type-neutral"]), Some(0));
+    assert_eq!(run(&["check", "--p4-engine", "antlr"]), Some(2));
+}
+
+/// The generated parsers stop building a tree when it has used 256 KiB of stack, so the limit
+/// moves with the compiler's frame sizes (56 to 170 levels today). Nine tenths of the default
+/// reading's limit must stay readable; most shapes go twice as deep.
+#[test]
+fn nesting_is_not_more_limited_than_today() {
+    let nested = |(open, inner, close): (&str, &str, &str), depth: usize| {
+        format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
+    };
+    for shape in [
+        ("(", "1", ")"),
+        ("(", "'a'", ")"),
+        ("(", "true", ")"),
+        ("if(true){", "1", "}else{0}"),
+        ("if(true){1}else{", "1", "}"),
+        ("if(", "true", "){true}else{false}"),
+        ("max(", "1", ")"),
+        ("trim(", "'a'", ")"),
+        ("not(", "true", ")"),
+        ("call f(", "1", ")"),
+        ("(true?", "1", ":0)"),
+        ("match{true->", "1", ",default->0}"),
+    ] {
+        let deepest = (1..400)
+            .take_while(|depth| parse(&nested(shape, *depth)).is_ok())
+            .last()
+            .unwrap();
+        let depth = deepest * 9 / 10;
+        assert!(
+            neutral(&nested(shape, depth)).is_some(),
+            "{shape:?} at {depth}"
+        );
+    }
+}

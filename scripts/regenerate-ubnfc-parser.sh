@@ -9,7 +9,9 @@
 # What is pinned (src/main/java/org/unlaxer/tinyexpression/p4/ubnfc/UBNFC_PIN):
 #   - the ubnfc commit whose front (Rust, .ubnf -> IR) and Java backend (IR -> Java) are used,
 #   - sha256 of this repo's P4 grammar and of the IR produced from it,
-#   - sha256 of every vendored file (generated/** and P4Scanners.java).
+#   - sha256 of every vendored file (generated/** and P4Scanners.java),
+#   - the same for the type-neutral grammar (issue #289): neutral_* keys and neutral_file lines,
+#     generated into src/main/java/org/unlaxer/tinyexpression/p4/neutral/generated.
 #
 # --check always verifies, without ubnfc:
 #   (1) the grammar still has the pinned sha256 (a grammar edit needs a regeneration),
@@ -30,6 +32,10 @@ vendor_rel=src/main/java/org/unlaxer/tinyexpression/p4/ubnfc
 vendor="$repo/$vendor_rel"
 pin="$vendor/UBNFC_PIN"
 java_package=org.unlaxer.tinyexpression.p4.ubnfc.generated
+neutral_vendor_rel=src/main/java/org/unlaxer/tinyexpression/p4/neutral
+neutral_vendor="$repo/$neutral_vendor_rel"
+neutral_package=org.unlaxer.tinyexpression.p4.neutral.generated
+neutral_grammar_rel=tools/tinyexpression-p4-lsp-vscode/grammar/tinyexpression-neutral.ubnf
 scanners_source=examples/p4-java/src/main/java/org/unlaxer/ubnfc/examples/p4/P4Scanners.java
 first_chars=scanners/first-chars.json
 
@@ -55,6 +61,10 @@ grammar_manifest() {
 # Vendored files in a stable order, relative to $vendor.
 vendored_files() {
   (cd "$vendor" && { find generated -type f -name '*.java'; echo P4Scanners.java; } | LC_ALL=C sort)
+}
+
+neutral_files() {
+  (cd "$neutral_vendor" && find generated -type f -name '*.java' | LC_ALL=C sort)
 }
 
 grammar_rel=$(pin_value grammar)
@@ -86,6 +96,13 @@ offline_check() {
     fail=1
   else
     echo "ok: $(echo "$manifest_actual" | wc -l) vendored files match pin"
+  fi
+  if ! diff <(sed -n 's/^neutral_file //p' "$pin") \
+      <(neutral_files | while read -r f; do echo "$(sha "$neutral_vendor/$f") $f"; done) >&2; then
+    echo "DRIFT: $neutral_vendor_rel/generated differs from UBNFC_PIN" >&2
+    fail=1
+  else
+    echo "ok: $(neutral_files | wc -l) type-neutral files match pin"
   fi
 }
 
@@ -121,6 +138,12 @@ regenerate() {
   java -cp "$scratch/ubnfc/ubnfc-java/target/ubnfc-java-0.1.0-SNAPSHOT.jar" org.unlaxer.ubnfc.java.Main \
     --ir "$scratch/out/grammar.ir.json" --out "$scratch/gen" --package "$java_package" > /dev/null
   mv "$scratch/gen/${java_package//.//}" "$scratch/out/generated"
+  (cd "$repo" && "$scratch/ubnfc/target/release/ubnfc" ir --grammar "$neutral_grammar_rel" \
+      --out "$scratch/out/neutral.ir.json")
+  java -cp "$scratch/ubnfc/ubnfc-java/target/ubnfc-java-0.1.0-SNAPSHOT.jar" org.unlaxer.ubnfc.java.Main \
+    --ir "$scratch/out/neutral.ir.json" --out "$scratch/gen-neutral" --package "$neutral_package" \
+    --no-emit-driver > /dev/null
+  mv "$scratch/gen-neutral/${neutral_package//.//}" "$scratch/out/neutral-generated"
   {
     echo "// Vendored from ubnfc $scanners_source by"
     echo "// scripts/regenerate-ubnfc-parser.sh (package renamed only). Do not edit by hand; see UBNFC_PIN."
@@ -150,6 +173,15 @@ full_check() {
   else
     echo "ok: IR -> Java regeneration at ubnfc $pinned_commit is byte-identical"
   fi
+  if [[ "$(sha "$scratch/out/neutral.ir.json")" != "$(pin_value neutral_ir_sha256)" ]]; then
+    echo "DRIFT: type-neutral IR differs from the pin" >&2
+    fail=1
+  elif ! diff -r "$scratch/out/neutral-generated" "$neutral_vendor/generated" >&2; then
+    echo "DRIFT: regenerated sources differ from $neutral_vendor_rel/generated" >&2
+    fail=1
+  else
+    echo "ok: the type-neutral grammar -> IR -> Java is byte-identical"
+  fi
 }
 
 case "$mode" in
@@ -175,6 +207,9 @@ case "$mode" in
     rm -rf "$vendor/generated"
     cp -R "$scratch/out/generated" "$vendor/generated"
     cp "$scratch/out/P4Scanners.java" "$vendor/P4Scanners.java"
+    mkdir -p "$neutral_vendor"
+    rm -rf "$neutral_vendor/generated"
+    cp -R "$scratch/out/neutral-generated" "$neutral_vendor/generated"
     {
       echo "# ubnfc-generated P4 parser vendored into tinyexpression (default engine since 2.0.0)."
       echo "# Written by scripts/regenerate-ubnfc-parser.sh --write. Do not edit by hand."
@@ -189,6 +224,10 @@ case "$mode" in
       echo "java_package=$java_package"
       echo "scanners_source=$scanners_source"
       vendored_files | while read -r f; do echo "file $(sha "$vendor/$f") $f"; done
+      echo "neutral_grammar=$neutral_grammar_rel"
+      echo "neutral_ir_sha256=$(sha "$scratch/out/neutral.ir.json")"
+      echo "neutral_java_package=$neutral_package"
+      neutral_files | while read -r f; do echo "neutral_file $(sha "$neutral_vendor/$f") $f"; done
     } > "$pin"
     echo "wrote $vendor_rel (ubnfc $rev) and UBNFC_PIN"
     echo "next: mvn compile && python3 scripts/generate-ubnfc-converter.py --write"

@@ -5,7 +5,7 @@ use crate::{ParseDiagnostic, Span};
 
 use crate::generated::ast::{Ast, AstValue};
 use crate::generated::evaluator::{self as generated_evaluator, Semantics};
-use crate::{parse, FrontendError};
+use crate::{parse_with_engine, FrontendError, P4Engine};
 
 /// A value produced by the evaluators.
 ///
@@ -270,8 +270,12 @@ impl From<FrontendError> for EvaluationError {
 /// This function has no Java or alternate evaluator fallback. Unsupported typed AST nodes
 /// return [`EvaluationError::UnsupportedNode`] instead of being interpreted by another path.
 pub fn evaluate(source: &str) -> Result<Value, EvaluationError> {
-    let ast = parse(source)?;
-    evaluate_ast(&ast)
+    evaluate_with_engine(source, P4Engine::default())
+}
+
+/// [`evaluate`] on the tree `engine` reads.
+pub fn evaluate_with_engine(source: &str, engine: P4Engine) -> Result<Value, EvaluationError> {
+    evaluate_ast(&parse_with_engine(source, engine)?)
 }
 
 /// Evaluates an already-owned generated AST with the context-free scalar semantics.
