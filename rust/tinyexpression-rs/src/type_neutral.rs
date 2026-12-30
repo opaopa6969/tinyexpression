@@ -29,10 +29,12 @@ use neutral::Ast::{
     g_TinyExpressionNeutralAST_2e_Call as Call, g_TinyExpressionNeutralAST_2e_Cast as Cast,
     g_TinyExpressionNeutralAST_2e_External as External,
     g_TinyExpressionNeutralAST_2e_Function as Function, g_TinyExpressionNeutralAST_2e_If as If,
-    g_TinyExpressionNeutralAST_2e_Match as Match,
+    g_TinyExpressionNeutralAST_2e_Infix as Infix, g_TinyExpressionNeutralAST_2e_Match as Match,
     g_TinyExpressionNeutralAST_2e_MemberCall as MemberCall,
+    g_TinyExpressionNeutralAST_2e_Membership as Membership,
     g_TinyExpressionNeutralAST_2e_Name as Name, g_TinyExpressionNeutralAST_2e_Numeral as Numeral,
-    g_TinyExpressionNeutralAST_2e_Paren as Paren, g_TinyExpressionNeutralAST_2e_Slice as Slice,
+    g_TinyExpressionNeutralAST_2e_Paren as Paren, g_TinyExpressionNeutralAST_2e_Postfix as Postfix,
+    g_TinyExpressionNeutralAST_2e_Slice as Slice, g_TinyExpressionNeutralAST_2e_Ternary as Ternary,
     g_TinyExpressionNeutralAST_2e_Text as Text, g_TinyExpressionNeutralAST_2e_Variable as Variable,
 };
 
@@ -143,14 +145,6 @@ impl Types {
         Self(self.0 & other.0)
     }
 
-    fn when(self, condition: bool) -> Self {
-        if condition {
-            self
-        } else {
-            Self::NONE
-        }
-    }
-
     fn describe(self) -> String {
         let words: Vec<_> = [Type::Number, Type::String, Type::Boolean]
             .into_iter()
@@ -194,20 +188,9 @@ macro_rules! views {
     )*};
 }
 views! {
-    or_ => g_TinyExpressionNeutralAST_2e_Or;
-    and_ => g_TinyExpressionNeutralAST_2e_And;
-    xor_ => g_TinyExpressionNeutralAST_2e_Xor;
-    comparison_ => g_TinyExpressionNeutralAST_2e_Comparison;
-    membership_ => g_TinyExpressionNeutralAST_2e_Membership;
-    additive_ => g_TinyExpressionNeutralAST_2e_Additive;
-    multiplicative_ => g_TinyExpressionNeutralAST_2e_Multiplicative;
-    postfix_ => g_TinyExpressionNeutralAST_2e_Postfix;
-    arguments_ => g_TinyExpressionNeutralAST_2e_Arguments;
-    argument_ => g_TinyExpressionNeutralAST_2e_Argument;
     type_ref_ => g_TinyExpressionNeutralAST_2e_TypeRef;
     case_ => g_TinyExpressionNeutralAST_2e_Case;
     default_ => g_TinyExpressionNeutralAST_2e_Default;
-    case_value_ => g_TinyExpressionNeutralAST_2e_CaseValue;
     formula_ => g_TinyExpressionNeutralAST_2e_Formula;
     code_block_ => g_TinyExpressionNeutralAST_2e_CodeBlock;
     import_ => g_TinyExpressionNeutralAST_2e_Import;
@@ -221,35 +204,92 @@ views! {
     method_parameter_ => g_TinyExpressionNeutralAST_2e_MethodParameter;
 }
 
-type Postfix = neutral::g_TinyExpressionNeutralAST_2e_Postfix;
-type Comparison = neutral::g_TinyExpressionNeutralAST_2e_Comparison;
-type Additive = neutral::g_TinyExpressionNeutralAST_2e_Additive;
-type Membership = neutral::g_TinyExpressionNeutralAST_2e_Membership;
+/// Operands, the operators between them and `.in(...)`, in source order: an expression, or the part
+/// of one that a precedence level groups. Never empty, and starts with an operand.
+type Items = [Node];
 
-/// The comparison an expression consists of, when no `|`, `&` or `^` joins it to another.
-fn lone_comparison(expression: &Node) -> Option<&Comparison> {
-    let or = or_(expression);
-    let and = and_(&or.g_left);
-    let xor = xor_(&and.g_left);
-    (or.g_op.is_empty() && and.g_op.is_empty() && xor.g_op.is_empty())
-        .then(|| comparison_(&xor.g_left))
+fn items(expression: &Node) -> &Items {
+    match expression {
+        Infix(infix) => &infix.g_items,
+        operand => std::slice::from_ref(operand),
+    }
 }
 
-/// The operand an addition consists of, when it has no operator.
-fn lone_postfix(additive: &Additive) -> Option<&Postfix> {
-    let term = multiplicative_(&additive.g_left);
-    (additive.g_op.is_empty() && term.g_op.is_empty()).then(|| postfix_(&term.g_left))
+fn span_of(items: &Items) -> Span {
+    let at = |node: Option<&Node>| node.and_then(Node::span).expect("operands have positions");
+    Span {
+        start: at(items.first())[0],
+        end: at(items.last())[1],
+    }
+}
+
+/// Items grouped by the operators of one precedence level.
+struct Parts<'a> {
+    first: &'a Items,
+    rest: Vec<(&'a str, &'a Items)>,
+}
+
+impl<'a> Parts<'a> {
+    fn of(items: &'a Items, operators: &[&str]) -> Self {
+        let mut rest: Vec<(&str, &Items)> = Vec::new();
+        let mut end = items.len();
+        for (at, item) in items.iter().enumerate().rev() {
+            if let Node::Text(op) = item {
+                if operators.contains(&op.as_str()) {
+                    rest.push((op, &items[at + 1..end]));
+                    end = at;
+                }
+            }
+        }
+        rest.reverse();
+        Self {
+            first: &items[..end],
+            rest,
+        }
+    }
+
+    fn operators(&self) -> Vec<String> {
+        self.rest.iter().map(|(op, _)| (*op).to_owned()).collect()
+    }
+
+    fn right<T>(&self, build: impl Fn(&'a Items) -> Built<T>) -> Built<Vec<T>> {
+        self.rest.iter().map(|(_, part)| build(part)).collect()
+    }
+}
+
+// The precedence levels, weakest first. `.in(...)` stands between the comparisons and `+`.
+const OR: &[&str] = &["|"];
+const AND: &[&str] = &["&"];
+const XOR: &[&str] = &["^"];
+const COMPARE: &[&str] = &["==", "!=", "<=", ">=", "<", ">"];
+const ADD: &[&str] = &["+", "-"];
+const MULTIPLY: &[&str] = &["*", "/"];
+
+/// The comparison an expression consists of, when no `|`, `&` or `^` joins it to another.
+fn lone_comparison(expression: &Node) -> Option<Parts<'_>> {
+    let items = items(expression);
+    let joined =
+        |item: &Node| matches!(item, Node::Text(op) if matches!(op.as_str(), "|" | "&" | "^"));
+    (!items.iter().any(joined)).then(|| Parts::of(items, COMPARE))
+}
+
+/// The items before `.in(...)`, when there is one.
+fn membership(side: &Items) -> Option<&Items> {
+    let at = side.iter().position(|item| matches!(item, Membership(_)))?;
+    Some(&side[..at])
+}
+
+/// The operand a part consists of, when it has no operator.
+fn lone_operand(part: &Items) -> Option<&Node> {
+    match part {
+        [operand] => Some(operand),
+        _ => None,
+    }
 }
 
 /// The primary an expression consists of, when it has no operator and no suffix.
 fn bare(expression: &Node) -> Option<&Node> {
-    let comparison = lone_comparison(expression).filter(|c| c.g_op.is_none())?;
-    let membership = membership_(&comparison.g_left);
-    if membership.g_candidates.is_some() {
-        return None;
-    }
-    let postfix = lone_postfix(additive_(&membership.g_value))?;
-    postfix.g_suffixes.is_empty().then_some(&*postfix.g_base)
+    lone_operand(items(expression)).filter(|operand| !matches!(operand, Postfix(_)))
 }
 
 fn is_equality(op: &str) -> bool {
@@ -258,10 +298,6 @@ fn is_equality(op: &str) -> bool {
 
 fn member_name(call: &neutral::g_TinyExpressionNeutralAST_2e_MemberCall) -> &str {
     call.g_name.trim_start_matches('.')
-}
-
-fn arguments(args: &Option<Box<Node>>) -> &[Node] {
-    args.as_deref().map_or(&[], |a| &arguments_(a).g_values)
 }
 
 fn function_type(name: &str) -> Option<Type> {
@@ -314,62 +350,59 @@ impl Retyper {
             return *types;
         }
         let types = match lone_comparison(expression) {
-            Some(comparison) if comparison.g_op.is_none() => {
-                self.membership_types(membership_(&comparison.g_left))
-            }
+            Some(comparison) if comparison.rest.is_empty() => self.side_types(comparison.first),
             _ => Types::only(Type::Boolean),
         };
         self.seen.borrow_mut().insert(key, types);
         types
     }
 
-    fn membership_types(&self, membership: &Membership) -> Types {
-        if membership.g_candidates.is_some() {
-            Types::only(Type::Boolean)
+    /// One side of a comparison, or an expression without one.
+    fn side_types(&self, side: &Items) -> Types {
+        if membership(side).is_some() {
+            return Types::only(Type::Boolean);
+        }
+        let sum = Parts::of(side, ADD);
+        let first = self.term_types(sum.first);
+        if sum.rest.is_empty() {
+            return first;
+        }
+        let all = sum
+            .rest
+            .iter()
+            .fold(first, |types, (_, term)| types.and(self.term_types(term)));
+        let strings = sum.rest.iter().all(|(op, _)| *op == "+");
+        all.and(if strings {
+            Types(Types::only(Type::Number).0 | Types::only(Type::String).0)
         } else {
-            self.additive_types(additive_(&membership.g_value))
-        }
+            Types::only(Type::Number)
+        })
     }
 
-    fn additive_types(&self, additive: &Additive) -> Types {
-        let first = self.term_types(&additive.g_left);
-        if additive.g_op.is_empty() {
+    fn term_types(&self, term: &Items) -> Types {
+        let product = Parts::of(term, MULTIPLY);
+        let first = self.operand_types(&product.first[0]);
+        if product.rest.is_empty() {
             return first;
         }
-        let all = additive
-            .g_right
+        product
+            .rest
             .iter()
-            .fold(first, |types, term| types.and(self.term_types(term)));
-        Types(
-            all.and(Types::only(Type::Number)).0
-                | all
-                    .and(Types::only(Type::String))
-                    .when(additive.g_op.iter().all(|op| op == "+"))
-                    .0,
-        )
-    }
-
-    fn term_types(&self, term: &Node) -> Types {
-        let term = multiplicative_(term);
-        let first = self.postfix_types(postfix_(&term.g_left));
-        if term.g_op.is_empty() {
-            return first;
-        }
-        term.g_right
-            .iter()
-            .fold(first, |types, factor| {
-                types.and(self.postfix_types(postfix_(factor)))
+            .fold(first, |types, (_, factor)| {
+                types.and(self.operand_types(&factor[0]))
             })
             .and(Types::only(Type::Number))
     }
 
-    fn postfix_types(&self, postfix: &Postfix) -> Types {
+    fn operand_types(&self, operand: &Node) -> Types {
+        let Postfix(postfix) = operand else {
+            return self.primary_types(operand);
+        };
         match postfix.g_suffixes.last() {
-            None => self.primary_types(&postfix.g_base),
             Some(MemberCall(call)) => {
                 member_type(member_name(call)).map_or(Types::NONE, Types::only)
             }
-            Some(_) => Types::only(Type::String),
+            _ => Types::only(Type::String),
         }
     }
 
@@ -397,7 +430,7 @@ impl Retyper {
                 .map(|case| &case_(case).g_value)
                 .chain([&default_(&node.g_defaultCase).g_value])
                 .fold(Types::ANY, |types, value| {
-                    types.and(self.expression_types(&case_value_(value).g_value))
+                    types.and(self.expression_types(value))
                 }),
             External(node) => Types::only(node.g_type.as_deref().map_or(Type::Number, Type::named)),
             Function(node) => function_type(&node.g_name).map_or(Types::NONE, Types::only),
@@ -415,68 +448,55 @@ impl Retyper {
             Type::Boolean => self.boolean(expression),
             Type::Object => self.object(expression),
             Type::Number | Type::String => {
-                let at = span(or_(expression).span);
-                let Some(comparison) =
-                    lone_comparison(expression).filter(|comparison| comparison.g_op.is_none())
-                else {
-                    return fail(
-                        at,
+                match lone_comparison(expression).filter(|comparison| comparison.rest.is_empty()) {
+                    Some(comparison) => self.side(comparison.first, wanted),
+                    None => fail(
+                        span_of(items(expression)),
                         format!("expected a {} expression, found boolean", wanted.word()),
-                    );
-                };
-                self.operand(membership_(&comparison.g_left), wanted)
+                    ),
+                }
             }
         }
     }
 
     /// One side of a comparison, or the whole of a number or string expression.
-    fn operand(&self, membership: &Membership, wanted: Type) -> Built<Ast> {
-        if membership.g_candidates.is_some() {
+    fn side(&self, side: &Items, wanted: Type) -> Built<Ast> {
+        if membership(side).is_some() {
             return fail(
-                span(membership.span),
+                span_of(side),
                 format!("expected a {} expression, found boolean", wanted.word()),
             );
         }
-        let additive = additive_(&membership.g_value);
         if wanted == Type::Number {
-            self.number(additive)
+            self.number(side)
         } else {
-            self.string(additive)
+            self.string(side)
         }
     }
 
-    fn number(&self, additive: &Additive) -> Built<Ast> {
+    fn number(&self, side: &Items) -> Built<Ast> {
+        let sum = Parts::of(side, ADD);
         Ok(Ast::BinaryExpr {
-            span: span(additive.span),
-            left: self.number_term(&additive.g_left)?,
-            op: additive.g_op.clone(),
-            right: additive
-                .g_right
-                .iter()
-                .map(|term| self.number_term(term))
-                .collect::<Built<_>>()?,
+            span: span_of(side),
+            left: self.number_term(sum.first)?,
+            op: sum.operators(),
+            right: sum.right(|term| self.number_term(term))?,
         })
     }
 
-    fn number_term(&self, term: &Node) -> Built<AstValue> {
-        let term = multiplicative_(term);
+    fn number_term(&self, term: &Items) -> Built<AstValue> {
+        let product = Parts::of(term, MULTIPLY);
         Ok(node(Ast::BinaryExpr {
-            span: span(term.span),
-            left: self.number_factor(postfix_(&term.g_left))?,
-            op: term.g_op.clone(),
-            right: term
-                .g_right
-                .iter()
-                .map(|factor| self.number_factor(postfix_(factor)))
-                .collect::<Built<_>>()?,
+            span: span_of(term),
+            left: self.number_factor(&product.first[0])?,
+            op: product.operators(),
+            right: product.right(|factor| self.number_factor(&factor[0]))?,
         }))
     }
 
-    fn number_factor(&self, postfix: &Postfix) -> Built<AstValue> {
-        if !postfix.g_suffixes.is_empty() {
-            return self.member(postfix, Type::Number).map(node);
-        }
-        match &*postfix.g_base {
+    fn number_factor(&self, operand: &Node) -> Built<AstValue> {
+        match operand {
+            Postfix(postfix) => self.member(postfix, Type::Number).map(node),
             Numeral(numeral) => Ok(AstValue::Text {
                 text: numeral.g_text.clone(),
                 span: word_span(numeral.span, &numeral.g_text),
@@ -485,33 +505,26 @@ impl Retyper {
         }
     }
 
-    fn string(&self, additive: &Additive) -> Built<Ast> {
-        let at = span(additive.span);
-        if let Some(op) = additive.g_op.iter().find(|op| *op != "+") {
+    fn string(&self, side: &Items) -> Built<Ast> {
+        let at = span_of(side);
+        let sum = Parts::of(side, ADD);
+        if let Some((op, _)) = sum.rest.iter().find(|(op, _)| *op != "+") {
             return fail(at, format!("{op} needs number operands"));
         }
         Ok(Ast::StringConcatExpr {
             span: at,
-            left: self.string_term(&additive.g_left, at)?,
-            op: additive.g_op.clone(),
-            right: additive
-                .g_right
-                .iter()
-                .map(|term| self.string_term(term, at))
-                .collect::<Built<_>>()?,
+            left: self.string_term(sum.first, at)?,
+            op: sum.operators(),
+            right: sum.right(|term| self.string_term(term, at))?,
         })
     }
 
-    fn string_term(&self, term: &Node, owner: Span) -> Built<AstValue> {
-        let term = multiplicative_(term);
-        if let Some(op) = term.g_op.first() {
-            return fail(span(term.span), format!("{op} needs number operands"));
-        }
-        let postfix = postfix_(&term.g_left);
-        if !postfix.g_suffixes.is_empty() {
-            return self.slices(postfix).map(node);
-        }
-        Ok(match &*postfix.g_base {
+    fn string_term(&self, term: &Items, owner: Span) -> Built<AstValue> {
+        let Some(operand) = lone_operand(term) else {
+            return fail(span_of(term), "* and / need number operands".to_owned());
+        };
+        Ok(match operand {
+            Postfix(postfix) => node(self.slices(postfix)?),
             Text(text) => AstValue::Text {
                 text: text_of(&text.g_text),
                 span: owner,
@@ -535,7 +548,7 @@ impl Retyper {
     }
 
     /// `$x.trim()`, `$x[0:3]`, `$x.trim()[1:]`; the language has at most two slices in a row.
-    fn slices(&self, postfix: &Postfix) -> Built<Ast> {
+    fn slices(&self, postfix: &neutral::g_TinyExpressionNeutralAST_2e_Postfix) -> Built<Ast> {
         let members = postfix
             .g_suffixes
             .iter()
@@ -599,49 +612,39 @@ impl Retyper {
     }
 
     fn boolean(&self, expression: &Node) -> Built<Ast> {
-        let or = or_(expression);
+        let or = items(expression);
+        let parts = Parts::of(or, OR);
         Ok(Ast::BooleanOrExpr {
-            span: span(or.span),
-            left: Box::new(self.boolean_and(&or.g_left)?),
-            op: or.g_op.clone(),
-            right: or
-                .g_right
-                .iter()
-                .map(|and| self.boolean_and(and))
-                .collect::<Built<_>>()?,
+            span: span_of(or),
+            left: Box::new(self.boolean_and(parts.first)?),
+            op: parts.operators(),
+            right: parts.right(|and| self.boolean_and(and))?,
         })
     }
 
-    fn boolean_and(&self, and: &Node) -> Built<Ast> {
-        let and = and_(and);
+    fn boolean_and(&self, and: &Items) -> Built<Ast> {
+        let parts = Parts::of(and, AND);
         Ok(Ast::BooleanAndExpr {
-            span: span(and.span),
-            left: Box::new(self.boolean_xor(&and.g_left)?),
-            op: and.g_op.clone(),
-            right: and
-                .g_right
-                .iter()
-                .map(|xor| self.boolean_xor(xor))
-                .collect::<Built<_>>()?,
+            span: span_of(and),
+            left: Box::new(self.boolean_xor(parts.first)?),
+            op: parts.operators(),
+            right: parts.right(|xor| self.boolean_xor(xor))?,
         })
     }
 
-    fn boolean_xor(&self, xor: &Node) -> Built<Ast> {
-        let xor = xor_(xor);
+    fn boolean_xor(&self, xor: &Items) -> Built<Ast> {
+        let parts = Parts::of(xor, XOR);
         Ok(Ast::BooleanXorExpr {
-            span: span(xor.span),
-            left: Box::new(self.boolean_factor(comparison_(&xor.g_left))?),
-            op: xor.g_op.clone(),
-            right: xor
-                .g_right
-                .iter()
-                .map(|comparison| self.boolean_factor(comparison_(comparison)))
-                .collect::<Built<_>>()?,
+            span: span_of(xor),
+            left: Box::new(self.boolean_factor(parts.first)?),
+            op: parts.operators(),
+            right: parts.right(|factor| self.boolean_factor(factor))?,
         })
     }
 
-    fn boolean_factor(&self, comparison: &Comparison) -> Built<Ast> {
-        if comparison.g_op.is_some() {
+    fn boolean_factor(&self, factor: &Items) -> Built<Ast> {
+        let comparison = Parts::of(factor, COMPARE);
+        if !comparison.rest.is_empty() {
             const CONDITION: [Type; 3] = [Type::Boolean, Type::Number, Type::String];
             const NUMBER_FIRST: [Type; 3] = [Type::Number, Type::String, Type::Boolean];
             let order = if self.applies(HiddenRule::ConditionEqualityIsBoolean) {
@@ -650,40 +653,47 @@ impl Retyper {
                 &NUMBER_FIRST
             };
             return Ok(Ast::BooleanFactorExpr {
-                span: span(comparison.span),
-                value: node(self.compare(comparison, order)?),
+                span: span_of(factor),
+                value: node(self.compare(&comparison, order)?),
             });
         }
-        let membership = membership_(&comparison.g_left);
-        let at = if membership.g_candidates.is_some() {
-            span(membership.span)
-        } else {
-            lone_postfix(additive_(&membership.g_value)).map_or(span(membership.span), postfix_span)
-        };
+        let at = lone_operand(factor).map_or(span_of(factor), operand_span);
         Ok(Ast::BooleanFactorExpr {
             span: at,
-            value: self.boolean_atom(membership, at)?,
+            value: self.boolean_atom(factor, at)?,
         })
     }
 
     /// The type both sides of a comparison are compared as.
-    fn compared_as(&self, comparison: &Comparison, order: &[Type]) -> Option<Type> {
-        let equality = is_equality(comparison.g_op.as_deref()?);
-        let right = comparison.g_right.as_deref()?;
+    fn compared_as(&self, comparison: &Parts, order: &[Type]) -> Option<Type> {
+        let [(op, right)] = comparison.rest[..] else {
+            return None;
+        };
         let both = self
-            .membership_types(membership_(&comparison.g_left))
-            .and(self.membership_types(membership_(right)));
+            .side_types(comparison.first)
+            .and(self.side_types(right));
         order
             .iter()
             .copied()
-            .find(|of| both.has(*of) && (equality || *of == Type::Number))
+            .find(|of| both.has(*of) && (is_equality(op) || *of == Type::Number))
     }
 
-    fn compare(&self, comparison: &Comparison, order: &[Type]) -> Built<Ast> {
-        let at = span(comparison.span);
-        let op = comparison.g_op.clone().expect("a comparison");
-        let left = membership_(&comparison.g_left);
-        let right = membership_(comparison.g_right.as_deref().expect("a comparison"));
+    fn compare(&self, comparison: &Parts, order: &[Type]) -> Built<Ast> {
+        let left = comparison.first;
+        let (op, right) = comparison.rest[0];
+        if let Some((second, _)) = comparison.rest.get(1) {
+            let end = span_of(right).end;
+            return fail(
+                Span { start: end, end },
+                format!("{second} cannot follow another comparison"),
+            );
+        }
+        let at = Span {
+            start: span_of(left).start,
+            end: span_of(right).end,
+        };
+        let equality = is_equality(op);
+        let op = op.to_owned();
         match self.compared_as(comparison, order) {
             Some(Type::Boolean) => Ok(Ast::BooleanEqualityExpr {
                 span: at,
@@ -693,88 +703,93 @@ impl Retyper {
             }),
             Some(Type::String) => Ok(Ast::StringComparisonExpr {
                 span: at,
-                left: Box::new(self.operand(left, Type::String)?),
+                left: Box::new(self.side(left, Type::String)?),
                 op,
-                right: Box::new(self.operand(right, Type::String)?),
+                right: Box::new(self.side(right, Type::String)?),
             }),
             Some(_) => Ok(Ast::ComparisonExpr {
                 span: at,
-                left: Box::new(self.operand(left, Type::Number)?),
+                left: Box::new(self.side(left, Type::Number)?),
                 op,
-                right: Box::new(self.operand(right, Type::Number)?),
+                right: Box::new(self.side(right, Type::Number)?),
             }),
             None => {
-                let (l, r) = (self.membership_types(left), self.membership_types(right));
+                let (l, r) = (self.side_types(left), self.side_types(right));
                 if l == Types::NONE {
                     self.explain(left)?;
                 } else if r == Types::NONE {
                     self.explain(right)?;
                 }
-                let message = if is_equality(&op) {
-                    format!("{op} cannot compare {} with {}", l.describe(), r.describe())
-                } else {
-                    format!("{op} needs number operands")
-                };
-                let numbers_on_left = !is_equality(&op) && l.has(Type::Number);
+                if equality {
+                    return fail(
+                        span_of(left),
+                        format!("{op} cannot compare {} with {}", l.describe(), r.describe()),
+                    );
+                }
                 fail(
-                    span(if numbers_on_left {
-                        right.span
-                    } else {
-                        left.span
-                    }),
-                    message,
+                    span_of(if l.has(Type::Number) { right } else { left }),
+                    format!("{op} needs number operands"),
                 )
             }
         }
     }
 
-    /// Fails with the reason an operand that has no possible type is wrong.
-    fn explain(&self, membership: &Membership) -> Built<()> {
-        let additive = additive_(&membership.g_value);
-        let strings = additive.g_op.iter().all(|op| op == "+")
-            && self.term_types(&additive.g_left) == Types::only(Type::String);
+    /// Fails with the reason a side that has no possible type is wrong.
+    fn explain(&self, side: &Items) -> Built<()> {
+        let sum = Parts::of(side, ADD);
+        let strings = sum.rest.iter().all(|(op, _)| *op == "+")
+            && self.term_types(sum.first) == Types::only(Type::String);
         if strings {
-            self.string(additive)
+            self.string(side)
         } else {
-            self.number(additive)
+            self.number(side)
         }
         .map(drop)
     }
 
-    fn boolean_atom(&self, membership: &Membership, owner: Span) -> Built<AstValue> {
-        let additive = additive_(&membership.g_value);
-        if let Some(candidates) = &membership.g_candidates {
+    fn boolean_atom(&self, side: &Items, owner: Span) -> Built<AstValue> {
+        if let Some(value) = membership(side) {
+            let Membership(call) = &side[value.len()] else {
+                unreachable!("membership() found it")
+            };
+            if value.len() + 1 < side.len() {
+                return fail(
+                    Span {
+                        start: call.span[1],
+                        end: span_of(side).end,
+                    },
+                    "only a comparison can follow .in()".to_owned(),
+                );
+            }
             return Ok(node(Ast::InExpr {
-                span: span(membership.span),
-                value: Box::new(self.string(additive)?),
-                candidates: arguments_(candidates)
-                    .g_values
+                span: span_of(side),
+                value: Box::new(self.string(value)?),
+                candidates: call
+                    .g_candidates
                     .iter()
                     .map(|candidate| self.plain(candidate, Type::String))
                     .collect::<Built<_>>()?,
             }));
         }
-        let Some(postfix) = lone_postfix(additive) else {
-            if self.additive_types(additive) == Types::NONE {
-                self.explain(membership)?;
+        match lone_operand(side) {
+            None => {
+                let types = self.side_types(side);
+                if types == Types::NONE {
+                    self.explain(side)?;
+                }
+                fail(
+                    span_of(side),
+                    format!("expected a boolean expression, found {}", types.describe()),
+                )
             }
-            return fail(
-                span(additive.span),
-                format!(
-                    "expected a boolean expression, found {}",
-                    self.additive_types(additive).describe()
-                ),
-            );
-        };
-        if !postfix.g_suffixes.is_empty() {
-            return self.member(postfix, Type::Boolean).map(node);
-        }
-        match &*postfix.g_base {
-            Name(name) if matches!(name.g_text.as_str(), "true" | "false") => Ok(AstValue::Text {
-                text: name.g_text.clone(),
-                span: owner,
-            }),
-            base => self.primary(base, Type::Boolean).map(node),
+            Some(Postfix(postfix)) => self.member(postfix, Type::Boolean).map(node),
+            Some(Name(name)) if matches!(name.g_text.as_str(), "true" | "false") => {
+                Ok(AstValue::Text {
+                    text: name.g_text.clone(),
+                    span: owner,
+                })
+            }
+            Some(base) => self.primary(base, Type::Boolean).map(node),
         }
     }
 
@@ -791,7 +806,7 @@ impl Retyper {
             },
         };
         Ok(Ast::ObjectExpr {
-            span: span(or_(expression).span),
+            span: span_of(items(expression)),
             value: Box::new(value),
         })
     }
@@ -799,10 +814,10 @@ impl Retyper {
     /// Fails for an expression that can be no type at all, at the part that is wrong.
     fn no_type(&self, expression: &Node) -> Built<Ast> {
         if let Some(comparison) = lone_comparison(expression) {
-            self.explain(membership_(&comparison.g_left))?;
+            self.explain(comparison.first)?;
         }
         fail(
-            span(or_(expression).span),
+            span_of(items(expression)),
             "this expression has no type".to_owned(),
         )
     }
@@ -869,7 +884,7 @@ impl Retyper {
             Function(node) => match function_type(&node.g_name) {
                 None => fail(at, format!("unknown function {}", node.g_name)),
                 Some(of) if of != wanted => self.wrong_type(base, wanted),
-                Some(_) => self.function(at, &node.g_name, arguments(&node.g_args)),
+                Some(_) => self.function(at, &node.g_name, &node.g_args),
             },
             Name(name) if self.primary_types(base) == Types::NONE => {
                 fail(at, format!("unknown name {}", name.g_text))
@@ -906,10 +921,9 @@ impl Retyper {
         macro_rules! build {
             ($matched:ident, $case:ident, $default:ident, $value:ident) => {{
                 let value = |node: &Node| -> Built<Box<Ast>> {
-                    let node = case_value_(node);
                     Ok(Box::new(Ast::$value {
-                        span: span(node.span),
-                        value: Box::new(self.typed(&node.g_value, wanted)?),
+                        span: span_of(items(node)),
+                        value: Box::new(self.typed(node, wanted)?),
                     }))
                 };
                 let case = |node: &Node| -> Built<Ast> {
@@ -1039,14 +1053,14 @@ impl Retyper {
             "startsWith" => predicate!(StartsWithExpr),
             "endsWith" => predicate!(EndsWithExpr),
             "contains" => predicate!(ContainsExpr),
-            "isPresent" => match lone_argument(&args[0]) {
+            "isPresent" => match bare(&args[0]) {
                 Some(Variable(variable)) => Ast::IsPresentExpr {
                     span: at,
                     value: Box::new(variable_ref(variable)),
                 },
                 _ => {
                     return fail(
-                        span(argument_(&args[0]).span),
+                        span_of(items(&args[0])),
                         "isPresent takes a variable".to_owned(),
                     )
                 }
@@ -1071,17 +1085,21 @@ impl Retyper {
     }
 
     /// `$x.trim()`: exactly one call on a receiver the language allows.
-    fn member(&self, postfix: &Postfix, wanted: Type) -> Built<Ast> {
+    fn member(
+        &self,
+        postfix: &neutral::g_TinyExpressionNeutralAST_2e_Postfix,
+        wanted: Type,
+    ) -> Built<Ast> {
         match postfix.g_suffixes.as_slice() {
             [call @ MemberCall(_)] => {
                 self.member_of(&postfix.g_base, call, postfix.span[0], wanted)
             }
             [.., Slice(_)] => fail(
-                postfix_span(postfix),
+                span(postfix.span),
                 format!("expected a {} expression, found string", wanted.word()),
             ),
             _ => fail(
-                postfix_span(postfix),
+                span(postfix.span),
                 "a method call can only follow a variable".to_owned(),
             ),
         }
@@ -1096,7 +1114,7 @@ impl Retyper {
             end: call.span[1],
         };
         let name = member_name(call);
-        let args = arguments(&call.g_args);
+        let args = &call.g_args;
         match member_type(name) {
             None => return fail(span(call.span), format!("unknown method .{name}()")),
             Some(of) if of != wanted => {
@@ -1180,18 +1198,20 @@ impl Retyper {
         lone_comparison(expression)
             .filter(|_| self.applies(HiddenRule::BareComparison))
             .filter(|comparison| self.compared_as(comparison, order).is_some())
-            .map(|comparison| self.compare(comparison, order))
+            .map(|comparison| self.compare(&comparison, order))
             .transpose()
     }
 
-    fn call_arguments(&self, args: &Option<Box<Node>>) -> Built<Option<Box<Ast>>> {
-        let Some(args) = args.as_deref().map(arguments_) else {
+    fn call_arguments(&self, args: &[Node]) -> Built<Option<Box<Ast>>> {
+        if args.is_empty() {
             return Ok(None);
-        };
+        }
         Ok(Some(Box::new(Ast::ArgumentsExpr {
-            span: span(args.span),
+            span: Span {
+                start: span_of(items(&args[0])).start,
+                end: span_of(items(&args[args.len() - 1])).end,
+            },
             values: args
-                .g_values
                 .iter()
                 .map(|a| self.argument(a))
                 .collect::<Built<_>>()?,
@@ -1199,13 +1219,14 @@ impl Retyper {
     }
 
     fn argument(&self, argument: &Node) -> Built<Ast> {
-        let argument = argument_(argument);
-        let at = span(argument.span);
-        let value = match (&argument.g_thenExpr, &argument.g_elseExpr) {
-            (Some(then), Some(other)) => self.ternary(at, &argument.g_value, then, other)?,
-            _ => match self.bare_comparison(&argument.g_value, &[Type::Number, Type::String])? {
+        let at = span_of(items(argument));
+        let value = match argument {
+            Ternary(node) => {
+                self.ternary(at, &node.g_condition, &node.g_thenExpr, &node.g_elseExpr)?
+            }
+            _ => match self.bare_comparison(argument, &[Type::Number, Type::String])? {
                 Some(comparison) => comparison,
-                None => self.expression(&argument.g_value)?,
+                None => self.expression(argument)?,
             },
         };
         Ok(Ast::ArgumentExpressionExpr {
@@ -1216,14 +1237,13 @@ impl Retyper {
 
     /// An argument whose position asks for a type; a ternary cannot stand there.
     fn plain(&self, argument: &Node, wanted: Type) -> Built<Ast> {
-        let argument = argument_(argument);
-        if argument.g_thenExpr.is_some() {
+        if matches!(argument, Ternary(_)) {
             return fail(
-                span(argument.span),
+                span_of(items(argument)),
                 format!("expected a {} expression, found a ternary", wanted.word()),
             );
         }
-        self.typed(&argument.g_value, wanted)
+        self.typed(argument, wanted)
     }
 
     fn branch(&self, expression: &Node) -> Built<Ast> {
@@ -1236,7 +1256,7 @@ impl Retyper {
             },
         };
         Ok(Ast::BranchExpressionExpr {
-            span: span(or_(expression).span),
+            span: span_of(items(expression)),
             value: Box::new(value),
         })
     }
@@ -1250,7 +1270,7 @@ impl Retyper {
             _ => self.no_type(expression)?,
         };
         Ok(Ast::ExpressionExpr {
-            span: span(or_(expression).span),
+            span: span_of(items(expression)),
             value: Box::new(value),
         })
     }
@@ -1416,18 +1436,8 @@ fn import(source: &Node) -> Ast {
     }
 }
 
-/// The primary an argument consists of.
-fn lone_argument(argument: &Node) -> Option<&Node> {
-    let argument = argument_(argument);
-    argument
-        .g_thenExpr
-        .is_none()
-        .then(|| bare(&argument.g_value))
-        .flatten()
-}
-
 fn day(argument: &Node) -> Built<String> {
-    match lone_argument(argument) {
+    match bare(argument) {
         Some(Name(name))
             if matches!(
                 name.g_text.as_str(),
@@ -1437,7 +1447,7 @@ fn day(argument: &Node) -> Built<String> {
             Ok(name.g_text.clone())
         }
         _ => fail(
-            span(argument_(argument).span),
+            span_of(items(argument)),
             "expected a day of the week (MONDAY to SUNDAY)".to_owned(),
         ),
     }
@@ -1469,12 +1479,9 @@ fn primary_span(base: &Node) -> Span {
     }
 }
 
-fn postfix_span(postfix: &Postfix) -> Span {
-    match postfix.g_suffixes.last().and_then(Node::span) {
-        Some(last) => Span {
-            start: postfix.span[0],
-            end: last[1],
-        },
-        None => primary_span(&postfix.g_base),
+fn operand_span(operand: &Node) -> Span {
+    match operand {
+        Postfix(postfix) => span(postfix.span),
+        base => primary_span(base),
     }
 }

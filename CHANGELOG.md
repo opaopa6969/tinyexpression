@@ -21,6 +21,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   決まりの詳細は `docs/language-guide-ja.md` の「変数どうしの `==` / `!=`」。
 
 ### Added
+- **型を後から決める読み方 `type-neutral`（#289、#284 の段 1）**: P4 の式を読む、もう 1 つの入口。式の形だけを 1 回で読み、
+  型は木ができた後に決めて、いまと同じ木に組み立て直す。評価器（6 方式と Rust）はそのまま使う。**既定の入口は変わらない。**
+  - 選び方は Java が `P4ParserEngine.TYPE_NEUTRAL`・`p4Engine:type-neutral`・`-Dtinyexpression.p4.engine=type-neutral`、
+    Rust が `parse_with_engine`・`Options::with_engine`・`p4Engine:type-neutral`・CLI の `--p4-engine type-neutral`・
+    要求 JSON の `"p4Engine"`。
+  - いま読める式は、同じ木（節・項目・値・位置）になる。変数で始まる普通の式（`if($vip){$name + '様'}else{$name}`、
+    `if($a == $b.trim()){1}else{0}` など）は、枝・引数・条件の中でも読めるようになる。
+  - 型の合わない所は、その場所と理由を言う（`1 + true` → 「expected a number expression, found boolean」）。
+  - Rust の `runtime::Options` に項目 `engine` が増えた。構造体リテラルで全項目を書いている場合は足すか、`Options::new` を使う。
+  - くわしくは [docs/type-neutral-reading.md](docs/type-neutral-reading.md)。
 - VSIX playground: evaluation with the real Java evaluator, Java code blocks included (#217). Off by default; the
   user setting `tinyExpressionP4Lsp.playground.allowJavaCodeBlocks` (application scope, trusted workspaces only)
   adds the evaluation target "Java（本物・この PC）". `PlaygroundEvalMain` runs `EvalContextService` in a process of

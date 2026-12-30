@@ -98,44 +98,42 @@ grammar TinyExpressionNeutral {
   @mapping(MethodParameter, params=[name, type])
   MethodParameter ::= '$' IDENTIFIER @name [ 'as' RETURN_TYPE_WORD @type ] ;
 
-  // ── 式。優先順位だけを決める（弱いものから）: | & ^ 比較 .in + * 後置 ──────────
+  // ── 式 ────────────────────────────────────────────────────────────────
+  //
+  // 演算子のある式は、項と演算子を書いた順に並べた 1 つの節にする。優先順位（弱いものから | & ^ 比較
+  // .in + *）で分けるのは型を決める側。優先順位ごとに節を作ると、括弧 1 段が節 10 個になり、
+  // 生成パーサーが木を組み立てる深さの上限に、いまの文法の 3 分の 1 の入れ子で当たる。
+  // 同じ理由で、演算子も後置も付かない式には節を足さず、Primary と三項も規則を挟まずに直接並べる
+  // （規則を 1 つ挟むごとに、上限までの段数が減る。確かめる試験は type_neutral.rs の nesting）。
 
-  @mapping(Or, params=[left, op, right])
-  @leftAssoc
-  @precedence(level=1)
-  Expression ::= And @left { '|' @op And @right } ;
+  Expression ::=
+      Infix
+    | Postfix
+    | If
+    | Match
+    | External
+    | Call
+    | Numeral
+    | Text
+    | Variable
+    | Cast
+    | Paren
+    | Function
+    | Name ;
 
-  @mapping(And, params=[left, op, right])
-  @leftAssoc
-  @precedence(level=2)
-  And ::= Xor @left { '&' @op Xor @right } ;
+  @mapping(Infix, params=[items])
+  Infix ::= Operand @items ( InfixOp @items Operand @items | Membership @items )
+    { InfixOp @items Operand @items | Membership @items } ;
+  InfixOp ::= '|' | '&' | '^' | '==' | '!=' | '<=' | '>=' | '<' | '>' | '+' | '-' | '*' | '/' ;
 
-  @mapping(Xor, params=[left, op, right])
-  @leftAssoc
-  @precedence(level=3)
-  Xor ::= Comparison @left { '^' @op Comparison @right } ;
+  // `.in(…)` だけは `+` より弱く結び付くので、後置ではなく並びの 1 つ。
+  @mapping(Membership, params=[candidates])
+  Membership ::= IN '(' ( Ternary | Expression ) @candidates { ',' ( Ternary | Expression ) @candidates } ')' ;
 
-  @mapping(Comparison, params=[left, op, right])
-  Comparison ::= Membership @left [ CompareOp @op Membership @right ] ;
-  CompareOp ::= '==' | '!=' | '<=' | '>=' | '<' | '>' ;
-
-  @mapping(Membership, params=[value, candidates])
-  Membership ::= Additive @value [ IN '(' Arguments @candidates ')' ] ;
-
-  @mapping(Additive, params=[left, op, right])
-  @leftAssoc
-  @precedence(level=10)
-  Additive ::= Multiplicative @left { AddOp @op Multiplicative @right } ;
-  AddOp ::= '+' | '-' ;
-
-  @mapping(Multiplicative, params=[left, op, right])
-  @leftAssoc
-  @precedence(level=20)
-  Multiplicative ::= Postfix @left { MulOp @op Postfix @right } ;
-  MulOp ::= '*' | '/' ;
+  Operand ::= Postfix | Primary ;    // 演算子の両側
 
   @mapping(Postfix, params=[base, suffixes])
-  Postfix ::= Primary @base { Suffix @suffixes } ;
+  Postfix ::= Primary @base Suffix @suffixes { Suffix @suffixes } ;
 
   Suffix ::= Slice | MemberCall ;
 
@@ -143,7 +141,7 @@ grammar TinyExpressionNeutral {
   Slice ::= '[' [ Expression @start ] ':' [ Expression @end ] [ ':' Expression @step ] ']' ;
 
   @mapping(MemberCall, params=[name, args])
-  MemberCall ::= MEMBER @name '(' [ Arguments @args ] ')' ;
+  MemberCall ::= MEMBER @name '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')' ;
 
   Primary ::=
       If
@@ -181,15 +179,13 @@ grammar TinyExpressionNeutral {
   @mapping(Match, params=[cases, defaultCase])
   Match ::= 'match' '{' Case @cases { ',' Case @cases } ',' Default @defaultCase '}' ;
   @mapping(Case, params=[condition, value])
-  Case ::= Expression @condition '->' CaseValue @value ;
+  Case ::= Expression @condition '->' Expression @value ;
   @mapping(Default, params=[value])
-  Default ::= 'default' '->' CaseValue @value ;
-  @mapping(CaseValue, params=[value])
-  CaseValue ::= Expression @value ;
+  Default ::= 'default' '->' Expression @value ;
 
   // 組み込みの関数も 1 つ。名前・引数の数・型は、文法の外の表で決める。
   @mapping(Function, params=[name, args])
-  Function ::= NAME @name '(' [ Arguments @args ] ')' ;
+  Function ::= NAME @name '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')' ;
 
   // 括弧の付かない名前: true・false・曜日。ほかの名前は型を決める側が断る。
   // true・false の後ろには境界がない（いまの文法と同じ。`truefloat f(){1}` は `true` とメソッド）。
@@ -200,22 +196,19 @@ grammar TinyExpressionNeutral {
   External ::=
       'external' [ 'returning' [ 'as' ] ] RETURN_TYPE_WORD @type [ ':' ]
       ( ClassName @className '#' IDENTIFIER @name | IDENTIFIER @name )
-      '(' [ Arguments @args ] ')'
+      '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')'
     | 'external' ':' ( ClassName @className '#' IDENTIFIER @name | IDENTIFIER @name )
-      '(' [ Arguments @args ] ')'
+      '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')'
     | 'external' ( CalleeClassName @className '#' IDENTIFIER @name | CALLEE @name )
-      '(' [ Arguments @args ] ')' ;
+      '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')' ;
 
   @mapping(QualifiedName, params=[head, tail])
   CalleeClassName ::= CALLEE @head { '.' IDENTIFIER @tail } ;
 
   @mapping(Call, params=[name, args])
-  Call ::= ( 'call' [ 'internal' ] | 'internal' ) IDENTIFIER @name '(' [ Arguments @args ] ')' ;
+  Call ::= ( 'call' [ 'internal' ] | 'internal' ) IDENTIFIER @name '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')' ;
 
-  @mapping(Arguments, params=[values])
-  Arguments ::= Argument @values { ',' Argument @values } ;
-
-  // 引数の中だけは、括弧のない三項を書ける。
-  @mapping(Argument, params=[value, thenExpr, elseExpr])
-  Argument ::= Expression @value [ '?' Expression @thenExpr ':' Expression @elseExpr ] ;
+  // 括弧のない三項。書けるのは引数の中だけ。
+  @mapping(Ternary, params=[condition, thenExpr, elseExpr])
+  Ternary ::= Expression @condition '?' Expression @thenExpr ':' Expression @elseExpr ;
 }

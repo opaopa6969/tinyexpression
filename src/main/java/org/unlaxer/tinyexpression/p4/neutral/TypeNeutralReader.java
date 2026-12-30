@@ -1,5 +1,6 @@
 package org.unlaxer.tinyexpression.p4.neutral;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -28,7 +29,7 @@ import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Span;
  *
  * <p>Two steps, neither of which backtracks:
  * <ol>
- *   <li>{@link #typesOf(Or)} and friends compute which of number / string / boolean an expression
+ *   <li>{@link #typesOf(Object)} and friends compute which of number / string / boolean an expression
  *       can be, from its literals, operators and functions;</li>
  *   <li>the builders pick one of them - the type the position asks for, else a named
  *       {@link HiddenRule} - and build the tree once.</li>
@@ -91,7 +92,7 @@ public final class TypeNeutralReader {
   private final Map<Object, org.unlaxer.tinyexpression.p4.neutral.generated.api.Span> source;
   private final Map<Object, Span> spans = new IdentityHashMap<>();
   /** Types of the expressions inside parentheses and match cases, asked for at every level. */
-  private final Map<Or, Set<Type>> seen = new IdentityHashMap<>();
+  private final Map<Object, Set<Type>> seen = new IdentityHashMap<>();
 
   private TypeNeutralReader(Set<HiddenRule> rules,
       Map<Object, org.unlaxer.tinyexpression.p4.neutral.generated.api.Span> source) {
@@ -151,47 +152,48 @@ public final class TypeNeutralReader {
 
   // ---------------------------------------------------- step 1: which types can this be?
 
-  private Set<Type> typesOf(Or expression) {
+  private Set<Type> typesOf(Object expression) {
     Set<Type> known = seen.get(expression);
     if (known == null) {
-      Comparison comparison = loneComparison(expression);
-      known = comparison != null && comparison.op().isEmpty()
-          ? typesOf(comparison.left()) : BOOLEAN;
+      Parts comparison = loneComparison(expression);
+      known = comparison != null && comparison.rest().isEmpty()
+          ? sideTypes(comparison.first()) : BOOLEAN;
       seen.put(expression, known);
     }
     return known;
   }
 
-  private Set<Type> typesOf(Membership membership) {
-    return membership.candidates().isPresent() ? BOOLEAN : typesOf(membership.value());
-  }
-
-  private Set<Type> typesOf(Additive additive) {
-    Set<Type> types = typesOf(additive.left());
-    if (additive.op().isEmpty()) {
+  /** One side of a comparison, or an expression without one. */
+  private Set<Type> sideTypes(List<Object> side) {
+    if (membershipAt(side) >= 0) {
+      return BOOLEAN;
+    }
+    Parts sum = Parts.of(side, ADD);
+    Set<Type> types = termTypes(sum.first());
+    if (sum.rest().isEmpty()) {
       return types;
     }
-    boolean onlyPlus = additive.op().stream().allMatch("+"::equals);
-    for (Multiplicative term : additive.right()) {
-      types = both(types, typesOf(term));
+    for (List<Object> term : sum.rest()) {
+      types = both(types, termTypes(term));
     }
-    return both(types, onlyPlus ? Set.of(Type.NUMBER, Type.STRING) : NUMBER);
+    return both(types, sum.ops().contains("-") ? NUMBER : Set.of(Type.NUMBER, Type.STRING));
   }
 
-  private Set<Type> typesOf(Multiplicative term) {
-    Set<Type> types = typesOf(term.left());
-    if (term.op().isEmpty()) {
+  private Set<Type> termTypes(List<Object> term) {
+    Parts product = Parts.of(term, MULTIPLY);
+    Set<Type> types = operandTypes(product.first().get(0));
+    if (product.rest().isEmpty()) {
       return types;
     }
-    for (Postfix factor : term.right()) {
-      types = both(types, typesOf(factor));
+    for (List<Object> factor : product.rest()) {
+      types = both(types, operandTypes(factor.get(0)));
     }
     return both(types, NUMBER);
   }
 
-  private Set<Type> typesOf(Postfix postfix) {
-    if (postfix.suffixes().isEmpty()) {
-      return primaryTypes(postfix.base());
+  private Set<Type> operandTypes(Object operand) {
+    if (!(operand instanceof Postfix postfix)) {
+      return primaryTypes(operand);
     }
     return postfix.suffixes().get(postfix.suffixes().size() - 1) instanceof MemberCall call
         ? only(memberType(memberName(call))) : STRING;
@@ -211,9 +213,9 @@ public final class TypeNeutralReader {
           : both(typesOf(node.thenExpr().get()), typesOf(node.elseExpr().orElseThrow()));
     }
     if (base instanceof Match node) {
-      Set<Type> types = typesOf(node.defaultCase().value().value());
+      Set<Type> types = typesOf(node.defaultCase().value());
       for (Case entry : node.cases()) {
-        types = both(types, typesOf(entry.value().value()));
+        types = both(types, typesOf(entry.value()));
       }
       return types;
     }
@@ -237,7 +239,7 @@ public final class TypeNeutralReader {
 
   // ---------------------------------------------------------- step 2: build the tree, once
 
-  private Object typed(Or expression, Type wanted) {
+  private Object typed(Object expression, Type wanted) {
     return switch (wanted) {
       case NUMBER -> number(expression);
       case STRING -> string(expression);
@@ -246,79 +248,83 @@ public final class TypeNeutralReader {
     };
   }
 
-  private BinaryExpr number(Or expression) {
-    return number(value(expression, Type.NUMBER));
+  private BinaryExpr number(Object expression) {
+    return numberSide(loneSide(expression, Type.NUMBER));
   }
 
-  private StringConcatExpr string(Or expression) {
-    return string(value(expression, Type.STRING));
+  private StringConcatExpr string(Object expression) {
+    return stringSide(loneSide(expression, Type.STRING));
   }
 
-  /** The addition a number or string expression consists of. */
-  private Additive value(Or expression, Type wanted) {
-    Comparison comparison = loneComparison(expression);
-    if (comparison == null || comparison.op().isPresent()) {
-      throw mismatch(at(expression), wanted, "boolean");
+  /** The items of a number or string expression, which has no comparison in it. */
+  private List<Object> loneSide(Object expression, Type wanted) {
+    Parts comparison = loneComparison(expression);
+    if (comparison == null || !comparison.rest().isEmpty()) {
+      throw mismatch(at(items(expression)), wanted, "boolean");
     }
-    return value(comparison.left(), wanted);
+    return comparison.first();
   }
 
-  private Additive value(Membership membership, Type wanted) {
-    if (membership.candidates().isPresent()) {
-      throw mismatch(at(membership), wanted, "boolean");
+  private void noMembership(List<Object> side, Type wanted) {
+    if (membershipAt(side) >= 0) {
+      throw mismatch(at(side), wanted, "boolean");
     }
-    return membership.value();
   }
 
-  private BinaryExpr number(Additive additive) {
-    return put(at(additive), new BinaryExpr(numberTerm(additive.left()), additive.op(),
-        additive.right().stream().<TinyExpressionP4AST>map(this::numberTerm).toList()));
+  private BinaryExpr numberSide(List<Object> side) {
+    noMembership(side, Type.NUMBER);
+    Parts sum = Parts.of(side, ADD);
+    return put(at(side), new BinaryExpr(numberTerm(sum.first()), sum.ops(),
+        sum.rest().stream().<TinyExpressionP4AST>map(this::numberTerm).toList()));
   }
 
-  private BinaryExpr numberTerm(Multiplicative term) {
-    return put(at(term), new BinaryExpr(numberFactor(term.left()), term.op(),
-        term.right().stream().map(this::numberFactor).toList()));
+  private BinaryExpr numberTerm(List<Object> term) {
+    Parts product = Parts.of(term, MULTIPLY);
+    return put(at(term), new BinaryExpr(numberFactor(product.first().get(0)), product.ops(),
+        product.rest().stream().map(factor -> numberFactor(factor.get(0))).toList()));
   }
 
-  private TinyExpressionP4AST numberFactor(Postfix postfix) {
-    if (!postfix.suffixes().isEmpty()) {
+  private TinyExpressionP4AST numberFactor(Object operand) {
+    if (operand instanceof Postfix postfix) {
       return member(postfix, Type.NUMBER);
     }
     // The parser wraps the text of a number the same way.
-    return postfix.base() instanceof Numeral numeral
+    return operand instanceof Numeral numeral
         ? put(wordSpan(numeral, numeral.text()),
             new BinaryExpr(null, List.of(numeral.text()), List.of()))
-        : (TinyExpressionP4AST) primary(postfix.base(), Type.NUMBER);
+        : (TinyExpressionP4AST) primary(operand, Type.NUMBER);
   }
 
-  private StringConcatExpr string(Additive additive) {
-    for (String op : additive.op()) {
-      if (!op.equals("+")) throw wrong(at(additive), op + " needs number operands");
+  private StringConcatExpr stringSide(List<Object> side) {
+    noMembership(side, Type.STRING);
+    Parts sum = Parts.of(side, ADD);
+    if (sum.ops().contains("-")) {
+      throw wrong(at(side), "- needs number operands");
     }
-    return put(at(additive), new StringConcatExpr(stringTerm(additive.left()), additive.op(),
-        additive.right().stream().map(this::stringTerm).toList()));
+    return put(at(side), new StringConcatExpr(stringTerm(sum.first()), sum.ops(),
+        sum.rest().stream().map(this::stringTerm).toList()));
   }
 
-  private Object stringTerm(Multiplicative term) {
-    if (!term.op().isEmpty()) {
-      throw wrong(at(term), term.op().get(0) + " needs number operands");
+  private Object stringTerm(List<Object> term) {
+    if (term.size() != 1) {
+      throw wrong(at(term), "* and / need number operands");
     }
-    Postfix postfix = term.left();
-    if (!postfix.suffixes().isEmpty()) {
+    Object operand = term.get(0);
+    if (operand instanceof Postfix postfix) {
       return slices(postfix);
     }
-    if (postfix.base() instanceof Text text) {
+    if (operand instanceof Text text) {
       return text.text();
     }
-    if (postfix.base() instanceof Cast cast) {
+    if (operand instanceof Cast cast) {
       return put(at(cast), new StringCastVariableRefExpr(cast.name()));
     }
-    if (postfix.base() instanceof Variable variable && variable.type().isPresent()
+    if (operand instanceof Variable variable && variable.type().isPresent()
         && variable.type().get().explicit().isPresent()
         && Type.named(variable.type().get().name()) == Type.STRING) {
       return put(at(variable), new StringTypedVariableRefExpr(variable.name()));
     }
-    return primary(postfix.base(), Type.STRING);
+    return primary(operand, Type.STRING);
   }
 
   /** {@code $x.trim()}, {@code $x[0:3]}, {@code $x.trim()[1:]}; at most two slices in a row. */
@@ -360,51 +366,59 @@ public final class TypeNeutralReader {
     throw wrong(primarySpan(base), "this cannot be sliced");
   }
 
-  private BooleanOrExpr bool(Or or) {
-    return put(at(or), new BooleanOrExpr(booleanAnd(or.left()), or.op(),
-        or.right().stream().map(this::booleanAnd).toList()));
+  private BooleanOrExpr bool(Object expression) {
+    List<Object> or = items(expression);
+    Parts parts = Parts.of(or, OR);
+    return put(at(or), new BooleanOrExpr(booleanAnd(parts.first()), parts.ops(),
+        parts.rest().stream().map(this::booleanAnd).toList()));
   }
 
-  private BooleanAndExpr booleanAnd(And and) {
-    return put(at(and), new BooleanAndExpr(booleanXor(and.left()), and.op(),
-        and.right().stream().map(this::booleanXor).toList()));
+  private BooleanAndExpr booleanAnd(List<Object> and) {
+    Parts parts = Parts.of(and, AND);
+    return put(at(and), new BooleanAndExpr(booleanXor(parts.first()), parts.ops(),
+        parts.rest().stream().map(this::booleanXor).toList()));
   }
 
-  private BooleanXorExpr booleanXor(Xor xor) {
-    return put(at(xor), new BooleanXorExpr(booleanFactor(xor.left()), xor.op(),
-        xor.right().stream().map(this::booleanFactor).toList()));
+  private BooleanXorExpr booleanXor(List<Object> xor) {
+    Parts parts = Parts.of(xor, XOR);
+    return put(at(xor), new BooleanXorExpr(booleanFactor(parts.first()), parts.ops(),
+        parts.rest().stream().map(this::booleanFactor).toList()));
   }
 
-  private BooleanFactorExpr booleanFactor(Comparison comparison) {
-    if (comparison.op().isPresent()) {
+  private BooleanFactorExpr booleanFactor(List<Object> factor) {
+    Parts comparison = Parts.of(factor, COMPARE);
+    if (!comparison.rest().isEmpty()) {
       List<Type> order = rules.contains(HiddenRule.CONDITION_EQUALITY_IS_BOOLEAN)
           ? List.of(Type.BOOLEAN, Type.NUMBER, Type.STRING) : VALUE_ORDER;
-      return put(at(comparison), new BooleanFactorExpr(compare(comparison, order)));
+      return put(at(factor), new BooleanFactorExpr(compare(comparison, order)));
     }
-    Membership membership = comparison.left();
-    Postfix postfix = membership.candidates().isPresent() ? null : lonePostfix(membership.value());
-    return put(postfix == null ? at(membership) : postfixSpan(postfix),
-        new BooleanFactorExpr(booleanAtom(membership)));
+    return put(factor.size() == 1 ? operandSpan(factor.get(0)) : at(factor),
+        new BooleanFactorExpr(booleanAtom(factor)));
   }
 
   /** The type both sides of a comparison are compared as; null when there is none. */
-  private Type comparedAs(Comparison comparison, List<Type> order) {
-    boolean equality = isEquality(comparison.op().orElseThrow());
-    Set<Type> both = both(typesOf(comparison.left()), typesOf(comparison.right().orElseThrow()));
+  private Type comparedAs(Parts comparison, List<Type> order) {
+    if (comparison.rest().size() != 1) return null;
+    boolean equality = isEquality(comparison.ops().get(0));
+    Set<Type> both = both(sideTypes(comparison.first()), sideTypes(comparison.rest().get(0)));
     for (Type type : order) {
       if (both.contains(type) && (equality || type == Type.NUMBER)) return type;
     }
     return null;
   }
 
-  private TinyExpressionP4AST compare(Comparison comparison, List<Type> order) {
-    String op = comparison.op().orElseThrow();
-    Membership left = comparison.left();
-    Membership right = comparison.right().orElseThrow();
+  private TinyExpressionP4AST compare(Parts comparison, List<Type> order) {
+    String op = comparison.ops().get(0);
+    List<Object> left = comparison.first();
+    List<Object> right = comparison.rest().get(0);
+    if (comparison.rest().size() > 1) {
+      int end = at(right).end();
+      throw wrong(new Span(end, end), comparison.ops().get(1) + " cannot follow another comparison");
+    }
     Type type = comparedAs(comparison, order);
     if (type == null) {
-      Set<Type> l = typesOf(left);
-      Set<Type> r = typesOf(right);
+      Set<Type> l = sideTypes(left);
+      Set<Type> r = sideTypes(right);
       if (l.isEmpty()) {
         explain(left);
       } else if (r.isEmpty()) {
@@ -415,45 +429,49 @@ public final class TypeNeutralReader {
           ? op + " cannot compare " + describe(l) + " with " + describe(r)
           : op + " needs number operands");
     }
-    return put(at(comparison), switch (type) {
+    return put(new Span(at(left).start(), at(right).end()), switch (type) {
       case BOOLEAN -> new BooleanEqualityExpr(booleanAtom(left), op, booleanAtom(right));
-      case STRING -> new StringComparisonExpr(
-          string(value(left, type)), op, string(value(right, type)));
-      default -> new ComparisonExpr(number(value(left, type)), op, number(value(right, type)));
+      case STRING -> new StringComparisonExpr(stringSide(left), op, stringSide(right));
+      default -> new ComparisonExpr(numberSide(left), op, numberSide(right));
     });
   }
 
-  /** Fails with the reason an operand that has no possible type is wrong. */
-  private void explain(Membership membership) {
-    Additive additive = membership.value();
-    if (additive.op().stream().allMatch("+"::equals) && typesOf(additive.left()).equals(STRING)) {
-      string(additive);
+  /** Fails with the reason a side that has no possible type is wrong. */
+  private void explain(List<Object> side) {
+    Parts sum = Parts.of(side, ADD);
+    if (!sum.ops().contains("-") && termTypes(sum.first()).equals(STRING)) {
+      stringSide(side);
     } else {
-      number(additive);
+      numberSide(side);
     }
   }
 
-  private Object booleanAtom(Membership membership) {
-    Additive additive = membership.value();
-    if (membership.candidates().isPresent()) {
-      return put(at(membership), new InExpr(string(additive),
-          membership.candidates().get().values().stream().map(this::plainString).toList()));
-    }
-    Postfix postfix = lonePostfix(additive);
-    if (postfix == null) {
-      if (typesOf(additive).isEmpty()) {
-        explain(membership);
+  private Object booleanAtom(List<Object> side) {
+    int at = membershipAt(side);
+    if (at >= 0) {
+      Membership call = (Membership) side.get(at);
+      if (at + 1 < side.size()) {
+        throw wrong(new Span(at(call).end(), at(side).end()), "only a comparison can follow .in()");
       }
-      throw mismatch(at(additive), Type.BOOLEAN, describe(typesOf(additive)));
+      return put(at(side), new InExpr(stringSide(side.subList(0, at)),
+          call.candidates().stream().map(this::plainString).toList()));
     }
-    if (!postfix.suffixes().isEmpty()) {
+    if (side.size() != 1) {
+      Set<Type> types = sideTypes(side);
+      if (types.isEmpty()) {
+        explain(side);
+      }
+      throw mismatch(at(side), Type.BOOLEAN, describe(types));
+    }
+    Object operand = side.get(0);
+    if (operand instanceof Postfix postfix) {
       return member(postfix, Type.BOOLEAN);
     }
-    return postfix.base() instanceof Name name && isTruth(name)
-        ? name.text() : primary(postfix.base(), Type.BOOLEAN);
+    return operand instanceof Name name && isTruth(name)
+        ? name.text() : primary(operand, Type.BOOLEAN);
   }
 
-  private ObjectExpr object(Or expression) {
+  private ObjectExpr object(Object expression) {
     Type type = first(VALUE_ORDER, typesOf(expression));
     Object value;
     if (type != null) {
@@ -463,20 +481,20 @@ public final class TypeNeutralReader {
     } else {
       throw noType(expression);
     }
-    return put(at(expression), new ObjectExpr(value));
+    return put(at(items(expression)), new ObjectExpr(value));
   }
 
   /** The error for an expression that can be no type at all, at the part that is wrong. */
-  private TypeDecisionException noType(Or expression) {
-    Comparison comparison = loneComparison(expression);
+  private TypeDecisionException noType(Object expression) {
+    Parts comparison = loneComparison(expression);
     if (comparison != null) {
       try {
-        explain(comparison.left());
+        explain(comparison.first());
       } catch (TypeDecisionException reason) {
         return reason;
       }
     }
-    return wrong(at(expression), "this expression has no type");
+    return wrong(at(items(expression)), "this expression has no type");
   }
 
   // ------------------------------ primaries: most have one shape whatever type is wanted
@@ -486,7 +504,7 @@ public final class TypeNeutralReader {
       return variable(variable);
     }
     if (base instanceof Call call) {
-      return put(at(call), new MethodInvocationExpr(call.name(), call.args().map(this::arguments)));
+      return put(at(call), new MethodInvocationExpr(call.name(), arguments(call.args())));
     }
     if (base instanceof If node && primaryTypes(node).contains(wanted)) {
       return put(at(node), new IfExpr(
@@ -524,13 +542,13 @@ public final class TypeNeutralReader {
         new VariableRefExpr(variable.name(), variable.type().map(TypeRef::name)));
   }
 
-  private TernaryExpr ternary(Or condition, Or thenExpr, Or elseExpr) {
+  private TernaryExpr ternary(Object condition, Object thenExpr, Object elseExpr) {
     return new TernaryExpr(bool(condition), branch(thenExpr), branch(elseExpr));
   }
 
   private TinyExpressionP4AST external(External node, Type type) {
     Optional<QualifiedNameExpr> className = node.className().map(this::qualified);
-    Optional<ArgumentsExpr> args = node.args().map(this::arguments);
+    Optional<ArgumentsExpr> args = arguments(node.args());
     return put(at(node), switch (type) {
       case NUMBER -> new ExternalNumberInvocationExpr(className, node.name(), args);
       case STRING -> new ExternalStringInvocationExpr(className, node.name(), args);
@@ -565,16 +583,16 @@ public final class TypeNeutralReader {
     return put(at(node), new BooleanCaseExpr(bool(node.condition()), booleanValue(node.value())));
   }
 
-  private NumberCaseValueExpr numberValue(CaseValue node) {
-    return put(at(node), new NumberCaseValueExpr(number(node.value())));
+  private NumberCaseValueExpr numberValue(Object value) {
+    return put(at(items(value)), new NumberCaseValueExpr(number(value)));
   }
 
-  private StringCaseValueExpr stringValue(CaseValue node) {
-    return put(at(node), new StringCaseValueExpr(string(node.value())));
+  private StringCaseValueExpr stringValue(Object value) {
+    return put(at(items(value)), new StringCaseValueExpr(string(value)));
   }
 
-  private BooleanCaseValueExpr booleanValue(CaseValue node) {
-    return put(at(node), new BooleanCaseValueExpr(bool(node.value())));
+  private BooleanCaseValueExpr booleanValue(Object value) {
+    return put(at(items(value)), new BooleanCaseValueExpr(bool(value)));
   }
 
   private static Type functionType(String name) {
@@ -590,7 +608,7 @@ public final class TypeNeutralReader {
 
   private TinyExpressionP4AST function(Function node) {
     String name = node.name();
-    List<Argument> args = argumentsOf(node.args());
+    List<Object> args = node.args();
     int least = switch (name) {
       case "random" -> 0;
       case "startsWith", "endsWith", "contains", "pow", "toNum", "inTimeRange" -> 2;
@@ -632,7 +650,7 @@ public final class TypeNeutralReader {
           plainString(args.get(0)), rest(args).map(this::plainString).toList());
       case "isPresent" -> {
         if (!(bare(args.get(0)) instanceof Variable variable)) {
-          throw wrong(at(args.get(0)), "isPresent takes a variable");
+          throw wrong(at(items(args.get(0))), "isPresent takes a variable");
         }
         yield new IsPresentExpr(variable(variable));
       }
@@ -643,15 +661,15 @@ public final class TypeNeutralReader {
     });
   }
 
-  private static java.util.stream.Stream<Argument> rest(List<Argument> args) {
+  private static java.util.stream.Stream<Object> rest(List<Object> args) {
     return args.stream().skip(1);
   }
 
-  private String day(Argument argument) {
+  private String day(Object argument) {
     if (bare(argument) instanceof Name name && DAYS.contains(name.text())) {
       return name.text();
     }
-    throw wrong(at(argument), "expected a day of the week (MONDAY to SUNDAY)");
+    throw wrong(at(items(argument)), "expected a day of the week (MONDAY to SUNDAY)");
   }
 
   private static Type memberType(String name) {
@@ -671,10 +689,10 @@ public final class TypeNeutralReader {
   private TinyExpressionP4AST member(Postfix postfix, Type wanted) {
     List<Object> suffixes = postfix.suffixes();
     if (suffixes.get(suffixes.size() - 1) instanceof Slice) {
-      throw mismatch(postfixSpan(postfix), wanted, "string");
+      throw mismatch(at(postfix), wanted, "string");
     }
     if (suffixes.size() != 1) {
-      throw wrong(postfixSpan(postfix), "a method call can only follow a variable");
+      throw wrong(at(postfix), "a method call can only follow a variable");
     }
     return memberOf(postfix.base(), (MemberCall) suffixes.get(0), at(postfix).start(), wanted);
   }
@@ -683,7 +701,7 @@ public final class TypeNeutralReader {
     Span span = new Span(start, at(call).end());
     String name = memberName(call);
     Type type = memberType(name);
-    List<Argument> args = argumentsOf(call.args());
+    List<Object> args = call.args();
     if (type == null) {
       throw wrong(at(call), "unknown method ." + name + "()");
     }
@@ -724,7 +742,7 @@ public final class TypeNeutralReader {
   // ------------------------------------------------------ positions that ask for no type
 
   /** The type of an expression whose position accepts any; null when it has none. */
-  private Type open(Or expression) {
+  private Type open(Object expression) {
     Type type = first(rules.contains(HiddenRule.NUMBER_FIRST)
         ? List.of(Type.NUMBER, Type.BOOLEAN, Type.STRING)
         : List.of(Type.STRING, Type.BOOLEAN, Type.NUMBER), typesOf(expression));
@@ -738,60 +756,58 @@ public final class TypeNeutralReader {
     return null;
   }
 
-  private TinyExpressionP4AST bareComparison(Or expression, List<Type> order) {
-    Comparison comparison = loneComparison(expression);
-    return comparison != null && comparison.op().isPresent()
-        && rules.contains(HiddenRule.BARE_COMPARISON) && comparedAs(comparison, order) != null
-        ? compare(comparison, order) : null;
+  private TinyExpressionP4AST bareComparison(Object expression, List<Type> order) {
+    Parts comparison = loneComparison(expression);
+    return comparison != null && rules.contains(HiddenRule.BARE_COMPARISON)
+        && comparedAs(comparison, order) != null ? compare(comparison, order) : null;
   }
 
-  private ArgumentsExpr arguments(Arguments args) {
-    return put(at(args), new ArgumentsExpr(args.values().stream().map(this::argument).toList()));
-  }
-
-  private static List<Argument> argumentsOf(Optional<Arguments> args) {
-    return args.map(Arguments::values).orElse(List.of());
-  }
-
-  private ArgumentExpressionExpr argument(Argument argument) {
-    Object value;
-    if (argument.thenExpr().isPresent()) {
-      value = put(at(argument), ternary(
-          argument.value(), argument.thenExpr().get(), argument.elseExpr().orElseThrow()));
-    } else {
-      value = bareComparison(argument.value(), List.of(Type.NUMBER, Type.STRING));
-      if (value == null) value = expression(argument.value());
+  private Optional<ArgumentsExpr> arguments(List<Object> args) {
+    if (args.isEmpty()) {
+      return Optional.empty();
     }
-    return put(at(argument), new ArgumentExpressionExpr(value));
+    Span span = new Span(at(items(args.get(0))).start(), at(items(args.get(args.size() - 1))).end());
+    return Optional.of(put(span, new ArgumentsExpr(args.stream().map(this::argument).toList())));
+  }
+
+  private ArgumentExpressionExpr argument(Object argument) {
+    Object value;
+    if (argument instanceof Ternary node) {
+      value = put(at(node), ternary(node.condition(), node.thenExpr(), node.elseExpr()));
+    } else {
+      value = bareComparison(argument, List.of(Type.NUMBER, Type.STRING));
+      if (value == null) value = expression(argument);
+    }
+    return put(at(items(argument)), new ArgumentExpressionExpr(value));
   }
 
   /** An argument whose position asks for a type; a ternary cannot stand there. */
-  private Or plain(Argument argument, Type wanted) {
-    if (argument.thenExpr().isPresent()) {
-      throw mismatch(at(argument), wanted, "a ternary");
+  private Object plain(Object argument, Type wanted) {
+    if (argument instanceof Ternary) {
+      throw mismatch(at(items(argument)), wanted, "a ternary");
     }
-    return argument.value();
+    return argument;
   }
 
-  private StringConcatExpr plainString(Argument argument) {
+  private StringConcatExpr plainString(Object argument) {
     return string(plain(argument, Type.STRING));
   }
 
-  private BinaryExpr plainNumber(Argument argument) {
+  private BinaryExpr plainNumber(Object argument) {
     return number(plain(argument, Type.NUMBER));
   }
 
-  private BranchExpressionExpr branch(Or expression) {
+  private BranchExpressionExpr branch(Object expression) {
     Object value = bareComparison(expression, VALUE_ORDER);
     if (value == null) {
       Type type = open(expression);
       if (type == null) throw noType(expression);
       value = typed(expression, type);
     }
-    return put(at(expression), new BranchExpressionExpr(value));
+    return put(at(items(expression)), new BranchExpressionExpr(value));
   }
 
-  private ExpressionExpr expression(Or expression) {
+  private ExpressionExpr expression(Object expression) {
     Type type = open(expression);
     Object value;
     if (type != null) {
@@ -801,7 +817,7 @@ public final class TypeNeutralReader {
     } else {
       throw noType(expression);
     }
-    return put(at(expression), new ExpressionExpr(value));
+    return put(at(items(expression)), new ExpressionExpr(value));
   }
 
   // --------------------------------------------- declarations, methods, the whole formula
@@ -834,7 +850,7 @@ public final class TypeNeutralReader {
     Optional<MethodParametersExpr> parameters = node.parameters().map(all -> put(at(all),
         new MethodParametersExpr(all.values().stream().map(one -> put(at(one),
             new MethodParameterExpr(one.name(), one.type()))).toList())));
-    Or body = node.expression();
+    Object body = node.expression();
     return put(at(node), switch (Type.named(node.type())) {
       case NUMBER -> new NumberMethodDeclarationExpr(node.name(), parameters, number(body));
       case STRING -> new StringMethodDeclarationExpr(node.name(), parameters, string(body));
@@ -864,31 +880,71 @@ public final class TypeNeutralReader {
 
   // ----------------------------------------------------------------- views of the neutral tree
 
-  /** The comparison an expression consists of, when no |, &amp; or ^ joins it to another. */
-  private static Comparison loneComparison(Or or) {
-    And and = or.left();
-    Xor xor = and.left();
-    return or.op().isEmpty() && and.op().isEmpty() && xor.op().isEmpty() ? xor.left() : null;
+  // An expression is one operand, or an Infix whose items are the operands, the operators between
+  // them (strings) and .in(...) (Membership) in source order. A part of it is a non-empty sublist
+  // that starts with an operand.
+
+  private static List<Object> items(Object expression) {
+    return expression instanceof Infix infix ? infix.items() : List.of(expression);
   }
 
-  /** The operand an addition consists of, when it has no operator. */
-  private static Postfix lonePostfix(Additive additive) {
-    return additive.op().isEmpty() && additive.left().op().isEmpty() ? additive.left().left() : null;
+  /** Items grouped by the operators of one precedence level: first (op rest)*. */
+  private record Parts(List<Object> first, List<String> ops, List<List<Object>> rest) {
+    static Parts of(List<Object> items, Set<String> operators) {
+      if (items.size() == 1) {
+        return new Parts(items, List.of(), List.of());
+      }
+      List<String> ops = new ArrayList<>();
+      List<List<Object>> parts = new ArrayList<>();
+      int start = 0;
+      for (int i = 0; i < items.size(); i++) {
+        if (items.get(i) instanceof String op && operators.contains(op)) {
+          ops.add(op);
+          parts.add(items.subList(start, i));
+          start = i + 1;
+        }
+      }
+      parts.add(items.subList(start, items.size()));
+      return new Parts(parts.get(0), ops, parts.subList(1, parts.size()));
+    }
+  }
+
+  // The precedence levels, weakest first. `.in(...)` stands between the comparisons and `+`.
+  private static final Set<String> OR = Set.of("|");
+  private static final Set<String> AND = Set.of("&");
+  private static final Set<String> XOR = Set.of("^");
+  private static final Set<String> COMPARE = Set.of("==", "!=", "<=", ">=", "<", ">");
+  private static final Set<String> ADD = Set.of("+", "-");
+  private static final Set<String> MULTIPLY = Set.of("*", "/");
+
+  /** The comparison an expression consists of, when no |, &amp; or ^ joins it to another. */
+  private static Parts loneComparison(Object expression) {
+    List<Object> items = items(expression);
+    for (Object item : items) {
+      if (item instanceof String op && (op.equals("|") || op.equals("&") || op.equals("^"))) {
+        return null;
+      }
+    }
+    return Parts.of(items, COMPARE);
+  }
+
+  /** Where {@code .in(...)} stands in a side; -1 when there is none. */
+  private static int membershipAt(List<Object> side) {
+    for (int i = 0; i < side.size(); i++) {
+      if (side.get(i) instanceof Membership) return i;
+    }
+    return -1;
   }
 
   /** The primary an expression consists of, when it has no operator and no suffix; else null. */
-  private static Object bare(Or expression) {
-    Comparison comparison = loneComparison(expression);
-    if (comparison == null || comparison.op().isPresent()
-        || comparison.left().candidates().isPresent()) {
-      return null;
-    }
-    Postfix postfix = lonePostfix(comparison.left().value());
-    return postfix == null || !postfix.suffixes().isEmpty() ? null : postfix.base();
+  private static Object bare(Object expression) {
+    return expression instanceof Infix || expression instanceof Postfix
+        || expression instanceof Ternary ? null : expression;
   }
 
-  private static Object bare(Argument argument) {
-    return argument.thenExpr().isPresent() ? null : bare(argument.value());
+  private Span at(List<Object> items) {
+    return new Span(at((TinyExpressionNeutralAST) items.get(0)).start(),
+        at((TinyExpressionNeutralAST) items.get(items.size() - 1)).end());
   }
 
   private static Type externalType(External node) {
@@ -919,10 +975,7 @@ public final class TypeNeutralReader {
         ? wordSpan(name, name.text()) : at((TinyExpressionNeutralAST) base);
   }
 
-  private Span postfixSpan(Postfix postfix) {
-    List<Object> suffixes = postfix.suffixes();
-    return suffixes.isEmpty() ? primarySpan(postfix.base())
-        : new Span(at(postfix).start(),
-            at((TinyExpressionNeutralAST) suffixes.get(suffixes.size() - 1)).end());
+  private Span operandSpan(Object operand) {
+    return operand instanceof Postfix postfix ? at(postfix) : primarySpan(operand);
   }
 }

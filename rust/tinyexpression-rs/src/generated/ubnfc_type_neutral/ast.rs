@@ -15,13 +15,8 @@ g_TinyExpressionNeutralAST_2e_AnnotationParameter(g_TinyExpressionNeutralAST_2e_
 g_TinyExpressionNeutralAST_2e_MethodDeclaration(g_TinyExpressionNeutralAST_2e_MethodDeclaration),
 g_TinyExpressionNeutralAST_2e_MethodParameters(g_TinyExpressionNeutralAST_2e_MethodParameters),
 g_TinyExpressionNeutralAST_2e_MethodParameter(g_TinyExpressionNeutralAST_2e_MethodParameter),
-g_TinyExpressionNeutralAST_2e_Or(g_TinyExpressionNeutralAST_2e_Or),
-g_TinyExpressionNeutralAST_2e_And(g_TinyExpressionNeutralAST_2e_And),
-g_TinyExpressionNeutralAST_2e_Xor(g_TinyExpressionNeutralAST_2e_Xor),
-g_TinyExpressionNeutralAST_2e_Comparison(g_TinyExpressionNeutralAST_2e_Comparison),
+g_TinyExpressionNeutralAST_2e_Infix(g_TinyExpressionNeutralAST_2e_Infix),
 g_TinyExpressionNeutralAST_2e_Membership(g_TinyExpressionNeutralAST_2e_Membership),
-g_TinyExpressionNeutralAST_2e_Additive(g_TinyExpressionNeutralAST_2e_Additive),
-g_TinyExpressionNeutralAST_2e_Multiplicative(g_TinyExpressionNeutralAST_2e_Multiplicative),
 g_TinyExpressionNeutralAST_2e_Postfix(g_TinyExpressionNeutralAST_2e_Postfix),
 g_TinyExpressionNeutralAST_2e_Slice(g_TinyExpressionNeutralAST_2e_Slice),
 g_TinyExpressionNeutralAST_2e_MemberCall(g_TinyExpressionNeutralAST_2e_MemberCall),
@@ -34,13 +29,11 @@ g_TinyExpressionNeutralAST_2e_If(g_TinyExpressionNeutralAST_2e_If),
 g_TinyExpressionNeutralAST_2e_Match(g_TinyExpressionNeutralAST_2e_Match),
 g_TinyExpressionNeutralAST_2e_Case(g_TinyExpressionNeutralAST_2e_Case),
 g_TinyExpressionNeutralAST_2e_Default(g_TinyExpressionNeutralAST_2e_Default),
-g_TinyExpressionNeutralAST_2e_CaseValue(g_TinyExpressionNeutralAST_2e_CaseValue),
 g_TinyExpressionNeutralAST_2e_Function(g_TinyExpressionNeutralAST_2e_Function),
 g_TinyExpressionNeutralAST_2e_Name(g_TinyExpressionNeutralAST_2e_Name),
 g_TinyExpressionNeutralAST_2e_External(g_TinyExpressionNeutralAST_2e_External),
 g_TinyExpressionNeutralAST_2e_Call(g_TinyExpressionNeutralAST_2e_Call),
-g_TinyExpressionNeutralAST_2e_Arguments(g_TinyExpressionNeutralAST_2e_Arguments),
-g_TinyExpressionNeutralAST_2e_Argument(g_TinyExpressionNeutralAST_2e_Argument),
+g_TinyExpressionNeutralAST_2e_Ternary(g_TinyExpressionNeutralAST_2e_Ternary),
 }
 pub type g_TinyExpressionNeutralAST = Ast;
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Formula { pub span:Span, pub node_id:usize,
@@ -97,39 +90,11 @@ pub g_values: Vec<Ast>,
 pub g_name: String,
 pub g_type: Option<String>,
 }
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Or { pub span:Span, pub node_id:usize,
-pub g_left: Box<Ast>,
-pub g_op: Vec<String>,
-pub g_right: Vec<Ast>,
-}
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_And { pub span:Span, pub node_id:usize,
-pub g_left: Box<Ast>,
-pub g_op: Vec<String>,
-pub g_right: Vec<Ast>,
-}
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Xor { pub span:Span, pub node_id:usize,
-pub g_left: Box<Ast>,
-pub g_op: Vec<String>,
-pub g_right: Vec<Ast>,
-}
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Comparison { pub span:Span, pub node_id:usize,
-pub g_left: Box<Ast>,
-pub g_op: Option<String>,
-pub g_right: Option<Box<Ast>>,
+#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Infix { pub span:Span, pub node_id:usize,
+pub g_items: Vec<Ast>,
 }
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Membership { pub span:Span, pub node_id:usize,
-pub g_value: Box<Ast>,
-pub g_candidates: Option<Box<Ast>>,
-}
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Additive { pub span:Span, pub node_id:usize,
-pub g_left: Box<Ast>,
-pub g_op: Vec<String>,
-pub g_right: Vec<Ast>,
-}
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Multiplicative { pub span:Span, pub node_id:usize,
-pub g_left: Box<Ast>,
-pub g_op: Vec<String>,
-pub g_right: Vec<Ast>,
+pub g_candidates: Vec<Ast>,
 }
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Postfix { pub span:Span, pub node_id:usize,
 pub g_base: Box<Ast>,
@@ -142,7 +107,7 @@ pub g_step: Option<Box<Ast>>,
 }
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_MemberCall { pub span:Span, pub node_id:usize,
 pub g_name: String,
-pub g_args: Option<Box<Ast>>,
+pub g_args: Vec<Ast>,
 }
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Numeral { pub span:Span, pub node_id:usize,
 pub g_text: String,
@@ -178,12 +143,9 @@ pub g_value: Box<Ast>,
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Default { pub span:Span, pub node_id:usize,
 pub g_value: Box<Ast>,
 }
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_CaseValue { pub span:Span, pub node_id:usize,
-pub g_value: Box<Ast>,
-}
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Function { pub span:Span, pub node_id:usize,
 pub g_name: String,
-pub g_args: Option<Box<Ast>>,
+pub g_args: Vec<Ast>,
 }
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Name { pub span:Span, pub node_id:usize,
 pub g_text: String,
@@ -192,19 +154,16 @@ pub g_text: String,
 pub g_type: Option<String>,
 pub g_className: Option<Box<Ast>>,
 pub g_name: String,
-pub g_args: Option<Box<Ast>>,
+pub g_args: Vec<Ast>,
 }
 #[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Call { pub span:Span, pub node_id:usize,
 pub g_name: String,
-pub g_args: Option<Box<Ast>>,
+pub g_args: Vec<Ast>,
 }
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Arguments { pub span:Span, pub node_id:usize,
-pub g_values: Vec<Ast>,
-}
-#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Argument { pub span:Span, pub node_id:usize,
-pub g_value: Box<Ast>,
-pub g_thenExpr: Option<Box<Ast>>,
-pub g_elseExpr: Option<Box<Ast>>,
+#[derive(Clone,Debug,PartialEq)] pub struct g_TinyExpressionNeutralAST_2e_Ternary { pub span:Span, pub node_id:usize,
+pub g_condition: Box<Ast>,
+pub g_thenExpr: Box<Ast>,
+pub g_elseExpr: Box<Ast>,
 }
 impl Ast { pub fn span(&self)->Option<Span> { match self {Self::Text(_)|Self::Null=>None,
 Self::g_TinyExpressionNeutralAST_2e_Formula(node)=>Some(node.span),
@@ -219,13 +178,8 @@ Self::g_TinyExpressionNeutralAST_2e_AnnotationParameter(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_MethodDeclaration(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_MethodParameters(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_MethodParameter(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Or(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_And(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Xor(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Comparison(node)=>Some(node.span),
+Self::g_TinyExpressionNeutralAST_2e_Infix(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Membership(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Additive(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Multiplicative(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Postfix(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Slice(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_MemberCall(node)=>Some(node.span),
@@ -238,13 +192,11 @@ Self::g_TinyExpressionNeutralAST_2e_If(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Match(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Case(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Default(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_CaseValue(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Function(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Name(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_External(node)=>Some(node.span),
 Self::g_TinyExpressionNeutralAST_2e_Call(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Arguments(node)=>Some(node.span),
-Self::g_TinyExpressionNeutralAST_2e_Argument(node)=>Some(node.span),
+Self::g_TinyExpressionNeutralAST_2e_Ternary(node)=>Some(node.span),
 }}
 pub fn type_name(&self)->&'static str { match self {Self::Text(_)=>"text",Self::Null=>"null",
 Self::g_TinyExpressionNeutralAST_2e_Formula(_)=>"Formula",
@@ -259,13 +211,8 @@ Self::g_TinyExpressionNeutralAST_2e_AnnotationParameter(_)=>"AnnotationParameter
 Self::g_TinyExpressionNeutralAST_2e_MethodDeclaration(_)=>"MethodDeclaration",
 Self::g_TinyExpressionNeutralAST_2e_MethodParameters(_)=>"MethodParameters",
 Self::g_TinyExpressionNeutralAST_2e_MethodParameter(_)=>"MethodParameter",
-Self::g_TinyExpressionNeutralAST_2e_Or(_)=>"Or",
-Self::g_TinyExpressionNeutralAST_2e_And(_)=>"And",
-Self::g_TinyExpressionNeutralAST_2e_Xor(_)=>"Xor",
-Self::g_TinyExpressionNeutralAST_2e_Comparison(_)=>"Comparison",
+Self::g_TinyExpressionNeutralAST_2e_Infix(_)=>"Infix",
 Self::g_TinyExpressionNeutralAST_2e_Membership(_)=>"Membership",
-Self::g_TinyExpressionNeutralAST_2e_Additive(_)=>"Additive",
-Self::g_TinyExpressionNeutralAST_2e_Multiplicative(_)=>"Multiplicative",
 Self::g_TinyExpressionNeutralAST_2e_Postfix(_)=>"Postfix",
 Self::g_TinyExpressionNeutralAST_2e_Slice(_)=>"Slice",
 Self::g_TinyExpressionNeutralAST_2e_MemberCall(_)=>"MemberCall",
@@ -278,13 +225,11 @@ Self::g_TinyExpressionNeutralAST_2e_If(_)=>"If",
 Self::g_TinyExpressionNeutralAST_2e_Match(_)=>"Match",
 Self::g_TinyExpressionNeutralAST_2e_Case(_)=>"Case",
 Self::g_TinyExpressionNeutralAST_2e_Default(_)=>"Default",
-Self::g_TinyExpressionNeutralAST_2e_CaseValue(_)=>"CaseValue",
 Self::g_TinyExpressionNeutralAST_2e_Function(_)=>"Function",
 Self::g_TinyExpressionNeutralAST_2e_Name(_)=>"Name",
 Self::g_TinyExpressionNeutralAST_2e_External(_)=>"External",
 Self::g_TinyExpressionNeutralAST_2e_Call(_)=>"Call",
-Self::g_TinyExpressionNeutralAST_2e_Arguments(_)=>"Arguments",
-Self::g_TinyExpressionNeutralAST_2e_Argument(_)=>"Argument",
+Self::g_TinyExpressionNeutralAST_2e_Ternary(_)=>"Ternary",
 }}
 pub fn type_id(&self)->&'static str {match self {Self::Text(_)=>"text",Self::Null=>"null",
 Self::g_TinyExpressionNeutralAST_2e_Formula(_)=>"TinyExpressionNeutralAST.Formula",
@@ -299,13 +244,8 @@ Self::g_TinyExpressionNeutralAST_2e_AnnotationParameter(_)=>"TinyExpressionNeutr
 Self::g_TinyExpressionNeutralAST_2e_MethodDeclaration(_)=>"TinyExpressionNeutralAST.MethodDeclaration",
 Self::g_TinyExpressionNeutralAST_2e_MethodParameters(_)=>"TinyExpressionNeutralAST.MethodParameters",
 Self::g_TinyExpressionNeutralAST_2e_MethodParameter(_)=>"TinyExpressionNeutralAST.MethodParameter",
-Self::g_TinyExpressionNeutralAST_2e_Or(_)=>"TinyExpressionNeutralAST.Or",
-Self::g_TinyExpressionNeutralAST_2e_And(_)=>"TinyExpressionNeutralAST.And",
-Self::g_TinyExpressionNeutralAST_2e_Xor(_)=>"TinyExpressionNeutralAST.Xor",
-Self::g_TinyExpressionNeutralAST_2e_Comparison(_)=>"TinyExpressionNeutralAST.Comparison",
+Self::g_TinyExpressionNeutralAST_2e_Infix(_)=>"TinyExpressionNeutralAST.Infix",
 Self::g_TinyExpressionNeutralAST_2e_Membership(_)=>"TinyExpressionNeutralAST.Membership",
-Self::g_TinyExpressionNeutralAST_2e_Additive(_)=>"TinyExpressionNeutralAST.Additive",
-Self::g_TinyExpressionNeutralAST_2e_Multiplicative(_)=>"TinyExpressionNeutralAST.Multiplicative",
 Self::g_TinyExpressionNeutralAST_2e_Postfix(_)=>"TinyExpressionNeutralAST.Postfix",
 Self::g_TinyExpressionNeutralAST_2e_Slice(_)=>"TinyExpressionNeutralAST.Slice",
 Self::g_TinyExpressionNeutralAST_2e_MemberCall(_)=>"TinyExpressionNeutralAST.MemberCall",
@@ -318,13 +258,11 @@ Self::g_TinyExpressionNeutralAST_2e_If(_)=>"TinyExpressionNeutralAST.If",
 Self::g_TinyExpressionNeutralAST_2e_Match(_)=>"TinyExpressionNeutralAST.Match",
 Self::g_TinyExpressionNeutralAST_2e_Case(_)=>"TinyExpressionNeutralAST.Case",
 Self::g_TinyExpressionNeutralAST_2e_Default(_)=>"TinyExpressionNeutralAST.Default",
-Self::g_TinyExpressionNeutralAST_2e_CaseValue(_)=>"TinyExpressionNeutralAST.CaseValue",
 Self::g_TinyExpressionNeutralAST_2e_Function(_)=>"TinyExpressionNeutralAST.Function",
 Self::g_TinyExpressionNeutralAST_2e_Name(_)=>"TinyExpressionNeutralAST.Name",
 Self::g_TinyExpressionNeutralAST_2e_External(_)=>"TinyExpressionNeutralAST.External",
 Self::g_TinyExpressionNeutralAST_2e_Call(_)=>"TinyExpressionNeutralAST.Call",
-Self::g_TinyExpressionNeutralAST_2e_Arguments(_)=>"TinyExpressionNeutralAST.Arguments",
-Self::g_TinyExpressionNeutralAST_2e_Argument(_)=>"TinyExpressionNeutralAST.Argument",
+Self::g_TinyExpressionNeutralAST_2e_Ternary(_)=>"TinyExpressionNeutralAST.Ternary",
 }}
 #[cfg(feature="json")] pub fn canonical_value(&self)->serde_json::Value { match self { Self::Text(value)=>serde_json::Value::String(value.clone()),Self::Null=>serde_json::Value::Null,
 Self::g_TinyExpressionNeutralAST_2e_Formula(node)=>serde_json::json!({"fields":{
@@ -381,40 +319,12 @@ Self::g_TinyExpressionNeutralAST_2e_MethodParameter(node)=>serde_json::json!({"f
 "name":node.g_name,
 "type":node.g_type,
 },"span":node.span,"type":"MethodParameter"}),
-Self::g_TinyExpressionNeutralAST_2e_Or(node)=>serde_json::json!({"fields":{
-"left":node.g_left.canonical_value(),
-"op":node.g_op,
-"right":node.g_right.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
-},"span":node.span,"type":"Or"}),
-Self::g_TinyExpressionNeutralAST_2e_And(node)=>serde_json::json!({"fields":{
-"left":node.g_left.canonical_value(),
-"op":node.g_op,
-"right":node.g_right.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
-},"span":node.span,"type":"And"}),
-Self::g_TinyExpressionNeutralAST_2e_Xor(node)=>serde_json::json!({"fields":{
-"left":node.g_left.canonical_value(),
-"op":node.g_op,
-"right":node.g_right.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
-},"span":node.span,"type":"Xor"}),
-Self::g_TinyExpressionNeutralAST_2e_Comparison(node)=>serde_json::json!({"fields":{
-"left":node.g_left.canonical_value(),
-"op":node.g_op,
-"right":node.g_right.as_ref().map(|v|v.canonical_value()),
-},"span":node.span,"type":"Comparison"}),
+Self::g_TinyExpressionNeutralAST_2e_Infix(node)=>serde_json::json!({"fields":{
+"items":node.g_items.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
+},"span":node.span,"type":"Infix"}),
 Self::g_TinyExpressionNeutralAST_2e_Membership(node)=>serde_json::json!({"fields":{
-"candidates":node.g_candidates.as_ref().map(|v|v.canonical_value()),
-"value":node.g_value.canonical_value(),
+"candidates":node.g_candidates.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
 },"span":node.span,"type":"Membership"}),
-Self::g_TinyExpressionNeutralAST_2e_Additive(node)=>serde_json::json!({"fields":{
-"left":node.g_left.canonical_value(),
-"op":node.g_op,
-"right":node.g_right.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
-},"span":node.span,"type":"Additive"}),
-Self::g_TinyExpressionNeutralAST_2e_Multiplicative(node)=>serde_json::json!({"fields":{
-"left":node.g_left.canonical_value(),
-"op":node.g_op,
-"right":node.g_right.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
-},"span":node.span,"type":"Multiplicative"}),
 Self::g_TinyExpressionNeutralAST_2e_Postfix(node)=>serde_json::json!({"fields":{
 "base":node.g_base.canonical_value(),
 "suffixes":node.g_suffixes.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
@@ -425,7 +335,7 @@ Self::g_TinyExpressionNeutralAST_2e_Slice(node)=>serde_json::json!({"fields":{
 "step":node.g_step.as_ref().map(|v|v.canonical_value()),
 },"span":node.span,"type":"Slice"}),
 Self::g_TinyExpressionNeutralAST_2e_MemberCall(node)=>serde_json::json!({"fields":{
-"args":node.g_args.as_ref().map(|v|v.canonical_value()),
+"args":node.g_args.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
 "name":node.g_name,
 },"span":node.span,"type":"MemberCall"}),
 Self::g_TinyExpressionNeutralAST_2e_Numeral(node)=>serde_json::json!({"fields":{
@@ -462,34 +372,28 @@ Self::g_TinyExpressionNeutralAST_2e_Case(node)=>serde_json::json!({"fields":{
 Self::g_TinyExpressionNeutralAST_2e_Default(node)=>serde_json::json!({"fields":{
 "value":node.g_value.canonical_value(),
 },"span":node.span,"type":"Default"}),
-Self::g_TinyExpressionNeutralAST_2e_CaseValue(node)=>serde_json::json!({"fields":{
-"value":node.g_value.canonical_value(),
-},"span":node.span,"type":"CaseValue"}),
 Self::g_TinyExpressionNeutralAST_2e_Function(node)=>serde_json::json!({"fields":{
-"args":node.g_args.as_ref().map(|v|v.canonical_value()),
+"args":node.g_args.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
 "name":node.g_name,
 },"span":node.span,"type":"Function"}),
 Self::g_TinyExpressionNeutralAST_2e_Name(node)=>serde_json::json!({"fields":{
 "text":node.g_text,
 },"span":node.span,"type":"Name"}),
 Self::g_TinyExpressionNeutralAST_2e_External(node)=>serde_json::json!({"fields":{
-"args":node.g_args.as_ref().map(|v|v.canonical_value()),
+"args":node.g_args.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
 "className":node.g_className.as_ref().map(|v|v.canonical_value()),
 "name":node.g_name,
 "type":node.g_type,
 },"span":node.span,"type":"External"}),
 Self::g_TinyExpressionNeutralAST_2e_Call(node)=>serde_json::json!({"fields":{
-"args":node.g_args.as_ref().map(|v|v.canonical_value()),
+"args":node.g_args.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
 "name":node.g_name,
 },"span":node.span,"type":"Call"}),
-Self::g_TinyExpressionNeutralAST_2e_Arguments(node)=>serde_json::json!({"fields":{
-"values":node.g_values.iter().map(Ast::canonical_value).collect::<Vec<_>>(),
-},"span":node.span,"type":"Arguments"}),
-Self::g_TinyExpressionNeutralAST_2e_Argument(node)=>serde_json::json!({"fields":{
-"elseExpr":node.g_elseExpr.as_ref().map(|v|v.canonical_value()),
-"thenExpr":node.g_thenExpr.as_ref().map(|v|v.canonical_value()),
-"value":node.g_value.canonical_value(),
-},"span":node.span,"type":"Argument"}),
+Self::g_TinyExpressionNeutralAST_2e_Ternary(node)=>serde_json::json!({"fields":{
+"condition":node.g_condition.canonical_value(),
+"elseExpr":node.g_elseExpr.canonical_value(),
+"thenExpr":node.g_thenExpr.canonical_value(),
+},"span":node.span,"type":"Ternary"}),
 }}
 #[cfg(feature="json")] pub fn canonical_json(&self)->String {serde_json::to_string(&self.canonical_value()).expect("finite canonical AST")}
 }
@@ -1078,35 +982,28 @@ pub const K_g_TinyExpressionNeutralAST_2e_AnnotationParameter: u16 = 10;
 pub const K_g_TinyExpressionNeutralAST_2e_MethodDeclaration: u16 = 11;
 pub const K_g_TinyExpressionNeutralAST_2e_MethodParameters: u16 = 12;
 pub const K_g_TinyExpressionNeutralAST_2e_MethodParameter: u16 = 13;
-pub const K_g_TinyExpressionNeutralAST_2e_Or: u16 = 14;
-pub const K_g_TinyExpressionNeutralAST_2e_And: u16 = 15;
-pub const K_g_TinyExpressionNeutralAST_2e_Xor: u16 = 16;
-pub const K_g_TinyExpressionNeutralAST_2e_Comparison: u16 = 17;
-pub const K_g_TinyExpressionNeutralAST_2e_Membership: u16 = 18;
-pub const K_g_TinyExpressionNeutralAST_2e_Additive: u16 = 19;
-pub const K_g_TinyExpressionNeutralAST_2e_Multiplicative: u16 = 20;
-pub const K_g_TinyExpressionNeutralAST_2e_Postfix: u16 = 21;
-pub const K_g_TinyExpressionNeutralAST_2e_Slice: u16 = 22;
-pub const K_g_TinyExpressionNeutralAST_2e_MemberCall: u16 = 23;
-pub const K_g_TinyExpressionNeutralAST_2e_Numeral: u16 = 24;
-pub const K_g_TinyExpressionNeutralAST_2e_Text: u16 = 25;
-pub const K_g_TinyExpressionNeutralAST_2e_Variable: u16 = 26;
-pub const K_g_TinyExpressionNeutralAST_2e_Cast: u16 = 27;
-pub const K_g_TinyExpressionNeutralAST_2e_Paren: u16 = 28;
-pub const K_g_TinyExpressionNeutralAST_2e_If: u16 = 29;
-pub const K_g_TinyExpressionNeutralAST_2e_Match: u16 = 30;
-pub const K_g_TinyExpressionNeutralAST_2e_Case: u16 = 31;
-pub const K_g_TinyExpressionNeutralAST_2e_Default: u16 = 32;
-pub const K_g_TinyExpressionNeutralAST_2e_CaseValue: u16 = 33;
-pub const K_g_TinyExpressionNeutralAST_2e_Function: u16 = 34;
-pub const K_g_TinyExpressionNeutralAST_2e_Name: u16 = 35;
-pub const K_g_TinyExpressionNeutralAST_2e_External: u16 = 36;
-pub const K_g_TinyExpressionNeutralAST_2e_Call: u16 = 37;
-pub const K_g_TinyExpressionNeutralAST_2e_Arguments: u16 = 38;
-pub const K_g_TinyExpressionNeutralAST_2e_Argument: u16 = 39;
-pub(crate) const TYPE_IDS: &[&str] = &["text","null","TinyExpressionNeutralAST.Formula","TinyExpressionNeutralAST.CodeBlock","TinyExpressionNeutralAST.Import","TinyExpressionNeutralAST.QualifiedName","TinyExpressionNeutralAST.TypeRef","TinyExpressionNeutralAST.VariableDeclaration","TinyExpressionNeutralAST.OnlyIfAbsent","TinyExpressionNeutralAST.Annotation","TinyExpressionNeutralAST.AnnotationParameter","TinyExpressionNeutralAST.MethodDeclaration","TinyExpressionNeutralAST.MethodParameters","TinyExpressionNeutralAST.MethodParameter","TinyExpressionNeutralAST.Or","TinyExpressionNeutralAST.And","TinyExpressionNeutralAST.Xor","TinyExpressionNeutralAST.Comparison","TinyExpressionNeutralAST.Membership","TinyExpressionNeutralAST.Additive","TinyExpressionNeutralAST.Multiplicative","TinyExpressionNeutralAST.Postfix","TinyExpressionNeutralAST.Slice","TinyExpressionNeutralAST.MemberCall","TinyExpressionNeutralAST.Numeral","TinyExpressionNeutralAST.Text","TinyExpressionNeutralAST.Variable","TinyExpressionNeutralAST.Cast","TinyExpressionNeutralAST.Paren","TinyExpressionNeutralAST.If","TinyExpressionNeutralAST.Match","TinyExpressionNeutralAST.Case","TinyExpressionNeutralAST.Default","TinyExpressionNeutralAST.CaseValue","TinyExpressionNeutralAST.Function","TinyExpressionNeutralAST.Name","TinyExpressionNeutralAST.External","TinyExpressionNeutralAST.Call","TinyExpressionNeutralAST.Arguments","TinyExpressionNeutralAST.Argument"];
-pub(crate) const TYPE_NAMES: &[&str] = &["text","null","Formula","CodeBlock","Import","QualifiedName","TypeRef","VariableDeclaration","OnlyIfAbsent","Annotation","AnnotationParameter","MethodDeclaration","MethodParameters","MethodParameter","Or","And","Xor","Comparison","Membership","Additive","Multiplicative","Postfix","Slice","MemberCall","Numeral","Text","Variable","Cast","Paren","If","Match","Case","Default","CaseValue","Function","Name","External","Call","Arguments","Argument"];
-pub(crate) const RULE_IDS: &[&str] = &["TinyExpressionNeutral::Formula", "TinyExpressionNeutral::CodeBlock", "TinyExpressionNeutral::ImportDeclaration", "TinyExpressionNeutral::ClassName", "TinyExpressionNeutral::TypeRef", "TinyExpressionNeutral::VariableDeclaration", "TinyExpressionNeutral::Description", "TinyExpressionNeutral::OnlyIfAbsent", "TinyExpressionNeutral::Annotation", "TinyExpressionNeutral::AnnotationParameter", "TinyExpressionNeutral::MethodDeclaration", "TinyExpressionNeutral::MethodParameters", "TinyExpressionNeutral::MethodParameter", "TinyExpressionNeutral::Expression", "TinyExpressionNeutral::And", "TinyExpressionNeutral::Xor", "TinyExpressionNeutral::Comparison", "TinyExpressionNeutral::CompareOp", "TinyExpressionNeutral::Membership", "TinyExpressionNeutral::Additive", "TinyExpressionNeutral::AddOp", "TinyExpressionNeutral::Multiplicative", "TinyExpressionNeutral::MulOp", "TinyExpressionNeutral::Postfix", "TinyExpressionNeutral::Suffix", "TinyExpressionNeutral::Slice", "TinyExpressionNeutral::MemberCall", "TinyExpressionNeutral::Primary", "TinyExpressionNeutral::Numeral", "TinyExpressionNeutral::Text", "TinyExpressionNeutral::Variable", "TinyExpressionNeutral::Cast", "TinyExpressionNeutral::Paren", "TinyExpressionNeutral::If", "TinyExpressionNeutral::Match", "TinyExpressionNeutral::Case", "TinyExpressionNeutral::Default", "TinyExpressionNeutral::CaseValue", "TinyExpressionNeutral::Function", "TinyExpressionNeutral::Name", "TinyExpressionNeutral::External", "TinyExpressionNeutral::CalleeClassName", "TinyExpressionNeutral::Call", "TinyExpressionNeutral::Arguments", "TinyExpressionNeutral::Argument"];
+pub const K_g_TinyExpressionNeutralAST_2e_Infix: u16 = 14;
+pub const K_g_TinyExpressionNeutralAST_2e_Membership: u16 = 15;
+pub const K_g_TinyExpressionNeutralAST_2e_Postfix: u16 = 16;
+pub const K_g_TinyExpressionNeutralAST_2e_Slice: u16 = 17;
+pub const K_g_TinyExpressionNeutralAST_2e_MemberCall: u16 = 18;
+pub const K_g_TinyExpressionNeutralAST_2e_Numeral: u16 = 19;
+pub const K_g_TinyExpressionNeutralAST_2e_Text: u16 = 20;
+pub const K_g_TinyExpressionNeutralAST_2e_Variable: u16 = 21;
+pub const K_g_TinyExpressionNeutralAST_2e_Cast: u16 = 22;
+pub const K_g_TinyExpressionNeutralAST_2e_Paren: u16 = 23;
+pub const K_g_TinyExpressionNeutralAST_2e_If: u16 = 24;
+pub const K_g_TinyExpressionNeutralAST_2e_Match: u16 = 25;
+pub const K_g_TinyExpressionNeutralAST_2e_Case: u16 = 26;
+pub const K_g_TinyExpressionNeutralAST_2e_Default: u16 = 27;
+pub const K_g_TinyExpressionNeutralAST_2e_Function: u16 = 28;
+pub const K_g_TinyExpressionNeutralAST_2e_Name: u16 = 29;
+pub const K_g_TinyExpressionNeutralAST_2e_External: u16 = 30;
+pub const K_g_TinyExpressionNeutralAST_2e_Call: u16 = 31;
+pub const K_g_TinyExpressionNeutralAST_2e_Ternary: u16 = 32;
+pub(crate) const TYPE_IDS: &[&str] = &["text","null","TinyExpressionNeutralAST.Formula","TinyExpressionNeutralAST.CodeBlock","TinyExpressionNeutralAST.Import","TinyExpressionNeutralAST.QualifiedName","TinyExpressionNeutralAST.TypeRef","TinyExpressionNeutralAST.VariableDeclaration","TinyExpressionNeutralAST.OnlyIfAbsent","TinyExpressionNeutralAST.Annotation","TinyExpressionNeutralAST.AnnotationParameter","TinyExpressionNeutralAST.MethodDeclaration","TinyExpressionNeutralAST.MethodParameters","TinyExpressionNeutralAST.MethodParameter","TinyExpressionNeutralAST.Infix","TinyExpressionNeutralAST.Membership","TinyExpressionNeutralAST.Postfix","TinyExpressionNeutralAST.Slice","TinyExpressionNeutralAST.MemberCall","TinyExpressionNeutralAST.Numeral","TinyExpressionNeutralAST.Text","TinyExpressionNeutralAST.Variable","TinyExpressionNeutralAST.Cast","TinyExpressionNeutralAST.Paren","TinyExpressionNeutralAST.If","TinyExpressionNeutralAST.Match","TinyExpressionNeutralAST.Case","TinyExpressionNeutralAST.Default","TinyExpressionNeutralAST.Function","TinyExpressionNeutralAST.Name","TinyExpressionNeutralAST.External","TinyExpressionNeutralAST.Call","TinyExpressionNeutralAST.Ternary"];
+pub(crate) const TYPE_NAMES: &[&str] = &["text","null","Formula","CodeBlock","Import","QualifiedName","TypeRef","VariableDeclaration","OnlyIfAbsent","Annotation","AnnotationParameter","MethodDeclaration","MethodParameters","MethodParameter","Infix","Membership","Postfix","Slice","MemberCall","Numeral","Text","Variable","Cast","Paren","If","Match","Case","Default","Function","Name","External","Call","Ternary"];
+pub(crate) const RULE_IDS: &[&str] = &["TinyExpressionNeutral::Formula", "TinyExpressionNeutral::CodeBlock", "TinyExpressionNeutral::ImportDeclaration", "TinyExpressionNeutral::ClassName", "TinyExpressionNeutral::TypeRef", "TinyExpressionNeutral::VariableDeclaration", "TinyExpressionNeutral::Description", "TinyExpressionNeutral::OnlyIfAbsent", "TinyExpressionNeutral::Annotation", "TinyExpressionNeutral::AnnotationParameter", "TinyExpressionNeutral::MethodDeclaration", "TinyExpressionNeutral::MethodParameters", "TinyExpressionNeutral::MethodParameter", "TinyExpressionNeutral::Expression", "TinyExpressionNeutral::Infix", "TinyExpressionNeutral::InfixOp", "TinyExpressionNeutral::Membership", "TinyExpressionNeutral::Operand", "TinyExpressionNeutral::Postfix", "TinyExpressionNeutral::Suffix", "TinyExpressionNeutral::Slice", "TinyExpressionNeutral::MemberCall", "TinyExpressionNeutral::Primary", "TinyExpressionNeutral::Numeral", "TinyExpressionNeutral::Text", "TinyExpressionNeutral::Variable", "TinyExpressionNeutral::Cast", "TinyExpressionNeutral::Paren", "TinyExpressionNeutral::If", "TinyExpressionNeutral::Match", "TinyExpressionNeutral::Case", "TinyExpressionNeutral::Default", "TinyExpressionNeutral::Function", "TinyExpressionNeutral::Name", "TinyExpressionNeutral::External", "TinyExpressionNeutral::CalleeClassName", "TinyExpressionNeutral::Call", "TinyExpressionNeutral::Ternary"];
 /// `super::Ast` と同じ形の、木への参照。
 #[derive(Clone, Copy, Debug)]
 pub enum Node<'t> { Text(&'t str), Null,
@@ -1122,13 +1019,8 @@ g_TinyExpressionNeutralAST_2e_AnnotationParameter(g_TinyExpressionNeutralAST_2e_
 g_TinyExpressionNeutralAST_2e_MethodDeclaration(g_TinyExpressionNeutralAST_2e_MethodDeclaration<'t>),
 g_TinyExpressionNeutralAST_2e_MethodParameters(g_TinyExpressionNeutralAST_2e_MethodParameters<'t>),
 g_TinyExpressionNeutralAST_2e_MethodParameter(g_TinyExpressionNeutralAST_2e_MethodParameter<'t>),
-g_TinyExpressionNeutralAST_2e_Or(g_TinyExpressionNeutralAST_2e_Or<'t>),
-g_TinyExpressionNeutralAST_2e_And(g_TinyExpressionNeutralAST_2e_And<'t>),
-g_TinyExpressionNeutralAST_2e_Xor(g_TinyExpressionNeutralAST_2e_Xor<'t>),
-g_TinyExpressionNeutralAST_2e_Comparison(g_TinyExpressionNeutralAST_2e_Comparison<'t>),
+g_TinyExpressionNeutralAST_2e_Infix(g_TinyExpressionNeutralAST_2e_Infix<'t>),
 g_TinyExpressionNeutralAST_2e_Membership(g_TinyExpressionNeutralAST_2e_Membership<'t>),
-g_TinyExpressionNeutralAST_2e_Additive(g_TinyExpressionNeutralAST_2e_Additive<'t>),
-g_TinyExpressionNeutralAST_2e_Multiplicative(g_TinyExpressionNeutralAST_2e_Multiplicative<'t>),
 g_TinyExpressionNeutralAST_2e_Postfix(g_TinyExpressionNeutralAST_2e_Postfix<'t>),
 g_TinyExpressionNeutralAST_2e_Slice(g_TinyExpressionNeutralAST_2e_Slice<'t>),
 g_TinyExpressionNeutralAST_2e_MemberCall(g_TinyExpressionNeutralAST_2e_MemberCall<'t>),
@@ -1141,13 +1033,11 @@ g_TinyExpressionNeutralAST_2e_If(g_TinyExpressionNeutralAST_2e_If<'t>),
 g_TinyExpressionNeutralAST_2e_Match(g_TinyExpressionNeutralAST_2e_Match<'t>),
 g_TinyExpressionNeutralAST_2e_Case(g_TinyExpressionNeutralAST_2e_Case<'t>),
 g_TinyExpressionNeutralAST_2e_Default(g_TinyExpressionNeutralAST_2e_Default<'t>),
-g_TinyExpressionNeutralAST_2e_CaseValue(g_TinyExpressionNeutralAST_2e_CaseValue<'t>),
 g_TinyExpressionNeutralAST_2e_Function(g_TinyExpressionNeutralAST_2e_Function<'t>),
 g_TinyExpressionNeutralAST_2e_Name(g_TinyExpressionNeutralAST_2e_Name<'t>),
 g_TinyExpressionNeutralAST_2e_External(g_TinyExpressionNeutralAST_2e_External<'t>),
 g_TinyExpressionNeutralAST_2e_Call(g_TinyExpressionNeutralAST_2e_Call<'t>),
-g_TinyExpressionNeutralAST_2e_Arguments(g_TinyExpressionNeutralAST_2e_Arguments<'t>),
-g_TinyExpressionNeutralAST_2e_Argument(g_TinyExpressionNeutralAST_2e_Argument<'t>),
+g_TinyExpressionNeutralAST_2e_Ternary(g_TinyExpressionNeutralAST_2e_Ternary<'t>),
 }
 impl<'t> NodeRef<'t> {
 /// 型ごとの参照へ分ける。
@@ -1164,13 +1054,8 @@ K_g_TinyExpressionNeutralAST_2e_AnnotationParameter => Node::g_TinyExpressionNeu
 K_g_TinyExpressionNeutralAST_2e_MethodDeclaration => Node::g_TinyExpressionNeutralAST_2e_MethodDeclaration(g_TinyExpressionNeutralAST_2e_MethodDeclaration { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_MethodParameters => Node::g_TinyExpressionNeutralAST_2e_MethodParameters(g_TinyExpressionNeutralAST_2e_MethodParameters { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_MethodParameter => Node::g_TinyExpressionNeutralAST_2e_MethodParameter(g_TinyExpressionNeutralAST_2e_MethodParameter { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Or => Node::g_TinyExpressionNeutralAST_2e_Or(g_TinyExpressionNeutralAST_2e_Or { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_And => Node::g_TinyExpressionNeutralAST_2e_And(g_TinyExpressionNeutralAST_2e_And { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Xor => Node::g_TinyExpressionNeutralAST_2e_Xor(g_TinyExpressionNeutralAST_2e_Xor { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Comparison => Node::g_TinyExpressionNeutralAST_2e_Comparison(g_TinyExpressionNeutralAST_2e_Comparison { tree, id }),
+K_g_TinyExpressionNeutralAST_2e_Infix => Node::g_TinyExpressionNeutralAST_2e_Infix(g_TinyExpressionNeutralAST_2e_Infix { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Membership => Node::g_TinyExpressionNeutralAST_2e_Membership(g_TinyExpressionNeutralAST_2e_Membership { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Additive => Node::g_TinyExpressionNeutralAST_2e_Additive(g_TinyExpressionNeutralAST_2e_Additive { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Multiplicative => Node::g_TinyExpressionNeutralAST_2e_Multiplicative(g_TinyExpressionNeutralAST_2e_Multiplicative { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Postfix => Node::g_TinyExpressionNeutralAST_2e_Postfix(g_TinyExpressionNeutralAST_2e_Postfix { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Slice => Node::g_TinyExpressionNeutralAST_2e_Slice(g_TinyExpressionNeutralAST_2e_Slice { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_MemberCall => Node::g_TinyExpressionNeutralAST_2e_MemberCall(g_TinyExpressionNeutralAST_2e_MemberCall { tree, id }),
@@ -1183,13 +1068,11 @@ K_g_TinyExpressionNeutralAST_2e_If => Node::g_TinyExpressionNeutralAST_2e_If(g_T
 K_g_TinyExpressionNeutralAST_2e_Match => Node::g_TinyExpressionNeutralAST_2e_Match(g_TinyExpressionNeutralAST_2e_Match { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Case => Node::g_TinyExpressionNeutralAST_2e_Case(g_TinyExpressionNeutralAST_2e_Case { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Default => Node::g_TinyExpressionNeutralAST_2e_Default(g_TinyExpressionNeutralAST_2e_Default { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_CaseValue => Node::g_TinyExpressionNeutralAST_2e_CaseValue(g_TinyExpressionNeutralAST_2e_CaseValue { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Function => Node::g_TinyExpressionNeutralAST_2e_Function(g_TinyExpressionNeutralAST_2e_Function { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Name => Node::g_TinyExpressionNeutralAST_2e_Name(g_TinyExpressionNeutralAST_2e_Name { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_External => Node::g_TinyExpressionNeutralAST_2e_External(g_TinyExpressionNeutralAST_2e_External { tree, id }),
 K_g_TinyExpressionNeutralAST_2e_Call => Node::g_TinyExpressionNeutralAST_2e_Call(g_TinyExpressionNeutralAST_2e_Call { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Arguments => Node::g_TinyExpressionNeutralAST_2e_Arguments(g_TinyExpressionNeutralAST_2e_Arguments { tree, id }),
-K_g_TinyExpressionNeutralAST_2e_Argument => Node::g_TinyExpressionNeutralAST_2e_Argument(g_TinyExpressionNeutralAST_2e_Argument { tree, id }),
+K_g_TinyExpressionNeutralAST_2e_Ternary => Node::g_TinyExpressionNeutralAST_2e_Ternary(g_TinyExpressionNeutralAST_2e_Ternary { tree, id }),
 _ => unreachable!("unknown AST node kind"), } }
 }
 impl<'t> NodeRef<'t> {
@@ -1231,33 +1114,11 @@ impl<'t> NodeRef<'t> {
             K_g_TinyExpressionNeutralAST_2e_MethodParameters => {
                 for &item in tree.items(id, 0) { child(item); }
             }
-            K_g_TinyExpressionNeutralAST_2e_Or => {
-                child(tree.slot(id, 0));
-                for &item in tree.items(id, 3) { child(item); }
-            }
-            K_g_TinyExpressionNeutralAST_2e_And => {
-                child(tree.slot(id, 0));
-                for &item in tree.items(id, 3) { child(item); }
-            }
-            K_g_TinyExpressionNeutralAST_2e_Xor => {
-                child(tree.slot(id, 0));
-                for &item in tree.items(id, 3) { child(item); }
-            }
-            K_g_TinyExpressionNeutralAST_2e_Comparison => {
-                child(tree.slot(id, 0));
-                child(tree.slot(id, 2));
+            K_g_TinyExpressionNeutralAST_2e_Infix => {
+                for &item in tree.items(id, 0) { child(item); }
             }
             K_g_TinyExpressionNeutralAST_2e_Membership => {
-                child(tree.slot(id, 0));
-                child(tree.slot(id, 1));
-            }
-            K_g_TinyExpressionNeutralAST_2e_Additive => {
-                child(tree.slot(id, 0));
-                for &item in tree.items(id, 3) { child(item); }
-            }
-            K_g_TinyExpressionNeutralAST_2e_Multiplicative => {
-                child(tree.slot(id, 0));
-                for &item in tree.items(id, 3) { child(item); }
+                for &item in tree.items(id, 0) { child(item); }
             }
             K_g_TinyExpressionNeutralAST_2e_Postfix => {
                 child(tree.slot(id, 0));
@@ -1269,7 +1130,7 @@ impl<'t> NodeRef<'t> {
                 child(tree.slot(id, 2));
             }
             K_g_TinyExpressionNeutralAST_2e_MemberCall => {
-                child(tree.slot(id, 1));
+                for &item in tree.items(id, 1) { child(item); }
             }
             K_g_TinyExpressionNeutralAST_2e_Variable => {
                 child(tree.slot(id, 1));
@@ -1295,23 +1156,17 @@ impl<'t> NodeRef<'t> {
             K_g_TinyExpressionNeutralAST_2e_Default => {
                 child(tree.slot(id, 0));
             }
-            K_g_TinyExpressionNeutralAST_2e_CaseValue => {
-                child(tree.slot(id, 0));
-            }
             K_g_TinyExpressionNeutralAST_2e_Function => {
-                child(tree.slot(id, 1));
+                for &item in tree.items(id, 1) { child(item); }
             }
             K_g_TinyExpressionNeutralAST_2e_External => {
                 child(tree.slot(id, 1));
-                child(tree.slot(id, 3));
+                for &item in tree.items(id, 3) { child(item); }
             }
             K_g_TinyExpressionNeutralAST_2e_Call => {
-                child(tree.slot(id, 1));
+                for &item in tree.items(id, 1) { child(item); }
             }
-            K_g_TinyExpressionNeutralAST_2e_Arguments => {
-                for &item in tree.items(id, 0) { child(item); }
-            }
-            K_g_TinyExpressionNeutralAST_2e_Argument => {
+            K_g_TinyExpressionNeutralAST_2e_Ternary => {
                 child(tree.slot(id, 0));
                 child(tree.slot(id, 1));
                 child(tree.slot(id, 2));
@@ -1446,49 +1301,14 @@ pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_MethodParameter { s
 pub fn g_name(&self) -> &'t str { let tree = self.tree; tree.text_in(&tree.source, tree.slot(self.id, 0)) }
 pub fn g_type(&self) -> Option<&'t str> { let tree = self.tree; let v = tree.slot(self.id, 1); (v != NONE).then(|| tree.text_in(&tree.source, v)) }
 }
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Or<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Or<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Or").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Or<'t> {
+#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Infix<'t> { tree: &'t AstTree, id: u32 }
+impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Infix<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Infix").field("id", &self.id).finish() } }
+impl<'t> g_TinyExpressionNeutralAST_2e_Infix<'t> {
 pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
 pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
 pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Or { self.tree.project_g_TinyExpressionNeutralAST_2e_Or(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_left(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_op(&self) -> TextList<'t> { TextList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
-pub fn g_right(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 3) } }
-}
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_And<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_And<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_And").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_And<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_And { self.tree.project_g_TinyExpressionNeutralAST_2e_And(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_left(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_op(&self) -> TextList<'t> { TextList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
-pub fn g_right(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 3) } }
-}
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Xor<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Xor<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Xor").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Xor<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Xor { self.tree.project_g_TinyExpressionNeutralAST_2e_Xor(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_left(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_op(&self) -> TextList<'t> { TextList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
-pub fn g_right(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 3) } }
-}
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Comparison<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Comparison<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Comparison").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Comparison<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Comparison { self.tree.project_g_TinyExpressionNeutralAST_2e_Comparison(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_left(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_op(&self) -> Option<&'t str> { let tree = self.tree; let v = tree.slot(self.id, 1); (v != NONE).then(|| tree.text_in(&tree.source, v)) }
-pub fn g_right(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 2); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
+pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Infix { self.tree.project_g_TinyExpressionNeutralAST_2e_Infix(&self.tree.source, &self.tree.nodes[self.id as usize]) }
+pub fn g_items(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 0) } }
 }
 #[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Membership<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Membership<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Membership").field("id", &self.id).finish() } }
@@ -1497,30 +1317,7 @@ pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
 pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
 pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
 pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Membership { self.tree.project_g_TinyExpressionNeutralAST_2e_Membership(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_value(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_candidates(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 1); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
-}
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Additive<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Additive<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Additive").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Additive<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Additive { self.tree.project_g_TinyExpressionNeutralAST_2e_Additive(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_left(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_op(&self) -> TextList<'t> { TextList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
-pub fn g_right(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 3) } }
-}
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Multiplicative<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Multiplicative<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Multiplicative").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Multiplicative<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Multiplicative { self.tree.project_g_TinyExpressionNeutralAST_2e_Multiplicative(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_left(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_op(&self) -> TextList<'t> { TextList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
-pub fn g_right(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 3) } }
+pub fn g_candidates(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 0) } }
 }
 #[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Postfix<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Postfix<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Postfix").field("id", &self.id).finish() } }
@@ -1551,7 +1348,7 @@ pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
 pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
 pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_MemberCall { self.tree.project_g_TinyExpressionNeutralAST_2e_MemberCall(&self.tree.source, &self.tree.nodes[self.id as usize]) }
 pub fn g_name(&self) -> &'t str { let tree = self.tree; tree.text_in(&tree.source, tree.slot(self.id, 0)) }
-pub fn g_args(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 1); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
+pub fn g_args(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
 }
 #[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Numeral<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Numeral<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Numeral").field("id", &self.id).finish() } }
@@ -1641,15 +1438,6 @@ pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as us
 pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Default { self.tree.project_g_TinyExpressionNeutralAST_2e_Default(&self.tree.source, &self.tree.nodes[self.id as usize]) }
 pub fn g_value(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
 }
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_CaseValue<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_CaseValue<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_CaseValue").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_CaseValue<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_CaseValue { self.tree.project_g_TinyExpressionNeutralAST_2e_CaseValue(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_value(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-}
 #[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Function<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Function<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Function").field("id", &self.id).finish() } }
 impl<'t> g_TinyExpressionNeutralAST_2e_Function<'t> {
@@ -1658,7 +1446,7 @@ pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
 pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
 pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Function { self.tree.project_g_TinyExpressionNeutralAST_2e_Function(&self.tree.source, &self.tree.nodes[self.id as usize]) }
 pub fn g_name(&self) -> &'t str { let tree = self.tree; tree.text_in(&tree.source, tree.slot(self.id, 0)) }
-pub fn g_args(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 1); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
+pub fn g_args(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
 }
 #[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Name<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Name<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Name").field("id", &self.id).finish() } }
@@ -1679,7 +1467,7 @@ pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_External { self.tre
 pub fn g_type(&self) -> Option<&'t str> { let tree = self.tree; let v = tree.slot(self.id, 0); (v != NONE).then(|| tree.text_in(&tree.source, v)) }
 pub fn g_className(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 1); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
 pub fn g_name(&self) -> &'t str { let tree = self.tree; tree.text_in(&tree.source, tree.slot(self.id, 2)) }
-pub fn g_args(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 3); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
+pub fn g_args(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 3) } }
 }
 #[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Call<'t> { tree: &'t AstTree, id: u32 }
 impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Call<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Call").field("id", &self.id).finish() } }
@@ -1689,27 +1477,18 @@ pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
 pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
 pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Call { self.tree.project_g_TinyExpressionNeutralAST_2e_Call(&self.tree.source, &self.tree.nodes[self.id as usize]) }
 pub fn g_name(&self) -> &'t str { let tree = self.tree; tree.text_in(&tree.source, tree.slot(self.id, 0)) }
-pub fn g_args(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 1); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
+pub fn g_args(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 1) } }
 }
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Arguments<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Arguments<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Arguments").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Arguments<'t> {
+#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Ternary<'t> { tree: &'t AstTree, id: u32 }
+impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Ternary<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Ternary").field("id", &self.id).finish() } }
+impl<'t> g_TinyExpressionNeutralAST_2e_Ternary<'t> {
 pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
 pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
 pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Arguments { self.tree.project_g_TinyExpressionNeutralAST_2e_Arguments(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_values(&self) -> NodeList<'t> { NodeList { tree: self.tree, ids: self.tree.items(self.id, 0) } }
-}
-#[derive(Clone, Copy)] pub struct g_TinyExpressionNeutralAST_2e_Argument<'t> { tree: &'t AstTree, id: u32 }
-impl std::fmt::Debug for g_TinyExpressionNeutralAST_2e_Argument<'_> { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.debug_struct("g_TinyExpressionNeutralAST_2e_Argument").field("id", &self.id).finish() } }
-impl<'t> g_TinyExpressionNeutralAST_2e_Argument<'t> {
-pub fn node(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.id } }
-pub fn span(&self) -> Span { span_of(&self.tree.nodes[self.id as usize]) }
-pub fn node_id(&self) -> usize { self.tree.nodes[self.id as usize].node_id as usize }
-pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Argument { self.tree.project_g_TinyExpressionNeutralAST_2e_Argument(&self.tree.source, &self.tree.nodes[self.id as usize]) }
-pub fn g_value(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
-pub fn g_thenExpr(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 1); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
-pub fn g_elseExpr(&self) -> Option<NodeRef<'t>> { let v = self.tree.slot(self.id, 2); (v != NONE).then_some(NodeRef { tree: self.tree, id: v }) }
+pub fn to_ast(&self) -> super::g_TinyExpressionNeutralAST_2e_Ternary { self.tree.project_g_TinyExpressionNeutralAST_2e_Ternary(&self.tree.source, &self.tree.nodes[self.id as usize]) }
+pub fn g_condition(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 0) } }
+pub fn g_thenExpr(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 1) } }
+pub fn g_elseExpr(&self) -> NodeRef<'t> { NodeRef { tree: self.tree, id: self.tree.slot(self.id, 2) } }
 }
 impl AstTree {
 /// 節点を所有 `Ast` へ写す。`source` は Text の byte 範囲を読む入力。
@@ -1726,13 +1505,8 @@ K_g_TinyExpressionNeutralAST_2e_AnnotationParameter => super::Ast::g_TinyExpress
 K_g_TinyExpressionNeutralAST_2e_MethodDeclaration => super::Ast::g_TinyExpressionNeutralAST_2e_MethodDeclaration(self.project_g_TinyExpressionNeutralAST_2e_MethodDeclaration(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_MethodParameters => super::Ast::g_TinyExpressionNeutralAST_2e_MethodParameters(self.project_g_TinyExpressionNeutralAST_2e_MethodParameters(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_MethodParameter => super::Ast::g_TinyExpressionNeutralAST_2e_MethodParameter(self.project_g_TinyExpressionNeutralAST_2e_MethodParameter(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Or => super::Ast::g_TinyExpressionNeutralAST_2e_Or(self.project_g_TinyExpressionNeutralAST_2e_Or(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_And => super::Ast::g_TinyExpressionNeutralAST_2e_And(self.project_g_TinyExpressionNeutralAST_2e_And(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Xor => super::Ast::g_TinyExpressionNeutralAST_2e_Xor(self.project_g_TinyExpressionNeutralAST_2e_Xor(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Comparison => super::Ast::g_TinyExpressionNeutralAST_2e_Comparison(self.project_g_TinyExpressionNeutralAST_2e_Comparison(source, &node)),
+K_g_TinyExpressionNeutralAST_2e_Infix => super::Ast::g_TinyExpressionNeutralAST_2e_Infix(self.project_g_TinyExpressionNeutralAST_2e_Infix(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Membership => super::Ast::g_TinyExpressionNeutralAST_2e_Membership(self.project_g_TinyExpressionNeutralAST_2e_Membership(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Additive => super::Ast::g_TinyExpressionNeutralAST_2e_Additive(self.project_g_TinyExpressionNeutralAST_2e_Additive(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Multiplicative => super::Ast::g_TinyExpressionNeutralAST_2e_Multiplicative(self.project_g_TinyExpressionNeutralAST_2e_Multiplicative(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Postfix => super::Ast::g_TinyExpressionNeutralAST_2e_Postfix(self.project_g_TinyExpressionNeutralAST_2e_Postfix(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Slice => super::Ast::g_TinyExpressionNeutralAST_2e_Slice(self.project_g_TinyExpressionNeutralAST_2e_Slice(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_MemberCall => super::Ast::g_TinyExpressionNeutralAST_2e_MemberCall(self.project_g_TinyExpressionNeutralAST_2e_MemberCall(source, &node)),
@@ -1745,13 +1519,11 @@ K_g_TinyExpressionNeutralAST_2e_If => super::Ast::g_TinyExpressionNeutralAST_2e_
 K_g_TinyExpressionNeutralAST_2e_Match => super::Ast::g_TinyExpressionNeutralAST_2e_Match(self.project_g_TinyExpressionNeutralAST_2e_Match(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Case => super::Ast::g_TinyExpressionNeutralAST_2e_Case(self.project_g_TinyExpressionNeutralAST_2e_Case(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Default => super::Ast::g_TinyExpressionNeutralAST_2e_Default(self.project_g_TinyExpressionNeutralAST_2e_Default(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_CaseValue => super::Ast::g_TinyExpressionNeutralAST_2e_CaseValue(self.project_g_TinyExpressionNeutralAST_2e_CaseValue(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Function => super::Ast::g_TinyExpressionNeutralAST_2e_Function(self.project_g_TinyExpressionNeutralAST_2e_Function(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Name => super::Ast::g_TinyExpressionNeutralAST_2e_Name(self.project_g_TinyExpressionNeutralAST_2e_Name(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_External => super::Ast::g_TinyExpressionNeutralAST_2e_External(self.project_g_TinyExpressionNeutralAST_2e_External(source, &node)),
 K_g_TinyExpressionNeutralAST_2e_Call => super::Ast::g_TinyExpressionNeutralAST_2e_Call(self.project_g_TinyExpressionNeutralAST_2e_Call(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Arguments => super::Ast::g_TinyExpressionNeutralAST_2e_Arguments(self.project_g_TinyExpressionNeutralAST_2e_Arguments(source, &node)),
-K_g_TinyExpressionNeutralAST_2e_Argument => super::Ast::g_TinyExpressionNeutralAST_2e_Argument(self.project_g_TinyExpressionNeutralAST_2e_Argument(source, &node)),
+K_g_TinyExpressionNeutralAST_2e_Ternary => super::Ast::g_TinyExpressionNeutralAST_2e_Ternary(self.project_g_TinyExpressionNeutralAST_2e_Ternary(source, &node)),
 _ => unreachable!("unknown AST node kind"), } }
 fn project_g_TinyExpressionNeutralAST_2e_Formula(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Formula { let f = &self.slots[node.a as usize..node.a as usize + 11]; super::g_TinyExpressionNeutralAST_2e_Formula { span: span_of(node), node_id: node.node_id as usize,
 g_codeBlocks: self.list_at(f[0], f[1]).iter().map(|&v| self.project(source, v)).collect(),
@@ -1807,39 +1579,11 @@ fn project_g_TinyExpressionNeutralAST_2e_MethodParameter(&self, source: &str, no
 g_name: self.text_in(source, f[0]).to_owned(),
 g_type: { let v = f[1]; (v != NONE).then(|| self.text_in(source, v).to_owned()) },
 } }
-fn project_g_TinyExpressionNeutralAST_2e_Or(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Or { let f = &self.slots[node.a as usize..node.a as usize + 5]; super::g_TinyExpressionNeutralAST_2e_Or { span: span_of(node), node_id: node.node_id as usize,
-g_left: Box::new(self.project(source, f[0])),
-g_op: self.list_at(f[1], f[2]).iter().map(|&v| self.text_in(source, v).to_owned()).collect(),
-g_right: self.list_at(f[3], f[4]).iter().map(|&v| self.project(source, v)).collect(),
-} }
-fn project_g_TinyExpressionNeutralAST_2e_And(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_And { let f = &self.slots[node.a as usize..node.a as usize + 5]; super::g_TinyExpressionNeutralAST_2e_And { span: span_of(node), node_id: node.node_id as usize,
-g_left: Box::new(self.project(source, f[0])),
-g_op: self.list_at(f[1], f[2]).iter().map(|&v| self.text_in(source, v).to_owned()).collect(),
-g_right: self.list_at(f[3], f[4]).iter().map(|&v| self.project(source, v)).collect(),
-} }
-fn project_g_TinyExpressionNeutralAST_2e_Xor(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Xor { let f = &self.slots[node.a as usize..node.a as usize + 5]; super::g_TinyExpressionNeutralAST_2e_Xor { span: span_of(node), node_id: node.node_id as usize,
-g_left: Box::new(self.project(source, f[0])),
-g_op: self.list_at(f[1], f[2]).iter().map(|&v| self.text_in(source, v).to_owned()).collect(),
-g_right: self.list_at(f[3], f[4]).iter().map(|&v| self.project(source, v)).collect(),
-} }
-fn project_g_TinyExpressionNeutralAST_2e_Comparison(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Comparison { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_Comparison { span: span_of(node), node_id: node.node_id as usize,
-g_left: Box::new(self.project(source, f[0])),
-g_op: { let v = f[1]; (v != NONE).then(|| self.text_in(source, v).to_owned()) },
-g_right: { let v = f[2]; (v != NONE).then(|| Box::new(self.project(source, v))) },
+fn project_g_TinyExpressionNeutralAST_2e_Infix(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Infix { let f = &self.slots[node.a as usize..node.a as usize + 2]; super::g_TinyExpressionNeutralAST_2e_Infix { span: span_of(node), node_id: node.node_id as usize,
+g_items: self.list_at(f[0], f[1]).iter().map(|&v| self.project(source, v)).collect(),
 } }
 fn project_g_TinyExpressionNeutralAST_2e_Membership(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Membership { let f = &self.slots[node.a as usize..node.a as usize + 2]; super::g_TinyExpressionNeutralAST_2e_Membership { span: span_of(node), node_id: node.node_id as usize,
-g_value: Box::new(self.project(source, f[0])),
-g_candidates: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
-} }
-fn project_g_TinyExpressionNeutralAST_2e_Additive(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Additive { let f = &self.slots[node.a as usize..node.a as usize + 5]; super::g_TinyExpressionNeutralAST_2e_Additive { span: span_of(node), node_id: node.node_id as usize,
-g_left: Box::new(self.project(source, f[0])),
-g_op: self.list_at(f[1], f[2]).iter().map(|&v| self.text_in(source, v).to_owned()).collect(),
-g_right: self.list_at(f[3], f[4]).iter().map(|&v| self.project(source, v)).collect(),
-} }
-fn project_g_TinyExpressionNeutralAST_2e_Multiplicative(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Multiplicative { let f = &self.slots[node.a as usize..node.a as usize + 5]; super::g_TinyExpressionNeutralAST_2e_Multiplicative { span: span_of(node), node_id: node.node_id as usize,
-g_left: Box::new(self.project(source, f[0])),
-g_op: self.list_at(f[1], f[2]).iter().map(|&v| self.text_in(source, v).to_owned()).collect(),
-g_right: self.list_at(f[3], f[4]).iter().map(|&v| self.project(source, v)).collect(),
+g_candidates: self.list_at(f[0], f[1]).iter().map(|&v| self.project(source, v)).collect(),
 } }
 fn project_g_TinyExpressionNeutralAST_2e_Postfix(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Postfix { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_Postfix { span: span_of(node), node_id: node.node_id as usize,
 g_base: Box::new(self.project(source, f[0])),
@@ -1850,9 +1594,9 @@ g_start: { let v = f[0]; (v != NONE).then(|| Box::new(self.project(source, v))) 
 g_end: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
 g_step: { let v = f[2]; (v != NONE).then(|| Box::new(self.project(source, v))) },
 } }
-fn project_g_TinyExpressionNeutralAST_2e_MemberCall(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_MemberCall { let f = &self.slots[node.a as usize..node.a as usize + 2]; super::g_TinyExpressionNeutralAST_2e_MemberCall { span: span_of(node), node_id: node.node_id as usize,
+fn project_g_TinyExpressionNeutralAST_2e_MemberCall(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_MemberCall { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_MemberCall { span: span_of(node), node_id: node.node_id as usize,
 g_name: self.text_in(source, f[0]).to_owned(),
-g_args: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
+g_args: self.list_at(f[1], f[2]).iter().map(|&v| self.project(source, v)).collect(),
 } }
 fn project_g_TinyExpressionNeutralAST_2e_Numeral(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Numeral { let f = &self.slots[node.a as usize..node.a as usize + 1]; super::g_TinyExpressionNeutralAST_2e_Numeral { span: span_of(node), node_id: node.node_id as usize,
 g_text: self.text_in(source, f[0]).to_owned(),
@@ -1888,33 +1632,27 @@ g_value: Box::new(self.project(source, f[1])),
 fn project_g_TinyExpressionNeutralAST_2e_Default(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Default { let f = &self.slots[node.a as usize..node.a as usize + 1]; super::g_TinyExpressionNeutralAST_2e_Default { span: span_of(node), node_id: node.node_id as usize,
 g_value: Box::new(self.project(source, f[0])),
 } }
-fn project_g_TinyExpressionNeutralAST_2e_CaseValue(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_CaseValue { let f = &self.slots[node.a as usize..node.a as usize + 1]; super::g_TinyExpressionNeutralAST_2e_CaseValue { span: span_of(node), node_id: node.node_id as usize,
-g_value: Box::new(self.project(source, f[0])),
-} }
-fn project_g_TinyExpressionNeutralAST_2e_Function(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Function { let f = &self.slots[node.a as usize..node.a as usize + 2]; super::g_TinyExpressionNeutralAST_2e_Function { span: span_of(node), node_id: node.node_id as usize,
+fn project_g_TinyExpressionNeutralAST_2e_Function(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Function { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_Function { span: span_of(node), node_id: node.node_id as usize,
 g_name: self.text_in(source, f[0]).to_owned(),
-g_args: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
+g_args: self.list_at(f[1], f[2]).iter().map(|&v| self.project(source, v)).collect(),
 } }
 fn project_g_TinyExpressionNeutralAST_2e_Name(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Name { let f = &self.slots[node.a as usize..node.a as usize + 1]; super::g_TinyExpressionNeutralAST_2e_Name { span: span_of(node), node_id: node.node_id as usize,
 g_text: self.text_in(source, f[0]).to_owned(),
 } }
-fn project_g_TinyExpressionNeutralAST_2e_External(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_External { let f = &self.slots[node.a as usize..node.a as usize + 4]; super::g_TinyExpressionNeutralAST_2e_External { span: span_of(node), node_id: node.node_id as usize,
+fn project_g_TinyExpressionNeutralAST_2e_External(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_External { let f = &self.slots[node.a as usize..node.a as usize + 5]; super::g_TinyExpressionNeutralAST_2e_External { span: span_of(node), node_id: node.node_id as usize,
 g_type: { let v = f[0]; (v != NONE).then(|| self.text_in(source, v).to_owned()) },
 g_className: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
 g_name: self.text_in(source, f[2]).to_owned(),
-g_args: { let v = f[3]; (v != NONE).then(|| Box::new(self.project(source, v))) },
+g_args: self.list_at(f[3], f[4]).iter().map(|&v| self.project(source, v)).collect(),
 } }
-fn project_g_TinyExpressionNeutralAST_2e_Call(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Call { let f = &self.slots[node.a as usize..node.a as usize + 2]; super::g_TinyExpressionNeutralAST_2e_Call { span: span_of(node), node_id: node.node_id as usize,
+fn project_g_TinyExpressionNeutralAST_2e_Call(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Call { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_Call { span: span_of(node), node_id: node.node_id as usize,
 g_name: self.text_in(source, f[0]).to_owned(),
-g_args: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
+g_args: self.list_at(f[1], f[2]).iter().map(|&v| self.project(source, v)).collect(),
 } }
-fn project_g_TinyExpressionNeutralAST_2e_Arguments(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Arguments { let f = &self.slots[node.a as usize..node.a as usize + 2]; super::g_TinyExpressionNeutralAST_2e_Arguments { span: span_of(node), node_id: node.node_id as usize,
-g_values: self.list_at(f[0], f[1]).iter().map(|&v| self.project(source, v)).collect(),
-} }
-fn project_g_TinyExpressionNeutralAST_2e_Argument(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Argument { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_Argument { span: span_of(node), node_id: node.node_id as usize,
-g_value: Box::new(self.project(source, f[0])),
-g_thenExpr: { let v = f[1]; (v != NONE).then(|| Box::new(self.project(source, v))) },
-g_elseExpr: { let v = f[2]; (v != NONE).then(|| Box::new(self.project(source, v))) },
+fn project_g_TinyExpressionNeutralAST_2e_Ternary(&self, source: &str, node: &TreeNode) -> super::g_TinyExpressionNeutralAST_2e_Ternary { let f = &self.slots[node.a as usize..node.a as usize + 3]; super::g_TinyExpressionNeutralAST_2e_Ternary { span: span_of(node), node_id: node.node_id as usize,
+g_condition: Box::new(self.project(source, f[0])),
+g_thenExpr: Box::new(self.project(source, f[1])),
+g_elseExpr: Box::new(self.project(source, f[2])),
 } }
 }
 impl AstTree {
@@ -1973,39 +1711,11 @@ K_g_TinyExpressionNeutralAST_2e_MethodParameter => { out.push(ValueSpan { path: 
 { let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/type"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 },
-K_g_TinyExpressionNeutralAST_2e_Or => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
-},
-K_g_TinyExpressionNeutralAST_2e_And => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
-},
-K_g_TinyExpressionNeutralAST_2e_Xor => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
-},
-K_g_TinyExpressionNeutralAST_2e_Comparison => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); let v = self.slot(id, 1); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/right"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
+K_g_TinyExpressionNeutralAST_2e_Infix => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
+{ let len = path.len(); path.push_str("/fields/items"); for (i, &v) in self.items(id, 0).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionNeutralAST_2e_Membership => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/value"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/candidates"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-},
-K_g_TinyExpressionNeutralAST_2e_Additive => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
-},
-K_g_TinyExpressionNeutralAST_2e_Multiplicative => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/left"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/op"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.text_value_span(source, v, path, out); path.truncate(len); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/right"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/candidates"); for (i, &v) in self.items(id, 0).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionNeutralAST_2e_Postfix => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/base"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
@@ -2018,7 +1728,7 @@ K_g_TinyExpressionNeutralAST_2e_Slice => { out.push(ValueSpan { path: path.clone
 },
 K_g_TinyExpressionNeutralAST_2e_MemberCall => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/args"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionNeutralAST_2e_Numeral => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/text"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
@@ -2054,12 +1764,9 @@ K_g_TinyExpressionNeutralAST_2e_Case => { out.push(ValueSpan { path: path.clone(
 K_g_TinyExpressionNeutralAST_2e_Default => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/value"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
 },
-K_g_TinyExpressionNeutralAST_2e_CaseValue => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/value"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-},
 K_g_TinyExpressionNeutralAST_2e_Function => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/args"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionNeutralAST_2e_Name => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/text"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
@@ -2068,19 +1775,16 @@ K_g_TinyExpressionNeutralAST_2e_External => { out.push(ValueSpan { path: path.cl
 { let len = path.len(); path.push_str("/fields/type"); let v = self.slot(id, 0); if v != NONE { self.text_value_span(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/className"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
 { let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 2), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 3); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/args"); for (i, &v) in self.items(id, 3).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
 K_g_TinyExpressionNeutralAST_2e_Call => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
 { let len = path.len(); path.push_str("/fields/name"); self.text_value_span(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/args"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/args"); for (i, &v) in self.items(id, 1).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
 },
-K_g_TinyExpressionNeutralAST_2e_Arguments => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/values"); for (i, &v) in self.items(id, 0).iter().enumerate() { let len = path.len(); let _ = std::fmt::Write::write_fmt(path, format_args!("/{i}")); self.collect_value_spans(source, v, path, out); path.truncate(len); } path.truncate(len); }
-},
-K_g_TinyExpressionNeutralAST_2e_Argument => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
-{ let len = path.len(); path.push_str("/fields/value"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/thenExpr"); let v = self.slot(id, 1); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
-{ let len = path.len(); path.push_str("/fields/elseExpr"); let v = self.slot(id, 2); if v != NONE { self.collect_value_spans(source, v, path, out); } path.truncate(len); }
+K_g_TinyExpressionNeutralAST_2e_Ternary => { out.push(ValueSpan { path: path.clone(), span: span_of(&node), text: None });
+{ let len = path.len(); path.push_str("/fields/condition"); self.collect_value_spans(source, self.slot(id, 0), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/thenExpr"); self.collect_value_spans(source, self.slot(id, 1), path, out); path.truncate(len); }
+{ let len = path.len(); path.push_str("/fields/elseExpr"); self.collect_value_spans(source, self.slot(id, 2), path, out); path.truncate(len); }
 },
 _ => unreachable!("unknown AST node kind"), } }
 }
@@ -2144,40 +1848,12 @@ K_g_TinyExpressionNeutralAST_2e_MethodParameter => serde_json::json!({"fields":{
 "name":(text(tree.slot(id, 0))),
 "type":({ let v = tree.slot(id, 1); (v != NONE).then(|| text(v)) }),
 },"span":span_of(&node),"type":"MethodParameter"}),
-K_g_TinyExpressionNeutralAST_2e_Or => serde_json::json!({"fields":{
-"left":(value(tree.slot(id, 0))),
-"op":(tree.items(id, 1).iter().map(|&v| text(v)).collect::<Vec<_>>()),
-"right":(tree.items(id, 3).iter().map(|&v| value(v)).collect::<Vec<_>>()),
-},"span":span_of(&node),"type":"Or"}),
-K_g_TinyExpressionNeutralAST_2e_And => serde_json::json!({"fields":{
-"left":(value(tree.slot(id, 0))),
-"op":(tree.items(id, 1).iter().map(|&v| text(v)).collect::<Vec<_>>()),
-"right":(tree.items(id, 3).iter().map(|&v| value(v)).collect::<Vec<_>>()),
-},"span":span_of(&node),"type":"And"}),
-K_g_TinyExpressionNeutralAST_2e_Xor => serde_json::json!({"fields":{
-"left":(value(tree.slot(id, 0))),
-"op":(tree.items(id, 1).iter().map(|&v| text(v)).collect::<Vec<_>>()),
-"right":(tree.items(id, 3).iter().map(|&v| value(v)).collect::<Vec<_>>()),
-},"span":span_of(&node),"type":"Xor"}),
-K_g_TinyExpressionNeutralAST_2e_Comparison => serde_json::json!({"fields":{
-"left":(value(tree.slot(id, 0))),
-"op":({ let v = tree.slot(id, 1); (v != NONE).then(|| text(v)) }),
-"right":({ let v = tree.slot(id, 2); (v != NONE).then(|| value(v)) }),
-},"span":span_of(&node),"type":"Comparison"}),
+K_g_TinyExpressionNeutralAST_2e_Infix => serde_json::json!({"fields":{
+"items":(tree.items(id, 0).iter().map(|&v| value(v)).collect::<Vec<_>>()),
+},"span":span_of(&node),"type":"Infix"}),
 K_g_TinyExpressionNeutralAST_2e_Membership => serde_json::json!({"fields":{
-"candidates":({ let v = tree.slot(id, 1); (v != NONE).then(|| value(v)) }),
-"value":(value(tree.slot(id, 0))),
+"candidates":(tree.items(id, 0).iter().map(|&v| value(v)).collect::<Vec<_>>()),
 },"span":span_of(&node),"type":"Membership"}),
-K_g_TinyExpressionNeutralAST_2e_Additive => serde_json::json!({"fields":{
-"left":(value(tree.slot(id, 0))),
-"op":(tree.items(id, 1).iter().map(|&v| text(v)).collect::<Vec<_>>()),
-"right":(tree.items(id, 3).iter().map(|&v| value(v)).collect::<Vec<_>>()),
-},"span":span_of(&node),"type":"Additive"}),
-K_g_TinyExpressionNeutralAST_2e_Multiplicative => serde_json::json!({"fields":{
-"left":(value(tree.slot(id, 0))),
-"op":(tree.items(id, 1).iter().map(|&v| text(v)).collect::<Vec<_>>()),
-"right":(tree.items(id, 3).iter().map(|&v| value(v)).collect::<Vec<_>>()),
-},"span":span_of(&node),"type":"Multiplicative"}),
 K_g_TinyExpressionNeutralAST_2e_Postfix => serde_json::json!({"fields":{
 "base":(value(tree.slot(id, 0))),
 "suffixes":(tree.items(id, 1).iter().map(|&v| value(v)).collect::<Vec<_>>()),
@@ -2188,7 +1864,7 @@ K_g_TinyExpressionNeutralAST_2e_Slice => serde_json::json!({"fields":{
 "step":({ let v = tree.slot(id, 2); (v != NONE).then(|| value(v)) }),
 },"span":span_of(&node),"type":"Slice"}),
 K_g_TinyExpressionNeutralAST_2e_MemberCall => serde_json::json!({"fields":{
-"args":({ let v = tree.slot(id, 1); (v != NONE).then(|| value(v)) }),
+"args":(tree.items(id, 1).iter().map(|&v| value(v)).collect::<Vec<_>>()),
 "name":(text(tree.slot(id, 0))),
 },"span":span_of(&node),"type":"MemberCall"}),
 K_g_TinyExpressionNeutralAST_2e_Numeral => serde_json::json!({"fields":{
@@ -2225,34 +1901,28 @@ K_g_TinyExpressionNeutralAST_2e_Case => serde_json::json!({"fields":{
 K_g_TinyExpressionNeutralAST_2e_Default => serde_json::json!({"fields":{
 "value":(value(tree.slot(id, 0))),
 },"span":span_of(&node),"type":"Default"}),
-K_g_TinyExpressionNeutralAST_2e_CaseValue => serde_json::json!({"fields":{
-"value":(value(tree.slot(id, 0))),
-},"span":span_of(&node),"type":"CaseValue"}),
 K_g_TinyExpressionNeutralAST_2e_Function => serde_json::json!({"fields":{
-"args":({ let v = tree.slot(id, 1); (v != NONE).then(|| value(v)) }),
+"args":(tree.items(id, 1).iter().map(|&v| value(v)).collect::<Vec<_>>()),
 "name":(text(tree.slot(id, 0))),
 },"span":span_of(&node),"type":"Function"}),
 K_g_TinyExpressionNeutralAST_2e_Name => serde_json::json!({"fields":{
 "text":(text(tree.slot(id, 0))),
 },"span":span_of(&node),"type":"Name"}),
 K_g_TinyExpressionNeutralAST_2e_External => serde_json::json!({"fields":{
-"args":({ let v = tree.slot(id, 3); (v != NONE).then(|| value(v)) }),
+"args":(tree.items(id, 3).iter().map(|&v| value(v)).collect::<Vec<_>>()),
 "className":({ let v = tree.slot(id, 1); (v != NONE).then(|| value(v)) }),
 "name":(text(tree.slot(id, 2))),
 "type":({ let v = tree.slot(id, 0); (v != NONE).then(|| text(v)) }),
 },"span":span_of(&node),"type":"External"}),
 K_g_TinyExpressionNeutralAST_2e_Call => serde_json::json!({"fields":{
-"args":({ let v = tree.slot(id, 1); (v != NONE).then(|| value(v)) }),
+"args":(tree.items(id, 1).iter().map(|&v| value(v)).collect::<Vec<_>>()),
 "name":(text(tree.slot(id, 0))),
 },"span":span_of(&node),"type":"Call"}),
-K_g_TinyExpressionNeutralAST_2e_Arguments => serde_json::json!({"fields":{
-"values":(tree.items(id, 0).iter().map(|&v| value(v)).collect::<Vec<_>>()),
-},"span":span_of(&node),"type":"Arguments"}),
-K_g_TinyExpressionNeutralAST_2e_Argument => serde_json::json!({"fields":{
-"elseExpr":({ let v = tree.slot(id, 2); (v != NONE).then(|| value(v)) }),
-"thenExpr":({ let v = tree.slot(id, 1); (v != NONE).then(|| value(v)) }),
-"value":(value(tree.slot(id, 0))),
-},"span":span_of(&node),"type":"Argument"}),
+K_g_TinyExpressionNeutralAST_2e_Ternary => serde_json::json!({"fields":{
+"condition":(value(tree.slot(id, 0))),
+"elseExpr":(value(tree.slot(id, 2))),
+"thenExpr":(value(tree.slot(id, 1))),
+},"span":span_of(&node),"type":"Ternary"}),
 _ => unreachable!("unknown AST node kind"), } }
 }
 }

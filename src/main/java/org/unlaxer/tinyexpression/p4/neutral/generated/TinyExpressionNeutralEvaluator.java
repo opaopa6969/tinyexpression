@@ -19,13 +19,8 @@ public abstract class TinyExpressionNeutralEvaluator<T> {
         if (node instanceof TinyExpressionNeutralAST.MethodDeclaration n) return evalMethodDeclaration(n);
         if (node instanceof TinyExpressionNeutralAST.MethodParameters n) return evalMethodParameters(n);
         if (node instanceof TinyExpressionNeutralAST.MethodParameter n) return evalMethodParameter(n);
-        if (node instanceof TinyExpressionNeutralAST.Or n) return evalOr(n);
-        if (node instanceof TinyExpressionNeutralAST.And n) return evalAnd(n);
-        if (node instanceof TinyExpressionNeutralAST.Xor n) return evalXor(n);
-        if (node instanceof TinyExpressionNeutralAST.Comparison n) return evalComparison(n);
+        if (node instanceof TinyExpressionNeutralAST.Infix n) return evalInfix(n);
         if (node instanceof TinyExpressionNeutralAST.Membership n) return evalMembership(n);
-        if (node instanceof TinyExpressionNeutralAST.Additive n) return evalAdditive(n);
-        if (node instanceof TinyExpressionNeutralAST.Multiplicative n) return evalMultiplicative(n);
         if (node instanceof TinyExpressionNeutralAST.Postfix n) return evalPostfix(n);
         if (node instanceof TinyExpressionNeutralAST.Slice n) return evalSlice(n);
         if (node instanceof TinyExpressionNeutralAST.MemberCall n) return evalMemberCall(n);
@@ -38,13 +33,11 @@ public abstract class TinyExpressionNeutralEvaluator<T> {
         if (node instanceof TinyExpressionNeutralAST.Match n) return evalMatch(n);
         if (node instanceof TinyExpressionNeutralAST.Case n) return evalCase(n);
         if (node instanceof TinyExpressionNeutralAST.Default n) return evalDefault(n);
-        if (node instanceof TinyExpressionNeutralAST.CaseValue n) return evalCaseValue(n);
         if (node instanceof TinyExpressionNeutralAST.Function n) return evalFunction(n);
         if (node instanceof TinyExpressionNeutralAST.Name n) return evalName(n);
         if (node instanceof TinyExpressionNeutralAST.External n) return evalExternal(n);
         if (node instanceof TinyExpressionNeutralAST.Call n) return evalCall(n);
-        if (node instanceof TinyExpressionNeutralAST.Arguments n) return evalArguments(n);
-        if (node instanceof TinyExpressionNeutralAST.Argument n) return evalArgument(n);
+        if (node instanceof TinyExpressionNeutralAST.Ternary n) return evalTernary(n);
         throw new IllegalStateException("unhandled node: " + node);
     }
     protected abstract T evalFormula(TinyExpressionNeutralAST.Formula node);
@@ -59,13 +52,8 @@ public abstract class TinyExpressionNeutralEvaluator<T> {
     protected abstract T evalMethodDeclaration(TinyExpressionNeutralAST.MethodDeclaration node);
     protected abstract T evalMethodParameters(TinyExpressionNeutralAST.MethodParameters node);
     protected abstract T evalMethodParameter(TinyExpressionNeutralAST.MethodParameter node);
-    protected abstract T evalOr(TinyExpressionNeutralAST.Or node);
-    protected abstract T evalAnd(TinyExpressionNeutralAST.And node);
-    protected abstract T evalXor(TinyExpressionNeutralAST.Xor node);
-    protected abstract T evalComparison(TinyExpressionNeutralAST.Comparison node);
+    protected abstract T evalInfix(TinyExpressionNeutralAST.Infix node);
     protected abstract T evalMembership(TinyExpressionNeutralAST.Membership node);
-    protected abstract T evalAdditive(TinyExpressionNeutralAST.Additive node);
-    protected abstract T evalMultiplicative(TinyExpressionNeutralAST.Multiplicative node);
     protected abstract T evalPostfix(TinyExpressionNeutralAST.Postfix node);
     protected abstract T evalSlice(TinyExpressionNeutralAST.Slice node);
     protected abstract T evalMemberCall(TinyExpressionNeutralAST.MemberCall node);
@@ -78,13 +66,11 @@ public abstract class TinyExpressionNeutralEvaluator<T> {
     protected abstract T evalMatch(TinyExpressionNeutralAST.Match node);
     protected abstract T evalCase(TinyExpressionNeutralAST.Case node);
     protected abstract T evalDefault(TinyExpressionNeutralAST.Default node);
-    protected abstract T evalCaseValue(TinyExpressionNeutralAST.CaseValue node);
     protected abstract T evalFunction(TinyExpressionNeutralAST.Function node);
     protected abstract T evalName(TinyExpressionNeutralAST.Name node);
     protected abstract T evalExternal(TinyExpressionNeutralAST.External node);
     protected abstract T evalCall(TinyExpressionNeutralAST.Call node);
-    protected abstract T evalArguments(TinyExpressionNeutralAST.Arguments node);
-    protected abstract T evalArgument(TinyExpressionNeutralAST.Argument node);
+    protected abstract T evalTernary(TinyExpressionNeutralAST.Ternary node);
     public interface DebugStrategy {
         void onEnter(TinyExpressionNeutralAST node);
         void onExit(TinyExpressionNeutralAST node, Object result);

@@ -197,6 +197,32 @@ public class TypeNeutralReaderTest {
     }
   }
 
+  /** Java stops at the stack of the calling thread, several hundred levels down with either engine. */
+  @Test
+  public void nestingIsNotMoreLimitedThanToday() {
+    for (String[] shape : new String[][] {
+        {"(", "1", ")"}, {"(", "'a'", ")"}, {"(", "true", ")"},
+        {"if(true){", "1", "}else{0}"}, {"if(true){1}else{", "1", "}"},
+        {"if(", "true", "){true}else{false}"}, {"max(", "1", ")"}, {"trim(", "'a'", ")"},
+        {"not(", "true", ")"}, {"call f(", "1", ")"}, {"(true?", "1", ":0)"},
+        {"match{true->", "1", ",default->0}"}}) {
+      for (int depth : new int[] {10, 100, 200}) {
+        String text = shape[0].repeat(depth) + shape[1] + shape[2].repeat(depth);
+        if (readable(P4ParserEngine.UBNFC, text)) {
+          assertTrue(shape[0] + " at " + depth, readable(P4ParserEngine.TYPE_NEUTRAL, text));
+        }
+      }
+    }
+  }
+
+  private static boolean readable(P4ParserEngine engine, String text) {
+    try {
+      return P4ParserEngine.with(engine, () -> P4PreferredAstMapper.parse(text)) != null;
+    } catch (RuntimeException | StackOverflowError rejected) {
+      return false;
+    }
+  }
+
   @Test
   public void aWrongTypeIsReportedWhereItStands() {
     for (String[] sample : new String[][] {

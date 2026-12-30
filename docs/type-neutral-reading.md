@@ -1,0 +1,116 @@
+# 型を後から決める読み方（`type-neutral`）
+
+P4 の式を読む、もう 1 つの入口。[#284](https://github.com/opaopa6969/tinyexpression/issues/284) の段 1
+（[#289](https://github.com/opaopa6969/tinyexpression/issues/289)）で入れた。**既定の入口は `ubnfc` のまま。**
+
+| | 既定（`ubnfc`） | `type-neutral` |
+|---|---|---|
+| 文法 | `tinyexpression-p4.ubnf` | `tinyexpression-neutral.ubnf` |
+| 型の決め方 | 読みながら、数 → 真偽 → 文字列の順に試す | 形だけを 1 回で読み、木ができた後に決める |
+| 返す木 | – | 既定と同じ木（節・項目・値・位置） |
+| 評価器 | – | 同じものをそのまま使う |
+
+## 選び方
+
+| 場所 | 書き方 |
+|---|---|
+| FormulaInfo のブロック（Java・Rust） | `p4Engine:type-neutral` |
+| Java のコード | `P4ParserEngine.with(P4ParserEngine.TYPE_NEUTRAL, …)`、`CalculatorCreatorRegistry.forBackend(backend, P4ParserEngine.TYPE_NEUTRAL)` |
+| Java の JVM 全体 | `-Dtinyexpression.p4.engine=type-neutral` |
+| Rust のコード | `parse_with_engine(source, P4Engine::TypeNeutral)`、`Options::new(…).with_engine(P4Engine::TypeNeutral)` |
+| Rust の CLI | `tinyexpression parse --p4-engine type-neutral FILE`（`check`・`eval` も同じ） |
+| 要求 JSON（`eval-context`、C ABI、wasm） | `"p4Engine": "type-neutral"` |
+
+Java で P4 の文法を使わない実行方式（`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR`）には効かない。
+Rust の FormulaInfo は、`type-neutral` のほかの値（`ubnfc`・`classic`・知らない名前）を、これまでどおり既定で読む。
+
+## 新しく読める式
+
+変数で始まる式を、枝・引数・条件・宣言の中に書ける。既定の入口は `$name` だけで「数の式として読めた」とみなし、
+残りの `+ '様'` が余って断る。
+
+| 式 | 既定 | `type-neutral` |
+|---|---|---|
+| `if($vip){$name + '様'}else{$name}` | × | ○ |
+| `if($a == $b.trim()){1}else{0}` | × | ○ |
+| `if($vip){$price > 0 & $price < 10}else{false}` | × | ○ |
+| `external greet($first + ' ' + $last)` | × | ○ |
+| `max('a' != 'b' & true)` | × | ○ |
+| `$x as string == $y.toLowerCase()` | × | ○ |
+
+次の式は、いまの決まりをそのまま写しているので、どちらの入口も断る: 三項の結果を文字列として使う式
+（`($vip ? 'a' : 'b') + 'c'`）、`.名前()` を 2 回続ける式（`$s.trim().toUpperCase()`）。
+
+## しくみ
+
+1. `tinyexpression-neutral.ubnf` で読む。演算子のある式は、項と演算子を書いた順に並べた 1 つの節（`Infix`）になる。
+   優先順位では分けない。
+2. 式ごとに、数・文字列・真偽のどれになれるかを、字句・演算子・関数・枝から求める（下から上へ 1 回）。
+3. 場所が型を求めていればその型、求めていなければ下の決まりで 1 つ選び、いまの木を 1 回で組み立てる。
+
+3 までの結果は、既定のパーサーが返す木と同じ。評価の根を選ぶ処理や、書いた型への投影は、既定の入口と同じコードが行う。
+
+実装は Java が `org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader`、Rust が `rust/tinyexpression-rs/src/type_neutral.rs`。
+同じ作りなので、片方を直したらもう片方も直す。生成物は既定の文法と同じ手順で作る
+（`scripts/regenerate-ubnfc-parser.sh`、`rust/scripts/regenerate-ubnfc.sh`）。Classic 版はない（`classic` は 3.0 でなくなるため）。
+
+### 名前を付けた決まり（`HiddenRule`）
+
+既定の文法が「試す順番」で決めていたこと。この段では同じ結果になるように残した。直すのは
+[#291](https://github.com/opaopa6969/tinyexpression/issues/291)。
+「木が変わる式」は、その決まりを外すと、テストで使っている 953 式のうち何式の木が変わるか。
+
+| 決まり | 意味 | 木が変わる式 |
+|---|---|---:|
+| `number-first` | どの型にもなれる式（変数・メソッドの呼び出し・`if`）は、数とみなす | 386 |
+| `root-hint` | 式の全体が「型を書いた変数」だけのときは、書いた型の式に置き直す | 36 |
+| `if-is-any` | `if` は、枝の中身の型に関係なく、どの型の式にもなれる | 15 |
+| `ternary-is-number` | 括弧つきの三項は、枝の中身に関係なく、数の式 | 8 |
+| `cond-eq-boolean` | 条件の中の、型のわからないものどうしの `==` は、真偽の比較 | 7 |
+| `bare-comparison` | 枝・引数の中の、比較 1 つだけの式は、真偽の包みを省く（形だけ） | 5 |
+
+`number-first` は、試験では 404（Rust）と 421（Java）になる。Rust は `root-hint` の投影が「数とみなした木」から始まるために
+18 式が加わり、Java は投影の前の木で数えるために 35 式が加わる。
+
+## エラー
+
+書き方の誤りは、既定と同じように場所を指す。型の誤りは、合わない式の場所と理由を言う
+（Rust は `"stage":"type"`、終了コード 4。Java は `IllegalArgumentException`、`Parse failed at offset 4 (expected a number expression, found boolean): 1 + true`）。
+よくある書き間違い 16 個で比べた。▲ が指す場所。
+
+| 式と、既定が指す場所 | `type-neutral` |
+|---|---|
+| `if($a > 1){1}▲` | 同じ |
+| `1 +▲` | 同じ |
+| `if($a >▲){1}else{0}` | 同じ |
+| `$a + ▲* 2` | 同じ |
+| `max(1, 2▲` | 同じ |
+| `if($vip){$name + ▲}else{''}` | 同じ |
+| `if($vip){$name + 'x' ▲* }else{''}` | `if($vip){$name + 'x' * ▲}else{''}`。足りないのは `*` の後ろなので、より正しい |
+| `external greet($first + ' ' + ▲)` | 同じ |
+| `if($a == $b.trim( )▲{1}else{0}` | 同じ |
+| `if($a & ▲){1}else{0}` | 同じ |
+| `$a == 'x' &▲` | 同じ |
+| `match{$a == 1 -> 1▲}` | 同じ |
+| `1 + ▲true` | 同じ場所。理由は「数の式がいるのに真偽の式がある」 |
+| `toUpperCase(▲1)` | 同じ場所。理由は「文字列の式がいるのに数の式がある」 |
+| `▲foo(1)` | 同じ場所。理由は「知らない関数」 |
+| `if(1▲){2}else{3}` | `if(▲1){2}else{3}`。真偽でないのは `1` |
+
+固定している試験は `rust/tinyexpression-rs/tests/type-neutral/errors.tsv`。文の言い方と補完の比較は段 2
+（[#290](https://github.com/opaopa6969/tinyexpression/issues/290)）で行う。
+
+## 確かめ方
+
+- `rust/tinyexpression-rs/tests/type_neutral.rs` と Java の `TypeNeutralReaderTest` が、同じ式の束を読む。
+  - テストで使っている 953 式（`tests/java-diff/golden/formulas.jsonl`）。
+  - `tests/type-neutral/corpus.jsonl` の約 7,000 式: いまの文法からでたらめに作った式、953 式の部分を入れ替えた式、
+    テストにある断られる文字列。新しく読める式には `"new":true` の印がある。
+- 全部（約 31,000 式）は [`experiments/type-neutral/run.sh`](../experiments/type-neutral/README.md) で作り直して比べる。
+- 入れ子の深さも試験している。生成パーサーは木を組み立てる深さに上限があり、優先順位ごとに節を作る文法では、
+  いま読める入れ子の 3 分の 1 で断っていた。文法を平らにしたので、Rust ではどの形でもいまより深く読める
+  （入れ子 56〜142 段まで → 113〜177 段まで）。Java は呼び出し元のスタックの大きさで決まり、どちらの入口も数百段まで読める
+  （既定のスタックで、括弧だけの入れ子は 1,400 段ほど → 600 段ほど）。
+
+文法を変えるとき（段 2 で既定を切り替えるまで）は、`tinyexpression-p4.ubnf` と `tinyexpression-neutral.ubnf` の
+両方を直す。片方だけでは、上の試験が落ちる。

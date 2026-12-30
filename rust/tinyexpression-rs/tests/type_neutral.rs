@@ -6,47 +6,19 @@
 
 use std::path::Path;
 
+#[path = "type-neutral/jsonl.rs"]
+mod jsonl;
+use jsonl::texts;
+
+use tinyexpression_rs::formula_info::{self, LoaderOptions};
+use tinyexpression_rs::runtime::{
+    Context, ContextClock, Host, NoExternals, Options, Program, ResultType, XorShiftRandom,
+};
 use tinyexpression_rs::type_neutral::{parse_without, HiddenRule};
-use tinyexpression_rs::{parse, parse_with_engine, Ast, P4Engine};
+use tinyexpression_rs::{api, parse, parse_with_engine, Ast, FrontendError, P4Engine, Value};
 
 fn neutral(source: &str) -> Option<Ast> {
     parse_with_engine(source, P4Engine::TypeNeutral).ok()
-}
-
-/// The strings of `"key":"..."` fields in a JSON Lines file, through the crate's own reader.
-fn texts(path: &Path) -> Vec<(String, bool)> {
-    std::fs::read_to_string(path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
-        .lines()
-        .filter(|line| !line.is_empty())
-        .map(|line| (json_text(line), line.contains("\"new\":true")))
-        .collect()
-}
-
-/// The value of the `text` field (the corpora are written by Python's `json.dumps`).
-fn json_text(line: &str) -> String {
-    let start = line.find("\"text\":").expect("a text field") + 7;
-    let mut chars = line[start..].trim_start().chars();
-    assert_eq!(chars.next(), Some('"'));
-    let mut units: Vec<u16> = Vec::new();
-    loop {
-        match chars.next().expect("an open string") {
-            '"' => return String::from_utf16(&units).expect("valid UTF-16"),
-            '\\' => match chars.next().expect("an escape") {
-                'n' => units.push(10),
-                't' => units.push(9),
-                'r' => units.push(13),
-                'b' => units.push(8),
-                'f' => units.push(12),
-                'u' => {
-                    let hex: String = chars.by_ref().take(4).collect();
-                    units.push(u16::from_str_radix(&hex, 16).unwrap());
-                }
-                other => units.push(other as u16),
-            },
-            other => units.extend(other.encode_utf16(&mut [0; 2]).iter()),
-        }
-    }
 }
 
 fn file(relative: &str) -> std::path::PathBuf {
@@ -173,5 +145,192 @@ fn each_hidden_rule_decides_the_trees_issue_284_counted() {
             })
             .count();
         assert_eq!(changed, expected, "{}", rule.name());
+    }
+}
+
+/// The evaluators start from the root [`Program`] selects, so equal roots mean equal answers.
+#[test]
+fn programs_select_the_same_root_for_every_result_type() {
+    let root = |source: &str, result_type, engine| {
+        Program::new(source, Options::new(result_type).with_engine(engine))
+            .map(|program| program.root().cloned())
+            .map_err(|error| (error.kind, error.message))
+    };
+    for (source, _) in texts(&file("java-diff/golden/formulas.jsonl")) {
+        for of in [
+            ResultType::Float,
+            ResultType::String,
+            ResultType::Boolean,
+            ResultType::Object,
+        ] {
+            let today = root(&source, of, P4Engine::Ubnfc);
+            let later = root(&source, of, P4Engine::TypeNeutral);
+            assert!(today == later, "{of:?} {source}");
+        }
+    }
+}
+
+/// The formulas of issue #284's table, which the default reading rejects.
+#[test]
+fn formulas_that_start_with_a_variable_are_readable_everywhere() {
+    let mut context = Context::new();
+    context.set_boolean("vip", true);
+    context.set_string("name", "Aki");
+    context.set_string("a", "x");
+    context.set_string("b", " x ");
+    context.set_float("price", 5.0);
+    for (source, of, expected) in [
+        (
+            "if($vip){$name + '様'}else{$name}",
+            ResultType::String,
+            Value::String("Aki様".to_owned()),
+        ),
+        (
+            "if($a == $b.trim()){1}else{0}",
+            ResultType::Float,
+            Value::Number(1.0),
+        ),
+        (
+            "if($a == $b + 'x'){1}else{0}",
+            ResultType::Float,
+            Value::Number(0.0),
+        ),
+        (
+            "if($vip){$price > 0 & $price < 10}else{false}",
+            ResultType::Boolean,
+            Value::Boolean(true),
+        ),
+    ] {
+        assert!(parse(source).is_err(), "{source}");
+        let program =
+            Program::new(source, Options::new(of).with_engine(P4Engine::TypeNeutral)).unwrap();
+        let mut externals = NoExternals;
+        let mut random = XorShiftRandom::new(1);
+        let mut host = Host {
+            external: &mut externals,
+            clock: &ContextClock,
+            random: &mut random,
+        };
+        assert_eq!(
+            program.eval_tree(&mut context, &mut host),
+            Ok(expected.clone()),
+            "{source}"
+        );
+        assert_eq!(
+            program.compile().eval(&mut context, &mut host),
+            Ok(expected),
+            "{source}"
+        );
+    }
+    for source in [
+        "external greet($first + ' ' + $last)",
+        "external check($hour > 0 & $hour < 5)",
+    ] {
+        assert!(
+            parse(source).is_err() && neutral(source).is_some(),
+            "{source}"
+        );
+    }
+}
+
+/// Common mistakes: where each reading points. A type error names the wrong expression.
+#[test]
+fn errors_point_at_the_mistake() {
+    let place = |source: &str, engine| match parse_with_engine(source, engine).unwrap_err() {
+        FrontendError::Parse(diagnostic) => ("syntax", diagnostic.farthest.offset),
+        FrontendError::TypeMismatch { span, .. } => ("type", span.start),
+        other => panic!("{source}: {other}"),
+    };
+    for line in include_str!("type-neutral/errors.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        let fields: Vec<_> = line.split('\t').collect();
+        let [source, today, kind, later] = fields[..] else {
+            panic!("{line}");
+        };
+        assert_eq!(
+            place(source, P4Engine::Ubnfc),
+            ("syntax", today.parse().unwrap()),
+            "{source}"
+        );
+        assert_eq!(
+            place(source, P4Engine::TypeNeutral),
+            (kind, later.parse().unwrap()),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn documents_and_requests_choose_the_reading_by_p4_engine() {
+    let document = |field: &str| {
+        format!("{field}calculatorName:one\nresultType:string\nformula:\nif(true){{$name + '様'}}else{{''}}\n")
+    };
+    let load = |field: &str| formula_info::load(&document(field), &LoaderOptions::java_tests());
+    assert!(load("p4Engine:type-neutral\n").is_ok());
+    assert!(load("").is_err());
+    assert!(load("p4Engine:ubnfc\n").is_err());
+
+    let request = |engine: &str| {
+        api::eval_context_json(&format!(
+            "{{\"formula\":\"if(true){{$name + '様'}}else{{''}}\",\"resultType\":\"string\"{engine},\
+             \"variables\":[{{\"name\":\"name\",\"type\":\"string\",\"value\":\"Aki\"}}]}}"
+        ))
+    };
+    let answer = request(",\"p4Engine\":\"type-neutral\"");
+    assert_eq!(answer.exit_code, 0, "{}", answer.json);
+    assert!(answer.json.contains("Aki様"), "{}", answer.json);
+    assert_eq!(request("").exit_code, 3);
+    assert_eq!(request(",\"p4Engine\":\"antlr\"").exit_code, 2);
+}
+
+#[test]
+fn the_cli_takes_the_engine_before_the_file() {
+    let run = |arguments: &[&str]| {
+        let path = std::env::temp_dir().join(format!("type-neutral-{}.tiny", std::process::id()));
+        std::fs::write(&path, "if(1 > 0){$n + 1 > 0 & true}else{false}").unwrap();
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_tinyexpression"))
+            .args(arguments)
+            .arg(&path)
+            .output()
+            .unwrap();
+        std::fs::remove_file(&path).unwrap();
+        output.status.code()
+    };
+    assert_eq!(run(&["check"]), Some(3));
+    assert_eq!(run(&["check", "--p4-engine", "ubnfc"]), Some(3));
+    assert_eq!(run(&["check", "--p4-engine", "type-neutral"]), Some(0));
+    assert_eq!(run(&["parse", "--p4-engine", "type-neutral"]), Some(0));
+    assert_eq!(run(&["check", "--p4-engine", "antlr"]), Some(2));
+}
+
+/// The generated parsers stop building a tree at a fixed depth. A formula nested as deeply as the
+/// default reading allows must stay readable.
+#[test]
+fn nesting_is_not_more_limited_than_today() {
+    let nested = |(open, inner, close): (&str, &str, &str), depth: usize| {
+        format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
+    };
+    for shape in [
+        ("(", "1", ")"),
+        ("(", "'a'", ")"),
+        ("(", "true", ")"),
+        ("if(true){", "1", "}else{0}"),
+        ("if(true){1}else{", "1", "}"),
+        ("if(", "true", "){true}else{false}"),
+        ("max(", "1", ")"),
+        ("trim(", "'a'", ")"),
+        ("not(", "true", ")"),
+        ("call f(", "1", ")"),
+        ("(true?", "1", ":0)"),
+        ("match{true->", "1", ",default->0}"),
+    ] {
+        let deepest = (1..400)
+            .take_while(|depth| parse(&nested(shape, *depth)).is_ok())
+            .last()
+            .unwrap();
+        let source = nested(shape, deepest);
+        assert!(neutral(&source).is_some(), "{shape:?} at {deepest}");
     }
 }

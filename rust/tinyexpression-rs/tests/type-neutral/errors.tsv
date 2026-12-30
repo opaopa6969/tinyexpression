@@ -1,0 +1,17 @@
+# よくある書き間違い（#284 の 16 個）: 式、いまの入口が指す位置、type-neutral の入口の種類と位置（code point、farthest）
+if($a > 1){1}	13	syntax	13
+1 +	3	syntax	3
+if($a >){1}else{0}	7	syntax	7
+$a + * 2	5	syntax	5
+max(1, 2	8	syntax	8
+if($vip){$name + }else{''}	17	syntax	17
+if($vip){$name + 'x' * }else{''}	21	syntax	23
+external greet($first + ' ' + )	30	syntax	30
+if($a == $b.trim( ){1}else{0}	19	syntax	19
+if($a & ){1}else{0}	8	syntax	8
+$a == 'x' &	11	syntax	11
+match{$a == 1 -> 1}	18	syntax	18
+1 + true	4	type	4
+toUpperCase(1)	12	type	12
+foo(1)	0	type	0
+if(1){2}else{3}	4	type	3

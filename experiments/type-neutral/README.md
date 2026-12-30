@@ -5,7 +5,13 @@
 
 **結果: テストで使っている 953 式を 1 回で全部読めて、いまとまったく同じ木に組み立てられた。この案は続ける価値がある。**
 
-製品のコードは変えていない。ここにあるファイルは、ビルドにも配布物にも入らない。
+ここにあるファイルは、ビルドにも配布物にも入らない。製品には #289 で、Java・Rust のもう 1 つの入口 `type-neutral` として入れた
+（[docs/type-neutral-reading.md](../../docs/type-neutral-reading.md)）。`neutral.ubnf` と `retype.py` は実験の記録で、
+製品の文法（`tinyexpression-neutral.ubnf`）とは次の点が違う。
+
+- 製品の文法には、利用者の型のために足した 2 つがない（段 4 で足す）。
+- 製品の文法は、優先順位ごとに節を作らない。この実験の形だと、入れ子が深い式を生成パーサーが断る。
+- 製品の文法は、`external string(1)` や `$a asstring` のような、決まり文句と同じ名前・続けて書いた語も、いまと同じに読む。
 
 | ファイル | 中身 |
 |---|---|
@@ -14,13 +20,22 @@
 | `infer.py` | 素直な決まりだけで、式の型を求める |
 | `usertypes.py` | 利用者の型を、文法の外の表で渡す試し |
 | `natural.txt` | いまのパーサーが断る、普通の式 |
-| `check.py`・`run.sh` | 比べる道具と、最初からやり直す手順 |
+| `check.py`・`run.sh` | 比べる道具と、最初からやり直す手順。製品の試験が読む式の束もここで作る |
 
 ## やり直し方
 
 ```sh
 UBNFC_DIR=/path/to/ubnfc experiments/type-neutral/run.sh /tmp/type-neutral
 ```
+
+最後の段で、製品の Rust の入口も同じ式（約 31,000 式）で比べる。Java は、できた束を渡して比べる。
+
+```sh
+mvn test -Dtest=TypeNeutralReaderTest -Dtinyexpression.type.neutral.corpus=/tmp/type-neutral/corpus/full.jsonl
+```
+
+`rust/tinyexpression-rs/tests/type-neutral/corpus.jsonl`（Java・Rust の試験がいつも読む束）を作り直すときは、
+`/tmp/type-neutral/corpus/corpus.jsonl` を写す。
 
 要るものは ubnfc の checkout（使う版は `rust/ubnfc-pin.txt`）、cargo、python3。2 回目からは、作ったものを使い回すので速い。
 いま読める式の木が 1 つでも違うか、読めなくなったら、失敗を返す。
@@ -35,7 +50,8 @@ UBNFC_DIR=/path/to/ubnfc experiments/type-neutral/run.sh /tmp/type-neutral
 | 953 式の部分を、互いに入れ替えた式（種 1・2） | 8,000 | 5,969 | 0 | 0 | 31 | 2,000 |
 
 「同じ木」は、節の種類・項目・値・位置がすべて同じという意味。評価はこの木から始まるので、木が同じなら計算の答えも変わらない。
-引数の型の後ろに書いたコメントが、いまの木の型の名前に入る誤り（[#283](https://github.com/opaopa6969/tinyexpression/issues/283)）だけは、取り除いてから比べた。
+引数の型の後ろに書いたコメントが、いまの木の型の名前に入る誤り（[#283](https://github.com/opaopa6969/tinyexpression/issues/283)）だけは、取り除いてから比べた
+（#283 を直した後の版では、取り除かなくても同じ木になる）。
 
 `ubnfc validate` は、いまの文法に「この候補には届かない」（`W-CHOICE-SHADOWED-PATH`）という警告を 9 件出す。型中立の文法では 0 件。
 
@@ -99,7 +115,6 @@ match{$rank == gold -> 3, $rank == silver -> 2}    →  Rank の場合がない:
 ## まだ確かめていないこと
 
 - エラーの文の言い方と、エディタの補完が、いまより悪くならないか。
-- 型を付ける側は Python の試しだけで、Java・Rust にはまだない。
 - 953 式は、この repository のテストにある式。でたらめな式と入れ替えた式で補ったが、実際に使われている式のすべてではない。
 - コードブロックの入った式は、953 式の中の 5 式だけで確かめた。
 - 読む速さは別に測った。953 式の合計で、いま 69 ms、型中立 71 ms（同じ機械で交互に 3 回ずつ、式ごとの最短）。機械が混んでいたので、「ほぼ同じ」とだけ言える。
