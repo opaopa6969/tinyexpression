@@ -129,6 +129,7 @@ public class EvalContextContractTest {
         }
         if (formula.has("value")) {
           item.set("value", value(formula.get("value")));
+          item.set("text", formula.get("text"));
         } else {
           item.put("error", formula.at("/error/kind").asText());
         }

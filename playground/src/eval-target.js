@@ -27,6 +27,12 @@ export const REQUESTED_WITH = 'tinyexpression-playground';
 /** The probe request: the smallest formula, answered by the Java service with `"evaluator":"java"`. */
 export const PROBE_REQUEST = { operation: 'evalContext', formula: '1' };
 
+// JSON.parse で大きな long が丸まるため、表示には評価器の文字列を使う。
+// text を返さない旧サーバーでは従来の表示に戻す。
+export function formulaResultText({ text, value }) {
+  return text ?? (value.value === undefined ? value.kind : String(value.value));
+}
+
 const DISABLED = new Set(['', 'off', 'none', 'false', '0']);
 
 /** The server URL of a build setting (undefined = default), or null when the switch is disabled. */

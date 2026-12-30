@@ -55,6 +55,7 @@ trace-ok	evalTrace	{"formula":"if($x > 1){$x * 2}else{0}","variables":[{"name":"
 trace-create-failure	evalTrace	{"formula":"1 +"}
 trace-apply-failure	evalTrace	{"formula":"1 / 0","resultType":"int","numberType":"int"}
 run-ok	runContext	{"document":"tags:NORMAL\ndescription:first\nsiteId:1\ncheckKind:First\ncalculatorName:first\nresultType:float\nformula:$x + 1\n---END_OF_PART---\ncalculatorName:second\nresultType:string\nformula:'a' + $s\n---END_OF_PART---\n","variables":[{"name":"x","type":"float","value":"2"},{"name":"s","type":"string","value":"b"}]}
+run-long	runContext	{"document":"calculatorName:calcLong\nresultType:Long\nformula:423372036854775807+423372036854775807\n---END_OF_PART---\n"}
 run-apply-failure	runContext	{"document":"calculatorName:div\nresultType:int\nnumberType:int\nformula:1 / 0\n---END_OF_PART---\n"}
 run-stub	runContext	{"document":"calculatorName:fee\nformula:import sample.Fee#calculate as fee;\nexternal returning as number fee(1)\n---END_OF_PART---\n","externals":[{"class":"sample.Fee","method":"calculate","registered":true,"result":{"type":"float","value":"3"}}]}
 run-missing-document	runContext	{"formula":"1"}

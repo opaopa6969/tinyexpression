@@ -173,6 +173,14 @@ fn all(formulas: &[LoadedFormula]) -> Vec<&dyn DocumentFormula> {
     formulas.iter().map(|f| f as &dyn DocumentFormula).collect()
 }
 
+fn result_fields(value: &Value) -> String {
+    format!(
+        "\"value\":{},\"text\":{}",
+        value.canonical_json(),
+        json_string(&java_string(value))
+    )
+}
+
 fn formulas_json(
     formulas: &[&dyn DocumentFormula],
     evaluation: Option<(&Context, &mut dyn ExternalHost, u64)>,
@@ -190,7 +198,7 @@ fn formulas_json(
         // `context`, one host and one random sequence for all of them, in document order.
         for formula in formulas {
             let result = match formula.evaluate(&mut context.clone(), &mut host) {
-                Ok(value) => format!("\"value\":{}", value.canonical_json()),
+                Ok(value) => result_fields(&value),
                 Err(error) => {
                     failed = true;
                     format!("\"error\":{}", error.canonical_json())
@@ -377,11 +385,7 @@ fn evaluate_request(
     let trace = trace.as_deref();
     match calculator_result(result) {
         Ok(value) => Response::ok(with_trace(
-            format!(
-                "{{\"ok\":true,\"value\":{},\"text\":{}}}",
-                value.canonical_json(),
-                json_string(&java_string(&value))
-            ),
+            format!("{{\"ok\":true,{}}}", result_fields(&value)),
             trace,
         )),
         Err(error) => Response::failure(
