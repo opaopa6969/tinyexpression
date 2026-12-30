@@ -1,0 +1,81 @@
+package org.unlaxer.tinyexpression.lsp.p4;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.eclipse.lsp4j.Diagnostic;
+import org.eclipse.lsp4j.MessageActionItem;
+import org.eclipse.lsp4j.MessageParams;
+import org.eclipse.lsp4j.PublishDiagnosticsParams;
+import org.eclipse.lsp4j.ShowMessageRequestParams;
+import org.junit.Test;
+import org.unlaxer.tinyexpression.p4.P4ParserEngine;
+import org.unlaxer.tinyexpression.p4.P4PreferredAstMapper;
+
+/** #290 の比べる道具: Java の文と LSP の診断を、ubnfc と type-neutral で並べる。試験に一時的に置いて流し、終わったら消す（errors-290/README.md）。 */
+public class Te290CompareTest {
+  @Test
+  public void compare() throws Exception {
+    String in = System.getProperty("te290.inputs");
+    String out = System.getProperty("te290.output");
+    if (in == null) return;
+    JsonArray inputs = JsonParser.parseString(Files.readString(Path.of(in))).getAsJsonArray();
+    List<String> lines = new ArrayList<>();
+    for (var raw : inputs) {
+      String text = raw.getAsString();
+      JsonObject row = new JsonObject();
+      row.addProperty("text", text);
+      for (String engine : new String[] {"ubnfc", "type-neutral"}) {
+        System.setProperty(P4ParserEngine.SYSTEM_PROPERTY, engine);
+        try {
+          JsonObject r = new JsonObject();
+          try {
+            P4PreferredAstMapper.parse(text);
+            r.addProperty("java", "ok");
+          } catch (Throwable e) {
+            String m = String.valueOf(e.getMessage());
+            r.addProperty("java", e.getClass().getSimpleName() + ": " + (m.length() > 300 ? m.substring(0, 300) : m));
+          }
+          var server = new TinyExpressionP4LanguageServerExt();
+          List<PublishDiagnosticsParams> published = new ArrayList<>();
+          server.connect(new org.eclipse.lsp4j.services.LanguageClient() {
+            public void telemetryEvent(Object ignored) {}
+            public void publishDiagnostics(PublishDiagnosticsParams params) { published.add(params); }
+            public void showMessage(MessageParams ignored) {}
+            public CompletableFuture<MessageActionItem> showMessageRequest(ShowMessageRequestParams ignored) { return CompletableFuture.completedFuture(null); }
+            public void logMessage(MessageParams ignored) {}
+          });
+          try {
+            server.parseDocument("file:///te290.tinyexp", text);
+            JsonArray diags = new JsonArray();
+            if (!published.isEmpty()) {
+              for (Diagnostic d : published.get(published.size() - 1).getDiagnostics()) {
+                JsonObject o = new JsonObject();
+                o.addProperty("code", d.getCode() == null ? null : String.valueOf(d.getCode().get()));
+                o.addProperty("range", d.getRange().getStart().getLine() + ":" + d.getRange().getStart().getCharacter()
+                    + "-" + d.getRange().getEnd().getLine() + ":" + d.getRange().getEnd().getCharacter());
+                o.addProperty("message", d.getMessage());
+                diags.add(o);
+              }
+            }
+            r.add("lsp", diags);
+          } catch (Throwable e) {
+            r.addProperty("lspError", e.toString());
+          }
+          row.add(engine, r);
+        } finally {
+          System.clearProperty(P4ParserEngine.SYSTEM_PROPERTY);
+        }
+      }
+      lines.add(new Gson().toJson(row));
+    }
+    Files.write(Path.of(out), lines);
+  }
+}

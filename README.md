@@ -270,17 +270,19 @@ NUMBER / IDENTIFIER / STRING / code fence は旧 Parser への mapping を使わ
 | FormulaInfo ブロックのフィールド | `p4Engine:classic` | 1（最優先） |
 | `CalculatorCreatorRegistry.forBackend(backend, engine)` / `P4ParserEngine.with(engine, ...)` | `P4ParserEngine.CLASSIC` | 1 |
 | システムプロパティ（JVM 全体の非常口） | `-Dtinyexpression.p4.engine=classic` | 2 |
-| 既定 | `ubnfc` | 3 |
+| 既定 | `type-neutral`（#290 から。それまでは `ubnfc`） | 3 |
 
-値は `ubnfc` / `classic` / `type-neutral`（大文字小文字は無視。非推奨エイリアス `legacy` も `classic` として解釈される）。
+値は `type-neutral` / `ubnfc` / `classic`（大文字小文字は無視。非推奨エイリアス `legacy` も `classic` として解釈される）。
 それ以外はエラーになる（黙って既定に戻さない）。
-`type-neutral` は、式の形だけを 1 回で読み、型を後から決める入口（#289）。いま読める式は同じ木になり、
+**既定は `type-neutral`**（#290）。式の形だけを 1 回で読み、型を後から決める入口（#289）で、`ubnfc` が読める式は同じ木になり、
 `if($vip){$name + '様'}else{$name}` のように変数で始まる式も枝・引数・条件の中で読める。
-既定ではない。くわしくは [docs/type-neutral-reading.md](docs/type-neutral-reading.md)。
+前の既定に戻すときは `ubnfc` を選ぶ（`p4Engine:ubnfc`、`-Dtinyexpression.p4.engine=ubnfc`）。`ubnfc` は 3.x の間は残す。
+くわしくは [docs/type-neutral-reading.md](docs/type-neutral-reading.md)。
 構築した Calculator は `_tinyP4ParserEngine` マーカーに使ったエンジンを持つ。
 `tinyexpression.p4.memoize` は `classic` でだけ効く。`tinyexpression.p4.parse.timeout.millis` は
 両方で効くが、ubnfc は指数バックトラックを起こさない（packrat + 深さ上限）ので解析の前後でだけ見る。
-LSP/DAP（`tools/tinyexpression-p4-lsp-vscode`）の構文診断は 2.0 では旧経路のまま。
+LSP/DAP（`tools/tinyexpression-p4-lsp-vscode`）の構文診断は 2.0 では旧経路のまま。#290 から、旧経路が断っても
+既定のエンジンが読める式は、構文エラーにしない。
 
 性能（ubnfc facade 報告の実測、parse / Java 生成 / javac の合計）: fraud-alert 式 #5 は 2179 → 33 ms、
 fraud-alert 5 式の `FormulaInfoList.parse` は 2490 → 364 ms（6.8 倍）。小さい式では javac が支配的で差は小さい。

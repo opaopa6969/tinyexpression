@@ -1,6 +1,7 @@
-//! The type-neutral reading (issue #289) against the default one: the same tree - nodes, fields,
-//! values and positions - for every formula the default accepts, and still a rejection for what
-//! it rejects, except the formulas `corpus.jsonl` marks as newly readable.
+//! The type-neutral reading (issue #289, the default since #290) against the typed one (`ubnfc`,
+//! the default before): the same tree - nodes, fields, values and positions - for every formula
+//! the typed reading accepts, and still a rejection for what it rejects, except the formulas
+//! `corpus.jsonl` marks as newly readable.
 //!
 //! `TYPE_NEUTRAL_CORPUS=<file.jsonl>` adds a larger corpus (`experiments/type-neutral/run.sh`).
 
@@ -15,7 +16,12 @@ use tinyexpression_rs::runtime::{
     Context, ContextClock, Host, NoExternals, Options, Program, ResultType, XorShiftRandom,
 };
 use tinyexpression_rs::type_neutral::{parse_without, HiddenRule};
-use tinyexpression_rs::{api, parse, parse_with_engine, Ast, FrontendError, P4Engine, Value};
+use tinyexpression_rs::{api, parse_with_engine, Ast, FrontendError, P4Engine, Value};
+
+/// The typed reading, the default before #290.
+fn today(source: &str) -> Result<Ast, FrontendError> {
+    parse_with_engine(source, P4Engine::Ubnfc)
+}
 
 fn neutral(source: &str) -> Option<Ast> {
     parse_with_engine(source, P4Engine::TypeNeutral).ok()
@@ -33,7 +39,7 @@ fn every_formula_of_the_java_golden_reads_as_the_same_tree() {
     assert_eq!(formulas.len(), 953);
     let mut typed_errors = 0;
     for (source, _) in &formulas {
-        match parse(source) {
+        match today(source) {
             Ok(expected) => assert_eq!(difference(source, neutral(source), &expected), None),
             // Mixed explicit hints: both readings end in the same type error.
             Err(expected) => {
@@ -77,7 +83,7 @@ fn compare(formulas: &[(String, bool)], marked: bool) -> [usize; 3] {
     let mut counts = [0; 3];
     let mut problems = Vec::new();
     for (source, new) in formulas {
-        let kind = match (parse(source).ok(), neutral(source)) {
+        let kind = match (today(source).ok(), neutral(source)) {
             (Some(expected), later) => {
                 problems.extend(difference(source, later, &expected));
                 0
@@ -141,7 +147,7 @@ fn each_hidden_rule_decides_the_trees_issue_284_counted() {
         let changed = formulas
             .iter()
             .filter(|(source, _)| {
-                parse(source).ok().map(shape) != parse_without(source, rule).ok().map(shape)
+                today(source).ok().map(shape) != parse_without(source, rule).ok().map(shape)
             })
             .count();
         assert_eq!(changed, expected, "{}", rule.name());
@@ -170,7 +176,7 @@ fn programs_select_the_same_root_for_every_result_type() {
     }
 }
 
-/// The formulas of issue #284's table, which the default reading rejects.
+/// The formulas of issue #284's table, which the typed reading rejects.
 #[test]
 fn formulas_that_start_with_a_variable_are_readable_everywhere() {
     let mut context = Context::new();
@@ -201,7 +207,7 @@ fn formulas_that_start_with_a_variable_are_readable_everywhere() {
             Value::Boolean(true),
         ),
     ] {
-        assert!(parse(source).is_err(), "{source}");
+        assert!(today(source).is_err(), "{source}");
         let program =
             Program::new(source, Options::new(of).with_engine(P4Engine::TypeNeutral)).unwrap();
         let mut externals = NoExternals;
@@ -227,7 +233,7 @@ fn formulas_that_start_with_a_variable_are_readable_everywhere() {
         "external check($hour > 0 & $hour < 5)",
     ] {
         assert!(
-            parse(source).is_err() && neutral(source).is_some(),
+            today(source).is_err() && neutral(source).is_some(),
             "{source}"
         );
     }
@@ -269,8 +275,12 @@ fn documents_and_requests_choose_the_reading_by_p4_engine() {
     };
     let load = |field: &str| formula_info::load(&document(field), &LoaderOptions::java_tests());
     assert!(load("p4Engine:type-neutral\n").is_ok());
-    assert!(load("").is_err());
+    // #290: the default; `ubnfc` and the Java-only `classic` (alias `legacy`) read the typed way.
+    assert!(load("").is_ok());
     assert!(load("p4Engine:ubnfc\n").is_err());
+    assert!(load("p4Engine:classic\n").is_err());
+    assert!(load("p4Engine:legacy\n").is_err());
+    assert!(load("p4Engine:antlr\n").is_ok());
 
     let request = |engine: &str| {
         api::eval_context_json(&format!(
@@ -281,7 +291,8 @@ fn documents_and_requests_choose_the_reading_by_p4_engine() {
     let answer = request(",\"p4Engine\":\"type-neutral\"");
     assert_eq!(answer.exit_code, 0, "{}", answer.json);
     assert!(answer.json.contains("Aki様"), "{}", answer.json);
-    assert_eq!(request("").exit_code, 3);
+    assert_eq!(request("").exit_code, 0);
+    assert_eq!(request(",\"p4Engine\":\"ubnfc\"").exit_code, 3);
     assert_eq!(request(",\"p4Engine\":\"antlr\"").exit_code, 2);
 }
 
@@ -298,7 +309,7 @@ fn the_cli_takes_the_engine_before_the_file() {
         std::fs::remove_file(&path).unwrap();
         output.status.code()
     };
-    assert_eq!(run(&["check"]), Some(3));
+    assert_eq!(run(&["check"]), Some(0));
     assert_eq!(run(&["check", "--p4-engine", "ubnfc"]), Some(3));
     assert_eq!(run(&["check", "--p4-engine", "type-neutral"]), Some(0));
     assert_eq!(run(&["parse", "--p4-engine", "type-neutral"]), Some(0));
@@ -328,7 +339,7 @@ fn nesting_is_not_more_limited_than_today() {
         ("match{true->", "1", ",default->0}"),
     ] {
         let deepest = (1..400)
-            .take_while(|depth| parse(&nested(shape, *depth)).is_ok())
+            .take_while(|depth| today(&nested(shape, *depth)).is_ok())
             .last()
             .unwrap();
         let depth = deepest * 9 / 10;

@@ -22,12 +22,14 @@
   {
     "input": "1&&2",
     "operator": "&&",
-    "failureCp": 1
+    "failureCp": 1,
+    "wasmFailureCp": 2
   },
   {
     "input": "1 && 2",
     "operator": "&&",
-    "failureCp": 2
+    "failureCp": 2,
+    "wasmFailureCp": 3
   },
   {
     "input": "/*😀*/\r\ntrue && false",
@@ -67,12 +69,14 @@
   {
     "input": "1||2",
     "operator": "||",
-    "failureCp": 1
+    "failureCp": 1,
+    "wasmFailureCp": 2
   },
   {
     "input": "1 || 2",
     "operator": "||",
-    "failureCp": 2
+    "failureCp": 2,
+    "wasmFailureCp": 3
   },
   {
     "input": "/*😀*/\r\ntrue || false",

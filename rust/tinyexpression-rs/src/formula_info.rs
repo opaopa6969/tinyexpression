@@ -756,11 +756,15 @@ fn runtime_options(info: &FormulaInfo) -> Result<Options, LoadError> {
         // also the number type, anything else computes in float.
         None => NumberType::parse(&info.result_type).unwrap_or(NumberType::Float),
     };
-    // `p4Engine:type-neutral` selects the other reading, as in Java. The other values (`ubnfc`,
-    // the Java-only `classic`, anything unknown) stay plain extra fields read by the default.
+    // `p4Engine:` selects the reading, as in Java (#290: the default is `type-neutral`).
+    // `ubnfc` and the Java-only `classic` (and its alias `legacy`) read with the typed grammar,
+    // the default before #290; anything unknown stays a plain extra field read by the default.
     let engine = info
         .extra("p4Engine")
-        .and_then(P4Engine::parse)
+        .and_then(|name| match name.trim().to_ascii_lowercase().as_str() {
+            "classic" | "legacy" => Some(P4Engine::Ubnfc),
+            _ => P4Engine::parse(name),
+        })
         .unwrap_or_default();
     Ok(Options::new(result_type)
         .with_number_type(number_type)

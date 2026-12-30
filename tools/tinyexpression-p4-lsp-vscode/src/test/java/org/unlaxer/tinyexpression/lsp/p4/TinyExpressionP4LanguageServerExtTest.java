@@ -92,6 +92,23 @@ public class TinyExpressionP4LanguageServerExtTest {
         assertTrue(data.containsKey("fix"));
     }
 
+    /** #290: what the default engine reads and runs is not a syntax error in the editor. */
+    @Test
+    public void formulasTheDefaultEngineReadsAreNotSyntaxErrors() {
+        CapturingLanguageClient client = new CapturingLanguageClient();
+        server.connect(client);
+        for (String formula : new String[] {
+            "if($vip){$name + '様'}else{$name}",
+            "if($a == $b.trim()){1}else{0}",
+            "if($vip){$price > 0 & $price < 10}else{false}"}) {
+            server.parseDocument(TEST_URI, formula);
+            assertTrue(formula + ": " + client.lastDiagnostics, client.lastDiagnostics.isEmpty());
+        }
+        // A real mistake keeps the typed grammar's diagnostic.
+        server.parseDocument(TEST_URI, "if($vip){$name + }else{$name}");
+        assertFalse(client.lastDiagnostics.isEmpty());
+    }
+
     @Test
     public void variableDescriptionIsOptionalInGeneratedGrammar() {
         CapturingLanguageClient client = new CapturingLanguageClient();
