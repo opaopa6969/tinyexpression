@@ -77,11 +77,16 @@ pub(crate) fn parse_neutral(
     if !result.ok {
         let mut diagnostic = neutral_diagnostic(&result, source);
         diagnostic.expected = spell_neutral(&diagnostic.expected);
-        if diagnostic.expected.iter().any(|word| word == "inDayTimeRange")
+        if diagnostic
+            .expected
+            .iter()
+            .any(|word| word == "inDayTimeRange")
             && in_day_time_range(source, diagnostic.offset)
         {
             // The typed grammar expected a day of the week here; a bare name is one.
-            diagnostic.expected.extend(DAYS.iter().map(|day| (*day).to_owned()));
+            diagnostic
+                .expected
+                .extend(DAYS.iter().map(|day| (*day).to_owned()));
         }
         return Err(FrontendError::Parse(diagnostic));
     }

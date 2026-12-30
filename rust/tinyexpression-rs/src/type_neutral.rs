@@ -1556,7 +1556,10 @@ mod spelled_names {
             assert!(function_type(name).is_some(), "{name}");
         }
         for name in MEMBERS {
-            assert!(member_type(name.trim_start_matches('.')).is_some(), "{name}");
+            assert!(
+                member_type(name.trim_start_matches('.')).is_some(),
+                "{name}"
+            );
         }
     }
 

@@ -1,35 +1,52 @@
 # 型を後から決める読み方（`type-neutral`）
 
-P4 の式を読む、もう 1 つの入口。[#284](https://github.com/opaopa6969/tinyexpression/issues/284) の段 1
-（[#289](https://github.com/opaopa6969/tinyexpression/issues/289)）で入れた。**既定の入口は `ubnfc` のまま。**
+P4 の式を読む入口。[#284](https://github.com/opaopa6969/tinyexpression/issues/284) の段 1
+（[#289](https://github.com/opaopa6969/tinyexpression/issues/289)）で、もう 1 つの入口として入れ、
+段 2（[#290](https://github.com/opaopa6969/tinyexpression/issues/290)）で**既定にした**。
+前の既定の `ubnfc` は、戻すための入口として残してある（下の「前の入口に戻す」）。
 
-| | 既定（`ubnfc`） | `type-neutral` |
+| | `type-neutral`（既定、#290 から） | `ubnfc`（#290 までの既定） |
 |---|---|---|
-| 文法 | `tinyexpression-p4.ubnf` | `tinyexpression-neutral.ubnf` |
-| 型の決め方 | 読みながら、数 → 真偽 → 文字列の順に試す | 形だけを 1 回で読み、木ができた後に決める |
-| 返す木 | – | 既定と同じ木（節・項目・値・位置） |
-| 評価器 | – | 同じものをそのまま使う |
+| 文法 | `tinyexpression-neutral.ubnf` | `tinyexpression-p4.ubnf` |
+| 型の決め方 | 形だけを 1 回で読み、木ができた後に決める | 読みながら、数 → 真偽 → 文字列の順に試す |
+| 返す木 | `ubnfc` が読める式では、同じ木（節・項目・値・位置） | – |
+| 評価器 | 同じものをそのまま使う | – |
 
 ## 選び方
 
+何も書かなければ `type-neutral` で読む。
+
 | 場所 | 書き方 |
 |---|---|
-| FormulaInfo のブロック（Java・Rust） | `p4Engine:type-neutral` |
-| Java のコード | `P4ParserEngine.with(P4ParserEngine.TYPE_NEUTRAL, …)`、`CalculatorCreatorRegistry.forBackend(backend, P4ParserEngine.TYPE_NEUTRAL)` |
-| Java の JVM 全体 | `-Dtinyexpression.p4.engine=type-neutral` |
-| Rust のコード | `parse_with_engine(source, P4Engine::TypeNeutral)`、`Options::new(…).with_engine(P4Engine::TypeNeutral)` |
-| Rust の CLI | `tinyexpression parse --p4-engine type-neutral FILE`（`check`・`eval` も同じ） |
-| 要求 JSON（`eval-context`、C ABI、wasm） | `"p4Engine": "type-neutral"` |
+| FormulaInfo のブロック（Java・Rust） | `p4Engine:type-neutral`、`p4Engine:ubnfc` |
+| Java のコード | `P4ParserEngine.with(P4ParserEngine.UBNFC, …)`、`CalculatorCreatorRegistry.forBackend(backend, P4ParserEngine.UBNFC)` |
+| Java の JVM 全体 | `-Dtinyexpression.p4.engine=ubnfc` |
+| Rust のコード | `parse_with_engine(source, P4Engine::Ubnfc)`、`Options::new(…).with_engine(P4Engine::Ubnfc)` |
+| Rust の CLI | `tinyexpression parse --p4-engine ubnfc FILE`（`check`・`eval` も同じ） |
+| 要求 JSON（`eval-context`、C ABI、wasm） | `"p4Engine": "ubnfc"` |
 
-Java で P4 の文法を使わない実行方式（`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR`）には効かない。
-Rust の FormulaInfo は、`type-neutral` のほかの値（`ubnfc`・`classic`・知らない名前）を、これまでどおり既定で読む。
+Java で P4 の文法を使わない実行方式（`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR`）には効かない（下の「6 つの実行方式」）。
+Rust の FormulaInfo は、`ubnfc` と、Java だけの `classic`（別名 `legacy`）を `ubnfc` で読み、知らない値は既定で読む。
+Rust の `parse_formula_root` は、名前のとおり型つきの文法の根をそのまま返す API なので、入口の選択に関係なく
+`ubnfc` の文法で読む。
+
+## 前の入口に戻す
+
+既定を変えて困ったときは、上の表の `ubnfc` を書けば、#290 までと同じに読む。JVM 全体なら
+`-Dtinyexpression.p4.engine=ubnfc`、FormulaInfo なら困ったブロックに `p4Engine:ubnfc` を書く。Rust は
+`P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`。
+
+**残す期間**: `ubnfc` は 3.x の間は残し、外すのは早くても 4.0 にする。外す前に、
+隠れていた決まりの直し（段 3、[#291](https://github.com/opaopa6969/tinyexpression/issues/291)）と型の表（段 4・5）を終え、
+外す版を CHANGELOG で前もって知らせる。残している間は、文法を変えるときに `tinyexpression-p4.ubnf` と
+`tinyexpression-neutral.ubnf` の両方を直す（片方だけでは、下の試験が落ちる）。
 
 ## 新しく読める式
 
-変数で始まる式を、枝・引数・条件・宣言の中に書ける。既定の入口は `$name` だけで「数の式として読めた」とみなし、
+変数で始まる式を、枝・引数・条件・宣言の中に書ける。`ubnfc` は `$name` だけで「数の式として読めた」とみなし、
 残りの `+ '様'` が余って断る。
 
-| 式 | 既定 | `type-neutral` |
+| 式 | `ubnfc` | `type-neutral` |
 |---|---|---|
 | `if($vip){$name + '様'}else{$name}` | × | ○ |
 | `if($a == $b.trim()){1}else{0}` | × | ○ |
@@ -41,6 +58,27 @@ Rust の FormulaInfo は、`type-neutral` のほかの値（`ubnfc`・`classic`�
 次の式は、いまの決まりをそのまま写しているので、どちらの入口も断る: 三項の結果を文字列として使う式
 （`($vip ? 'a' : 'b') + 'c'`）、`.名前()` を 2 回続ける式（`$s.trim().toUpperCase()`）。
 
+### 6 つの実行方式と Rust での答え
+
+#284 の「読めない」式の表と、その仲間 14 個（`src/test/resources/newly-readable/cases.tsv`）を、既定の入口で計算した。
+Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が同じ表を読む。
+
+| 実行方式 | 読む文法 | 表の 14 個 |
+|---|---|---|
+| `AST_EVALUATOR`・`P4_AST_EVALUATOR` | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
+| Rust（`eval-context`・木の評価・compile） | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
+| `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` | P4 の木から Java を作る。ただし作る前に、`JAVA_CODE` の文法でも読む | 4 個を正しく答え（`#290` までは作れずに失敗していた）、10 個は失敗する |
+| `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` | 自分の文法（入口の選択は効かない） | 7 個を正しく答え、7 個は失敗する（#290 の前と同じ） |
+
+どの方式も、間違った答えは返さない。正しく答えるか、例外で断る。`DSL_JAVA_CODE` 系が断るのは次の 2 つの理由で、
+どちらも読み方とは関係なく前からある（「読める」側の `if($vip){'様 ' + $name}else{$name}` も同じく断る）。
+
+- 作る前に `JAVA_CODE` の文法でも読む（コードブロックを取り出すため）。この文法が読めない式（変数で始まる文字列の式、
+  `$x as string == …`）は `ParseException` になる。
+- 真偽の枝の中の比較で、型の書いていない変数を真偽として読む（`if($vip){$price > 0}else{false}` が `CompileError`）。
+
+どれも段 2 の範囲の外なので、別の issue で扱う。
+
 ## しくみ
 
 1. `tinyexpression-neutral.ubnf` で読む。演算子のある式は、項と演算子を書いた順に並べた 1 つの節（`Infix`）になる。
@@ -48,16 +86,16 @@ Rust の FormulaInfo は、`type-neutral` のほかの値（`ubnfc`・`classic`�
 2. 式ごとに、数・文字列・真偽のどれになれるかを、字句・演算子・関数・枝から求める（下から上へ 1 回）。
 3. 場所が型を求めていればその型、求めていなければ下の決まりで 1 つ選び、いまの木を 1 回で組み立てる。
 
-3 までの結果は、既定のパーサーが返す木と同じ。評価の根を選ぶ処理や、書いた型への投影は、既定の入口と同じコードが行う。
+3 までの結果は、`ubnfc` のパーサーが返す木と同じ。評価の根を選ぶ処理や、書いた型への投影は、`ubnfc` と同じコードが行う。
 
 実装は Java が `org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader`、Rust が `rust/tinyexpression-rs/src/type_neutral.rs`。
-同じ作りなので、片方を直したらもう片方も直す。生成物は既定の文法と同じ手順（ubnfc）で作る
+同じ作りなので、片方を直したらもう片方も直す。生成物は `ubnfc` の文法と同じ手順（ubnfc）で作る
 （`scripts/regenerate-ubnfc-parser.sh`、`rust/scripts/regenerate-ubnfc.sh`）。公開版の unlaxer（Classic）も、この文法から
 パーサーを生成できる。ただし `classic` は退避路なので、その上の `type-neutral` は用意していない。
 
 ### 名前を付けた決まり（`HiddenRule`）
 
-既定の文法が「試す順番」で決めていたこと。この段では同じ結果になるように残した。直すのは
+`ubnfc` の文法が「試す順番」で決めていたこと。段 1・段 2 では同じ結果になるように残した。直すのは
 [#291](https://github.com/opaopa6969/tinyexpression/issues/291)。
 「木が変わる式」は、その決まりを外すと、テストで使っている 953 式のうち何式の木が変わるか。
 

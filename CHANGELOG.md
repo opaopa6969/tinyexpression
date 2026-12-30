@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+- **既定の入口を `type-neutral` にした（#290、#284 の段 2）**: P4 の文法を使う 4 方式（`AST_EVALUATOR`・`DSL_JAVA_CODE`・
+  `P4_AST_EVALUATOR`・`P4_DSL_JAVA_CODE`）と Rust（ライブラリ・CLI・要求 JSON・FormulaInfo・C ABI・wasm）は、何も選ばなければ
+  型を後から決める読み方で読む。
+  - これまで読めた式は、同じ木と同じ答えになる（Java の差分 golden の 953 式と、でたらめな式など 7,102 式で確かめた）。
+  - 変数で始まる式を、枝・引数・条件の中に書ける（`if($vip){$name + '様'}else{$name}`、`if($a == $b.trim()){1}else{0}`、
+    `external greet($first + ' ' + $last)` など）。`AST_EVALUATOR`・`P4_AST_EVALUATOR` と Rust は #284 の表のすべてを
+    正しく答える。`DSL_JAVA_CODE` 系は、作る前に `JAVA_CODE` の文法でも読むので、一部はこれまでどおり断る。
+    `JAVA_CODE` 系は自分の文法で読むので変わらない（docs/type-neutral-reading.md の「6 つの実行方式」）。
+  - **前の既定に戻す方法**: `p4Engine:ubnfc`（FormulaInfo のブロック）、`-Dtinyexpression.p4.engine=ubnfc`（JVM 全体）、
+    `P4ParserEngine.UBNFC`（Java）、`P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`（Rust）。
+    `ubnfc` は 3.x の間は残し、外すのは早くても 4.0（外す版は前もって知らせる）。
+  - Rust の FormulaInfo は、`p4Engine:classic`（別名 `legacy`）を、これまでどおり型つきの文法（`ubnfc`）で読む。
+  - 構文エラーの「期待される入力」は、型つきの文法と同じように語で並べる（`BARE_NAME` などの内部名を、関数名・`true`・
+    `.trim`・曜日などに直す）。playground の補完は、この並びで候補を絞るので、これまで出た候補は消えない。
+    型の誤りは、場所と理由を言う（`1 + true` → `expected a number expression, found boolean`）。関数名や `var`・`import`
+    だけを書きかけたときは、続きの書き方も言う（`unknown name sqrt (a function call is written sqrt(...))`）。
+  - LSP（`tools/tinyexpression-p4-lsp-vscode`）は、型つきの文法で断っても既定の入口で読める式を、構文エラーにしない。
+    それ以外の診断の文は変わらない。
+  - 比べた結果は [docs/type-neutral-reading.md](docs/type-neutral-reading.md) の「エラー」。
+  - Rust の `P4Engine::default()` は `TypeNeutral` になった。`parse_formula_root` は、これまでどおり型つきの文法の根を返す。
+
 ### Fixed
 - **計算の答えが変わる修正（#282）**: 型が書いていないものどうしの `==` / `!=` が、中身が違っても「同じ」と答えることが
   あった。変数どうし（`if($a == $b){…}`、`match` の条件、`not($a == $b)`）、括弧で囲んだ変数（`($a) == ($b)`）、
@@ -35,7 +57,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - **型を後から決める読み方 `type-neutral`（#289、#284 の段 1）**: P4 の式を読む、もう 1 つの入口。式の形だけを 1 回で読み、
-  型は木ができた後に決めて、いまと同じ木に組み立て直す。評価器（6 方式と Rust）はそのまま使う。**既定の入口は変わらない。**
+  型は木ができた後に決めて、いまと同じ木に組み立て直す。評価器（6 方式と Rust）はそのまま使う。既定の入口は、この段では
+  変えなかった（#290 で既定にした。上の Changed）。
   - 選び方は Java が `P4ParserEngine.TYPE_NEUTRAL`・`p4Engine:type-neutral`・`-Dtinyexpression.p4.engine=type-neutral`、
     Rust が `parse_with_engine`・`Options::with_engine`・`p4Engine:type-neutral`・CLI の `--p4-engine type-neutral`・
     要求 JSON の `"p4Engine"`。
