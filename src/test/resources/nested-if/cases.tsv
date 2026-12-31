@@ -1,4 +1,4 @@
-# if の枝の中に、もう 1 つ if（や match・文字列の計算）を書いた式（issue #303）。
+# if の枝の中に、もう 1 つ if（や match・文字列の計算）を書いた式（issue #303）。後ろのほうは、数を返す式の条件に書いた if（issue #306）。
 # 6 つの実行方式（Java）と、Rust の eval-context が、同じ表を読む。
 # 列: id	結果の型（string・float・boolean）	式	変数（名前:種類=値 を , で区切る。種類は number・string・boolean。空なら -）	答え
 issue_literal_condition	string	if($c){if(false){'s'}else{'d'}}else{''}	c:boolean=true	d
