@@ -1,0 +1,18 @@
+# #284 の「読めない」式の表と、その仲間（#290）。既定の入口（type-neutral）で読め、この答えになる。
+# 前の既定（ubnfc）は、どれも読めない。Java の VariableEqualityAllBackendsTest と同じ書き方:
+# id<TAB>式<TAB>結果の型（float|string|boolean）<TAB>変数（名前:種類=値、- はなし）<TAB>答え
+# external は Java が org.unlaxer.tinyexpression.NewlyReadableExternals を呼び、Rust は同じ答えの stub を使う。
+suffix-vip	if($vip){$name + '様'}else{$name}	string	vip:boolean=true,name:string=山田	山田様
+suffix-plain	if($vip){$name + '様'}else{$name}	string	vip:boolean=false,name:string=山田	山田
+trim-same	if($a == $b.trim()){1}else{0}	float	a:string=x,b:string=  x  	1
+trim-other	if($a == $b.trim()){1}else{0}	float	a:string=x,b:string=  y	0
+concat-same	if($a == $b + 'x'){1}else{0}	float	a:string=yx,b:string=y	1
+concat-other	if($a == $b + 'x'){1}else{0}	float	a:string=yy,b:string=y	0
+range-in	if($vip){$price > 0 & $price < 10}else{false}	boolean	vip:boolean=true,price:number=5	true
+range-out	if($vip){$price > 0 & $price < 10}else{false}	boolean	vip:boolean=true,price:number=20	false
+range-not-vip	if($vip){$price > 0 & $price < 10}else{false}	boolean	vip:boolean=false,price:number=5	false
+greet	external org.unlaxer.tinyexpression.NewlyReadableExternals#greet($first + ' ' + $last)	float	first:string=Ada,last:string=Lovelace	12
+check-in	external org.unlaxer.tinyexpression.NewlyReadableExternals#check($hour > 0 & $hour < 5)	float	hour:number=3	1
+check-out	external org.unlaxer.tinyexpression.NewlyReadableExternals#check($hour > 0 & $hour < 5)	float	hour:number=7	0
+as-string	$x as string == $y.toLowerCase()	boolean	x:string=abc,y:string=ABC	true
+as-string-other	$x as string == $y.toLowerCase()	boolean	x:string=abc,y:string=ABD	false

@@ -7,7 +7,8 @@ use std::time::Duration;
 use tinyexpression_rs::generated::ubnfc::metadata::CATALOGS;
 use tinyexpression_rs::generated::ubnfc::ParseOptions;
 use tinyexpression_rs::{
-    parse, parse_formula_root, parse_formula_root_with_options, Ast, FrontendError,
+    parse, parse_formula_root, parse_formula_root_with_options, parse_with_engine, Ast,
+    FrontendError, P4Engine,
 };
 
 fn fixture(name: &str) -> PathBuf {
@@ -294,12 +295,23 @@ fn invalid_root_keeps_the_formula_diagnostic() {
     else {
         panic!("expected parse diagnostic");
     };
-    let FrontendError::Parse(actual) = parse(source).expect_err("invalid comparison must fail")
+    // `parse_formula_root` is the typed grammar's root; the typed reading keeps its diagnostic.
+    let FrontendError::Parse(actual) =
+        parse_with_engine(source, P4Engine::Ubnfc).expect_err("invalid comparison must fail")
     else {
         panic!("expected parse diagnostic");
     };
     assert_eq!(memoized, primary);
     assert_eq!(actual, primary);
+    // The default (type-neutral since #290) points at the same place.
+    let FrontendError::Parse(default) = parse(source).expect_err("invalid comparison must fail")
+    else {
+        panic!("expected parse diagnostic");
+    };
+    assert_eq!(
+        (default.kind, default.offset),
+        (primary.kind, primary.offset)
+    );
 }
 
 #[test]

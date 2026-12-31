@@ -531,7 +531,7 @@ public final class TypeNeutralReader {
       if (type == wanted) return function(node);
     }
     if (base instanceof Name name && !isTruth(name)) {
-      throw wrong(primarySpan(name), "unknown name " + name.text());
+      throw wrong(primarySpan(name), unknownName(name.text()));
     }
     throw mismatch(primarySpan(base), wanted,
         isObjectExternal(base) ? Type.OBJECT.word() : describe(primaryTypes(base)));
@@ -593,6 +593,25 @@ public final class TypeNeutralReader {
 
   private BooleanCaseValueExpr booleanValue(Object value) {
     return put(at(items(value)), new BooleanCaseValueExpr(bool(value)));
+  }
+
+  /**
+   * {@code unknown name X}, and how to go on when {@code X} is a function or a word that starts a
+   * declaration. The typed grammar said what it expected after these words ({@code sqrt} →
+   * {@code (}, {@code var} → {@code $}); this reading reads them as a bare name, so the message
+   * says it instead (#290). Same wording as the Rust {@code type_neutral::unknown_name}.
+   */
+  static String unknownName(String name) {
+    if (functionType(name) != null) {
+      return "unknown name " + name + " (a function call is written " + name + "(...))";
+    }
+    if (name.equals("var") || name.equals("variable")) {
+      return "unknown name " + name + " (a variable declaration is written " + name + " $name ...;)";
+    }
+    if (name.equals("import")) {
+      return "unknown name import (an import is written import Class#method as name;)";
+    }
+    return "unknown name " + name;
   }
 
   private static Type functionType(String name) {

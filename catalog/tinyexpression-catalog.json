@@ -3006,16 +3006,16 @@
       "scope": "formulaInfo",
       "type": "enum",
       "description": {
-        "ja": "P4 parser エンジン（既定 ubnfc、classic は 2.x の退避路、legacy は非推奨別名、type-neutral は型を後から決める読み方）。",
-        "en": "P4 parser engine (default ubnfc; classic is the 2.x escape hatch; legacy is a deprecated alias; type-neutral decides types after parsing)."
+        "ja": "P4 parser エンジン（既定 type-neutral は型を後から決める読み方、ubnfc は前の既定で戻すときに使う、classic は 2.x の退避路、legacy は非推奨別名）。",
+        "en": "P4 parser engine (default type-neutral decides types after parsing; ubnfc is the previous default, the way back; classic is the 2.x escape hatch; legacy is a deprecated alias)."
       },
       "values": [
+        "type-neutral",
         "ubnfc",
         "classic",
-        "legacy",
-        "type-neutral"
+        "legacy"
       ],
-      "default": "ubnfc",
+      "default": "type-neutral",
       "source": "src/main/java/org/unlaxer/tinyexpression/p4/P4ParserEngine.java"
     },
     {

@@ -32,7 +32,8 @@ import org.unlaxer.tinyexpression.parser.StringLiteralParser;
  * Pins implementation details of the {@code classic} engine (unlaxer Classic, deprecated alias
  * {@code legacy}; {@link ClassicP4PreferredAstMapper}): deferred-diagnostics safety of the
  * combinator root graphs, the in-parse deadline listener and its retry budget. Scoped to
- * {@code classic} since 2.0.0 (issue #183): the default ubnfc engine has no combinator graph and
+ * {@code classic} since 2.0.0 (issue #183): the ubnfc-generated engines ({@code type-neutral}, the
+ * default since #290, and {@code ubnfc}) have no combinator graph and
  * checks the deadline only before/after parsing, so these internals do not exist there. The
  * public-surface behaviour (messages, exception types) of both engines is pinned by
  * {@code UbnfcParityTest}. Remove together with {@code classic} in 3.0.

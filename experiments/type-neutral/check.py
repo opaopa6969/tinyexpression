@@ -36,7 +36,8 @@ problems = []       # 1 つでもあれば、終わりに失敗を返す
 
 # ── 2 つのパーサーを呼ぶ ──────────────────────────────────────────────────
 def today(texts, *options):
-    """いまの木。断られた式は None。"""
+    """いまの木（型つきの文法 `ubnfc`。#290 までの既定）。断られた式は None。"""
+    options = options or ('--p4-engine', 'ubnfc')
     def one(text):
         run = subprocess.run([os.environ['TE_CLI'], 'parse', *options, '-'], input=text.encode(), capture_output=True)
         return json.loads(run.stdout)['ast'] if run.returncode == 0 else None
@@ -179,7 +180,8 @@ if(1){2}else{3}""".split('\n')
 def check_errors():
     """エラーの場所に ▲ を付けて並べる。"""
     for text, result in zip(ERRORS, neutral_results(ERRORS)):
-        run = subprocess.run([os.environ['TE_CLI'], 'parse', '-'], input=text.encode(), capture_output=True)
+        run = subprocess.run([os.environ['TE_CLI'], 'parse', '--p4-engine', 'ubnfc', '-'], input=text.encode(),
+                             capture_output=True)
         at = json.loads(run.stdout)['diagnostic']['offset']
         if result['ast']:
             later = '書き方は正しいので、型を付ける側が言う'

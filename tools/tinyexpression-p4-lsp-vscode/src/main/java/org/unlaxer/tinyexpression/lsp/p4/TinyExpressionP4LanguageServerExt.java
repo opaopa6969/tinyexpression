@@ -622,6 +622,18 @@ public class TinyExpressionP4LanguageServerExt extends TinyExpressionP4LanguageS
         parsedAst = P4PreferredAstMapper.parseDetailed(formulaContent);
         ast = parsedAst.ast();
       } catch (Exception ignored) {}
+    } else if (source != null) {
+      // #290: the default engine (type-neutral) also reads formulas the typed grammar of this
+      // server rejects, e.g. `if($vip){$name + '様'}else{$name}`. Those run, so they are not
+      // syntax errors here either. Everything else keeps the typed grammar's diagnostic.
+      try {
+        parsedAst = P4PreferredAstMapper.parseDetailed(formulaContent);
+        ast = parsedAst.ast();
+        result = new ParseResult(true, formulaContent.length(), formulaContent.length());
+        ctxDiag = null;
+      } catch (Exception stillRejected) {
+        parsedAst = null;
+      }
     }
     List<SemanticIssue> semanticIssues =
         computeStrictMatchSemanticIssues(formulaContent, parsedAst, result);

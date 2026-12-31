@@ -244,14 +244,20 @@ The previous combinator path stays selectable as **`classic`** (unlaxer Classic)
 | FormulaInfo block field | `p4Engine:classic` | 1 (highest) |
 | `CalculatorCreatorRegistry.forBackend(backend, engine)` / `P4ParserEngine.with(engine, ...)` | `P4ParserEngine.CLASSIC` | 1 |
 | System property (JVM-wide escape hatch) | `-Dtinyexpression.p4.engine=classic` | 2 |
-| Default | `ubnfc` | 3 |
+| Default | `type-neutral` (since #290; `ubnfc` before) | 3 |
 
-Values are `ubnfc` / `classic` (case-insensitive; the deprecated alias `legacy` also resolves to
+Values are `type-neutral` / `ubnfc` / `classic` (case-insensitive; the deprecated alias `legacy` also resolves to
 `classic`); anything else is an error, never a silent fallback.
+**The default is `type-neutral`** (#290): it reads the shape of a formula once and decides the types afterwards
+(#289). Every formula `ubnfc` reads gets the same tree, and formulas that start with a variable inside a branch,
+an argument or a condition (`if($vip){$name + '様'}else{$name}`) read too. To get the previous default back,
+choose `ubnfc` (`p4Engine:ubnfc`, `-Dtinyexpression.p4.engine=ubnfc`); `ubnfc` stays through 3.x. See
+[docs/type-neutral-reading.md](docs/type-neutral-reading.md) (Japanese).
 Calculators carry the engine that built them in the `_tinyP4ParserEngine` marker.
 `tinyexpression.p4.memoize` only affects `classic`. `tinyexpression.p4.parse.timeout.millis` applies to
 both, but ubnfc (packrat + depth limit, no exponential backtracking) checks it only before/after parsing.
-LSP/DAP syntax diagnostics (`tools/tinyexpression-p4-lsp-vscode`) keep the previous path in 2.0.
+LSP/DAP syntax diagnostics (`tools/tinyexpression-p4-lsp-vscode`) keep the previous path in 2.0. Since #290 a
+formula that the previous path rejects but the default engine reads is not reported as a syntax error.
 
 Performance (measured in the ubnfc facade report; parse + Java generation + javac): fraud-alert formula
 #5 2179 → 33 ms; `FormulaInfoList.parse` of the five fraud-alert formulas 2490 → 364 ms (6.8×). For small

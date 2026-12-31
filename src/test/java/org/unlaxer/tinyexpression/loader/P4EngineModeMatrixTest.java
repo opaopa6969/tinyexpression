@@ -24,7 +24,8 @@ import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
  * FormulaInfo -> P4 parse -> (Java emit -> javac ->) execute, under every way of selecting the P4
  * parser engine (issue #183), for every backend that parses with the P4 grammar.
  *
- * <p>Selections: none (default = ubnfc), {@code p4Engine:ubnfc}, {@code p4Engine:classic},
+ * <p>Selections: none (default = type-neutral since #290), {@code p4Engine:ubnfc},
+ * {@code -Dtinyexpression.p4.engine=ubnfc} (the way back to the default before #290), {@code p4Engine:classic},
  * {@code -Dtinyexpression.p4.engine=classic}, {@code -D...=classic} overridden by
  * {@code p4Engine:ubnfc} (the block field is more specific than the JVM-wide property), and both
  * the block field and the property spelled with the deprecated {@code legacy} alias, and
@@ -52,8 +53,9 @@ public class P4EngineModeMatrixTest {
       new Case("float", "if(1 > 0 & 2 > 1){1}else{0}", 1));
 
   enum Selection {
-    DEFAULT(null, null, P4ParserEngine.UBNFC),
+    DEFAULT(null, null, P4ParserEngine.TYPE_NEUTRAL),
     FIELD_UBNFC("ubnfc", null, P4ParserEngine.UBNFC),
+    PROPERTY_UBNFC(null, "ubnfc", P4ParserEngine.UBNFC),
     FIELD_CLASSIC("classic", null, P4ParserEngine.CLASSIC),
     PROPERTY_CLASSIC(null, "classic", P4ParserEngine.CLASSIC),
     FIELD_BEATS_PROPERTY("ubnfc", "classic", P4ParserEngine.UBNFC),
