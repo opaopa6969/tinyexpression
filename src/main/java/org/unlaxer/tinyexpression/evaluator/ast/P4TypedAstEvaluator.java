@@ -1767,13 +1767,13 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
       return local(name) != null || outer(name).map(context -> context.isExists(name)).orElse(false);
     }
 
-    /** A local value, or the field a dotted name reads from a local record (#292). */
+    /** A local value, or the field a name with a path reads from a local record (#292). */
     private Object local(String name) {
       Object value = localValues.get(name);
       return value == null ? RecordFields.read(name, localValues::get) : value;
     }
 
-    /** The outer scope, unless a local record hides the variable a dotted name starts with. */
+    /** The outer scope, unless a local record hides the variable a name with a path starts with. */
     private Optional<CalculationContext> outer(String name) {
       String base = RecordFields.base(name);
       return base != null && localValues.get(base) != null ? Optional.empty() : Optional.of(delegate);

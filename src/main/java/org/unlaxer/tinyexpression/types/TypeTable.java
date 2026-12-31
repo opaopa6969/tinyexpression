@@ -2,6 +2,7 @@ package org.unlaxer.tinyexpression.types;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,9 @@ public final class TypeTable {
       Set.of("default", "if", "else", "match", "external", "call", "internal");
   private static final List<String> TYPE_WORDS = List.of("number", "Number", "float", "Float",
       "string", "String", "boolean", "Boolean", "object", "Object");
+
+  /** Records inside one another. Values are checked down the records, one call for each. */
+  private static final int MAX_DEPTH = 64;
 
   private final Map<String, Shape> types = new TreeMap<>();
   private final Map<String, Type> variables = new TreeMap<>();
@@ -213,13 +217,28 @@ public final class TypeTable {
      */
     public void check(CalculationContext context) {
       for (Input input : paths) {
-        Object value = read(context, input.path(), table.plain(input.type()));
-        // A value of another kind is there under another lookup.
-        for (Type kind : List.of(Type.NUMBER, Type.STRING, Type.BOOLEAN, Type.OBJECT)) {
-          if (value == null) value = read(context, input.path(), kind);
+        String path = input.path();
+        String shown = path.replace(RecordFields.SEPARATOR, '.');
+        // What a field is read from must be a record, or the field would only seem missing.
+        for (int end = path.indexOf(RecordFields.SEPARATOR); end >= 0;
+            end = path.indexOf(RecordFields.SEPARATOR, end + 1)) {
+          Object owner = given(context, path.substring(0, end), Type.OBJECT);
+          require(owner == null || owner instanceof Map, owner, shown.substring(0, end), "a record");
         }
-        table.check(value, input.type(), input.path());
+        table.check(given(context, path, table.plain(input.type())), input.type(), shown);
       }
+    }
+
+    /**
+     * The value of a variable or field, looked up as its type first. A value of another kind is there
+     * under another lookup.
+     */
+    private static Object given(CalculationContext context, String path, Type plain) {
+      Object value = read(context, path, plain);
+      for (Type kind : List.of(Type.NUMBER, Type.STRING, Type.BOOLEAN, Type.OBJECT)) {
+        if (value == null) value = read(context, path, kind);
+      }
+      return value;
     }
 
     private static Object read(CalculationContext context, String path, Type kind) {
@@ -276,7 +295,8 @@ public final class TypeTable {
     Map<String, Object> written = section(parts, "types");
     written.keySet().forEach(TypeTable::checkTypeName);
     written.forEach((name, shape) -> types.put(name, readShape(shape, "type " + name, written)));
-    types.keySet().forEach(name -> rejectCycle(name, new ArrayList<>()));
+    Map<String, Integer> depths = new HashMap<>();
+    types.keySet().forEach(name -> depth(name, new ArrayList<>(), depths));
     section(parts, "variables").forEach((name, type) -> {
       String what = "variable " + name;
       checkName(name, what);
@@ -427,17 +447,33 @@ public final class TypeTable {
     throw wrong(what + ": " + key + " must be a string");
   }
 
-  /** A record that contains itself would have no end. */
-  private void rejectCycle(String name, List<String> path) {
+  /**
+   * How many records are inside one another. A record that contains itself would have no end.
+   * {@code known} keeps the answer for each type, so every type is looked at once.
+   */
+  private int depth(String name, List<String> path, Map<String, Integer> known) {
+    if (known.containsKey(name)) return known.get(name);
+    boolean again = path.contains(name);
     path.add(name);
-    if (path.indexOf(name) < path.size() - 1) {
+    if (again) {
       throw wrong("type " + name + ": a record cannot contain itself ("
           + String.join(" > ", path) + ")");
     }
+    int depth = 0;
     if (types.get(name) instanceof RecordShape shape) {
-      shape.fields().values().stream().filter(Type::isUser)
-          .forEach(type -> rejectCycle(type.name(), path));
+      if (path.size() > MAX_DEPTH) throw tooDeep(path.get(0));
+      for (Type type : shape.fields().values()) {
+        if (type.isUser()) depth = Math.max(depth, depth(type.name(), path, known));
+      }
+      depth++;
     }
     path.remove(path.size() - 1);
+    if (depth > MAX_DEPTH) throw tooDeep(name);
+    known.put(name, depth);
+    return depth;
+  }
+
+  private static IllegalArgumentException tooDeep(String name) {
+    return wrong("type " + name + ": records nest deeper than " + MAX_DEPTH);
   }
 }

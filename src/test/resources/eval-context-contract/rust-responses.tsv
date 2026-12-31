@@ -70,3 +70,4 @@ types-value-not-a-candidate	5	{"ok":false,"stage":"apply","error":{"kind":"Calcu
 types-no-matching-case	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"no case of the match fits: the value is not one of the candidates"}}
 types-bad-table	2	{"ok":false,"stage":"request","message":"typeTable: type A: write one of candidates, number, record"}
 types-bad-record	2	{"ok":false,"stage":"request","message":"variable o.a: a field cannot be an array"}
+types-no-matching-case-is-no-external	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"no case of the match fits: the value is not one of the candidates"}}

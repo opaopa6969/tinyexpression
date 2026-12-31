@@ -390,7 +390,7 @@ fn cli_reports_usage_errors_on_stderr_and_exit_two() {
     assert!(stdout(&output).is_empty());
     assert_eq!(
         stderr(&output),
-        "usage: tinyexpression <parse|check|eval> [--p4-engine NAME] [FILE|-]\n       tinyexpression eval --trace [FILE|-]\n       tinyexpression <load|run> [--default-backend NAME] [FILE|-]\n       tinyexpression eval-context [--trace] [FILE|-]\n       tinyexpression run-context [FILE|-]\n"
+        "usage: tinyexpression <parse|check|eval> [--p4-engine NAME] [FILE|-]\n       tinyexpression <parse|check> --types TABLE [FILE|-]\n       tinyexpression eval --trace [FILE|-]\n       tinyexpression <load|run> [--default-backend NAME] [--types TABLE] [FILE|-]\n       tinyexpression eval-context [--trace] [FILE|-]\n       tinyexpression run-context [FILE|-]\n"
     );
 }
 

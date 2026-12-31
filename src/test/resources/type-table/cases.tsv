@@ -75,3 +75,7 @@ number	3.0	$size
 string	gold	$memo
 number	6.0	max($order.first.count, 6)
 number	30.0	min($order.total, $order.first.price)
+boolean	false	1 == $rate
+string	silver	(string)$rank
+number	2.0	if($color == gold){call score(silver)}else{0} number score($color as Rank){ match{$color == gold -> 1, $color == silver -> 2, $color == bronze -> 3} }
+number	1.0	if($rank == silver){call score(red)}else{0} number score($rank as Color){ match{$rank == red -> 1, $rank == gold -> 2} }

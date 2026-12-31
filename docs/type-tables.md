@@ -60,7 +60,7 @@ external returning as Rank shop.Price#classify($order.total) == gold
 | `{"record": {"項目": "型", …}}` | 項目の組 | Java は `Map<String, ?>`、Rust は `type_table::record` | `object` |
 
 - 項目の型には、表の型と、言語の `number`・`string`・`boolean`・`object` が書けます。
-- **項目の組は、自分自身を含められません**（`A > B > A` も）。型をたどる処理は部品へ降りるだけなので、必ず止まります。
+- **項目の組は、自分自身を含められません**（`A > B > A` も）。組の中の組は 64 段までです。型をたどる処理は部品へ降りるだけなので、必ず止まります。
 - 名前は英字・数字・`_` で、数字では始まりません。言語が別の意味で読む名前は使えません。
   - 型: `number`・`string`・`Object` などの型の語で始まる名前（`$x as numberfoo` を、いまの文法は `$x as number` と `foo` に分けて読むため）
   - 候補: `default`・`if`・`else`・`match`・`external`・`call`・`internal` と、`true`・`false` で始まる名前
@@ -140,6 +140,9 @@ context.set_object("order", type_table::record(Record::from([
 | 前の入口（`p4Engine:ubnfc`・`classic`） | 使えない。表を渡すと断る |
 | Rust の AOT（`tinyexpression-aot`） | 使えない。計算の前の値の検査を、作るコードにまだ入れていないため、断る |
 
+エディタ（LSP）と playground は、まだ表を読みません。表を使う式の書き方は、そこでは構文エラーに見えます。検査には
+`tinyexpression check --types` か `TypeTable.check` を使ってください。
+
 FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になります。`typeTable` を書くブロックには、使える方式を書いてください。
 
 ## 決まり
@@ -161,6 +164,7 @@ FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になり
 
 候補と項目も同じで、式が読む変数・項目の値は、計算を始めるときに表と照らします。合わなければ `CalculationException` です。
 
+- 項目の組のはずの変数・項目に、ほかの値を渡したときも断ります（`$order.first is not a record: 5`）。
 - 調べるのは**式が読むものだけ**です。`$order.total` だけを読む式は、`rank` の値が違っても計算します。`isVip($order)` のように
   組をそのまま渡す式は、中の項目を全部調べます。
 - 渡していない変数・項目は、ここでは断りません。これまでの「渡し忘れ」と同じ扱いで、`isPresent($order.first)` で確かめられます。
@@ -184,7 +188,9 @@ FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になり
 ### 項目
 
 - `$order.first.price` のように、**変数から続けて**読みます。`if` や関数の結果からは読めません。関数の結果は、いったん変数に入れます
-  （`var $o as Order set find(7); $o.total`）。
+  （`var $o as Order set find(7); $o.total`）。`DSL_JAVA_CODE` 系は、宣言した変数を読むたびに宣言の値を計算し直すので（表と関係なく、
+  前からの動き）、項目を 2 つ読むと関数を 2 回呼びます。呼ぶたびに結果が変わる関数や、呼ぶこと自体に意味がある関数では、
+  `AST_EVALUATOR` 系か Rust を使ってください。
 - 項目の組は、変数・引数・関数の間で受け渡しできます。比べる・足す・`if` で選ぶ・メソッドから返すことはできません（断ります）。
 - 括弧の付く `.名前(…)` は、これまでどおり文字列のメソッドです。項目の名前が `trim` でも、`$o.trim` は項目、`$o.trim()` はメソッドです。
 
@@ -206,7 +212,7 @@ FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になり
 
    | 書いたもの | 書き換えた後 |
    |---|---|
-   | `$order.total` | 変数 `order.total` に `as number` |
+   | `$order.total` | 変数 `order/total` に `as number` |
    | `gold` | 文字列 `'gold'` |
    | `$x as Rank` | `$x as string` |
    | `discount(…)` | `external returning as number shop.Price#discount(…)` |
@@ -214,9 +220,10 @@ FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になり
 
 3. 型を決める側と評価器は、そのまま使う。
 
-評価器に足したのは、**変数を引くところで、点のある名前なら項目へ降りる**ことだけです（変数の名前に点は使えないので、混ざりません）。
+評価器に足したのは、**変数を引くところで、`/` のある名前なら項目へ降りる**ことだけです。`/` は変数の名前にもクラスの名前にも使えないので、
+文脈に入れたほかの値とは混ざりません。
 Java は `RecordFields`（`AbstractCalculationContext` が使う）、Rust は `type_table::field`（`Scope` が使う）。自分で
-`CalculationContext` を実装しているときは、`getNumber("order.total")` などで `RecordFields.read` を呼んでください。
+`CalculationContext` を実装しているときは、`getNumber("order/total")` などで `RecordFields.read` を呼んでください。
 
 実装は Java が `org.unlaxer.tinyexpression.types.TypeTable` と `p4.neutral.TypeTableApplier`、Rust が `src/type_table.rs` と
 `src/type_table/apply.rs`。同じ作りなので、片方を直したらもう片方も直します。

@@ -61,3 +61,6 @@ $rank * 2	0-5	expected number, found Rank
 unknown(1)	0-10	unknown function unknown
 $order.paid == gold	15-19	gold is a candidate of Color, Rank, but nothing here says so
 /* 注 */ $order.rank == gald // 後ろ	23-27	Rank has no candidate gald (candidates: gold, silver, bronze)
+2 == $rate	0-1	2 is not in the range of Rate (0 to 1.5)
+(string)$order	0-14	expected string, found Order
+if($color == red){call score(silver)}else{0} number score($color as Rank){ match{$color == gold -> 1, $color == silver -> 2} }	75-124	this match has no case for bronze of Rank

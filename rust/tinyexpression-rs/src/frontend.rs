@@ -180,7 +180,10 @@ fn earlier_table_syntax(source: &str, failed: usize) -> Option<ParseDiagnostic> 
             }
         } else if c == '{' {
             let blanks = chars[..at].iter().rev().take_while(|c| blank(c)).count();
-            braces.push((at, chars[..at - blanks].ends_with(&['m', 'a', 't', 'c', 'h'])));
+            braces.push((
+                at,
+                chars[..at - blanks].ends_with(&['m', 'a', 't', 'c', 'h']),
+            ));
         } else if c == '}' {
             if let Some((open, true)) = braces.pop() {
                 let body: String = chars[open..at].iter().collect();

@@ -101,6 +101,8 @@ public class TypeTableAllBackendsTest {
         "if(isVip($order)){1}else{0}", context -> context.setObject("order", Map.of("total", -5f)));
     fails("$rate is not in the range of Rate (0 to 1.5): 2.0", "$rate",
         context -> context.set("rate", 2f));
+    fails("$order.first is not a record: 5", "if(isPresent($order.first.price)){1}else{0}",
+        context -> context.setObject("order", Map.of("first", 5)));
     // Missing: a match without default has no answer to give.
     fails("no case of the match fits: the value is not one of the candidates",
         "match{$order.rank == gold -> 3, $order.rank.in(silver, bronze) -> 2}",
@@ -166,6 +168,8 @@ public class TypeTableAllBackendsTest {
     try (EvalContextService service = EvalContextService.withDefaults()) {
       EvalContextResponse response = service.dispatch(request.formatted("100"));
       assertTrue(response.json(), response.json().contains("\"text\":\"103.0\""));
+      response = service.dispatch(request.formatted("1").replace("\"Yen\":", "\"Rank\":"));
+      assertEquals(response.json(), EvalContextResponse.EXIT_USAGE, response.exitCode());
       response = service.dispatch(request.formatted("-1"));
       assertTrue(response.json(), response.json().contains("$order.total is not in the range"));
     }

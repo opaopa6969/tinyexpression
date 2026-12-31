@@ -1114,6 +1114,9 @@ impl Compiler<'_> {
                 format!("External target is not imported: {name}"),
             )));
         }
+        if crate::type_table::is_no_matching_case(&class_name) {
+            return constant(Err(crate::type_table::no_matching_case()));
+        }
         let arguments = self.arguments(args);
         let code_block = self.program.declares_code_block(&class_name);
         Box::new(move |x, env| {

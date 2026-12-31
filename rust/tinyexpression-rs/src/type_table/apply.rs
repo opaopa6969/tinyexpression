@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use super::{in_range, range, Shape, Ty, TypeTable, NO_MATCHING_CASE};
+use super::{in_range, range, Shape, Ty, TypeTable, NO_MATCHING_CASE, SEPARATOR};
 use crate::generated::ubnfc_type_neutral::ast as neutral;
 use crate::type_neutral::{function_type, member_type};
 use crate::{FrontendError, Span};
@@ -199,6 +199,7 @@ pub(crate) fn apply(
         variables: HashMap::new(),
         methods: HashMap::new(),
         inputs: Vec::new(),
+        known: HashMap::new(),
     };
     applier.formula(tree)?;
     let mut inputs = applier.inputs;
@@ -222,6 +223,8 @@ struct Applier<'t> {
     /// Parameter types and return type.
     methods: HashMap<String, (Vec<Known>, Ty)>,
     inputs: Vec<(String, Ty)>,
+    /// The types of the variables rewritten so far, by where they stand.
+    known: HashMap<usize, Ty>,
 }
 
 const OR: &[&str] = &["|"];
@@ -379,8 +382,11 @@ impl Applier<'_> {
             }
             return self.fit(Some(Ty::Boolean), want, at);
         };
-        // A bare name (`gold == $rank`) is read as the type of the other side.
-        let named = |part: &Range<usize>| part.len() == 1 && is_name(&items[part.start]);
+        // A bare name (`gold == $rank`) and a literal are read as the type of the other side.
+        let named = |part: &Range<usize>| {
+            let one = &items[part.start];
+            part.len() == 1 && (is_name(one) || matches!(one, Numeral(_)))
+        };
         let (first, second) = match named(left) {
             true => (right, left),
             false => (left, right),
@@ -556,7 +562,16 @@ impl Applier<'_> {
                 self.literal(&numeral.g_text, want, at)?;
                 Some(Ty::Number)
             }
-            Text(_) | Cast(_) => Some(Ty::String),
+            Text(_) => Some(Ty::String),
+            Cast(cast) => {
+                // `(string)$rank` reads the variable too.
+                let of = self.table.variable(&cast.g_name).cloned();
+                if let Some(of) = of.filter(|_| !self.variables.contains_key(&cast.g_name)) {
+                    self.fit(Some(of.clone()), Some(&Ty::String), at)?;
+                    self.inputs.push((cast.g_name.clone(), of));
+                }
+                Some(Ty::String)
+            }
             Name(_) => self.name(node, want, at)?,
             Variable(_) => self.variable(node, &[])?,
             Postfix(_) => self.postfix(node)?,
@@ -708,10 +723,11 @@ impl Applier<'_> {
                 );
             };
             of = Some(next.clone());
-            variable.g_name = format!("{}.{name}", variable.g_name);
+            variable.g_name = format!("{}{SEPARATOR}{name}", variable.g_name);
             variable.span[1] = field.span[1];
         }
         let Some(known) = &of else { return Ok(None) };
+        self.known.insert(variable.span[0], known.clone());
         // The table's types are written where they are used, as `as string` would be. A variable the
         // formula declares has its type at the declaration.
         let from_table = !fields.is_empty() || (variable.g_type.is_none() && declared.is_none());
@@ -920,7 +936,7 @@ impl Applier<'_> {
         let Infix(infix) = condition else { return None };
         let subject = |node: &Node| match node {
             Variable(variable) => {
-                let of = self.type_of(variable)?;
+                let of = self.known.get(&variable.span[0])?.clone();
                 matches!(self.table.shape(&of), Some(Shape::Candidates(_)))
                     .then(|| (variable.g_name.clone(), of))
             }
@@ -949,31 +965,6 @@ impl Applier<'_> {
             }
             _ => None,
         }
-    }
-
-    /// The table type of a variable that has been rewritten.
-    fn type_of(&self, variable: &neutral::g_TinyExpressionNeutralAST_2e_Variable) -> Known {
-        if let Some((_, of)) = self
-            .inputs
-            .iter()
-            .rev()
-            .find(|(path, _)| *path == variable.g_name)
-        {
-            return Some(of.clone());
-        }
-        let mut path = variable.g_name.split('.');
-        let root = path.next()?;
-        let mut of = match self.variables.get(root) {
-            Some(declared) => declared.ty.clone()?,
-            None => self.table.variable(root)?.clone(),
-        };
-        for name in path {
-            let Some(Shape::Record(all)) = self.table.shape(&of) else {
-                return None;
-            };
-            of = all.iter().find(|(one, _)| one == name)?.1.clone();
-        }
-        Some(of)
     }
 
     fn function(&mut self, node: &mut Node, at: [usize; 2]) -> Checked<Known> {

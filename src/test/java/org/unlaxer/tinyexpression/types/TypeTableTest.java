@@ -24,6 +24,16 @@ public class TypeTableTest {
     }
   }
 
+  /** Every type is looked at once, however often records name it. */
+  @Test(timeout = 10_000)
+  public void aTableThatNamesATypeOftenIsReadAtOnce() {
+    StringBuilder types = new StringBuilder();
+    for (int i = 0; i < 60; i++) {
+      types.append("\"T%d\":{\"record\":{\"a\":\"T%d\",\"b\":\"T%d\"}},".formatted(i, i + 1, i + 1));
+    }
+    TypeTable.parse("{\"types\":{" + types + "\"T60\":{\"number\":{}}}}");
+  }
+
   @Test
   public void whatTheTableDoesNotHaveIsToldWithItsPlace() throws Exception {
     TypeTable table = TypeTableHost.table();

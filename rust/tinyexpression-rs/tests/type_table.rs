@@ -184,6 +184,22 @@ fn a_wrong_table_is_told_by_its_entry() {
     }
 }
 
+/// Every type is looked at once, however often records name it.
+#[test]
+fn a_table_that_names_a_type_often_is_read_at_once() {
+    let mut types: Vec<_> = (0..60)
+        .map(|i| {
+            format!(
+                "\"T{i}\":{{\"record\":{{\"a\":\"T{0}\",\"b\":\"T{0}\"}}}}",
+                i + 1
+            )
+        })
+        .collect();
+    types.push("\"T60\":{\"number\":{}}".to_owned());
+    let table = format!("{{\"types\":{{{}}}}}", types.join(","));
+    assert!(TypeTable::from_json(&table).is_ok());
+}
+
 /// The values given to a formula are checked before it is evaluated, and only those it reads.
 #[test]
 fn values_from_outside_are_checked_against_the_table() {
@@ -215,6 +231,13 @@ fn values_from_outside_are_checked_against_the_table() {
     assert_eq!(
         run(source, &order("rank", text("gald"))),
         failed("$order.rank is not one of Rank (gold, silver, bronze): gald")
+    );
+    assert_eq!(
+        run(
+            "if(isPresent($order.first.price)){1}else{0}",
+            &order("first", Value::Int(5))
+        ),
+        failed("$order.first is not a record: 5")
     );
     // What the formula does not read is not checked, but a record handed on is, as a whole.
     let other = order("total", Value::Number(-5.0));

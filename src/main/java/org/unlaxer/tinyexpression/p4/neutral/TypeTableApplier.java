@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.unlaxer.tinyexpression.p4.neutral.generated.TinyExpressionNeutralAST;
 import org.unlaxer.tinyexpression.p4.neutral.generated.TinyExpressionNeutralAST.*;
 import org.unlaxer.tinyexpression.p4.neutral.generated.api.Span;
 import org.unlaxer.tinyexpression.types.NoMatchingCase;
+import org.unlaxer.tinyexpression.types.RecordFields;
 import org.unlaxer.tinyexpression.types.TypeTable;
 import org.unlaxer.tinyexpression.types.TypeTable.Candidates;
 import org.unlaxer.tinyexpression.types.TypeTable.Input;
@@ -26,7 +28,7 @@ import org.unlaxer.tinyexpression.types.TypeTable.Type;
  * #292).
  *
  * <p>One walk, down the parts of the tree, so it always ends. What it writes is what the language
- * already has: a type ({@code as string}), a string for a candidate, a dotted variable for a field, an
+ * already has: a type ({@code as string}), a string for a candidate, a variable with a path for a field, an
  * {@code external} call for a function of the table. {@link TypeNeutralReader} then runs unchanged.
  *
  * <p>Only what involves a type of the table is checked here. Between the language's own types nothing is
@@ -61,6 +63,8 @@ final class TypeTableApplier {
   private Map<String, Declared> variables = new HashMap<>();
   private final Map<String, Signature> methods = new HashMap<>();
   private final Set<Input> inputs = new LinkedHashSet<>();
+  /** The types of the variables rewritten so far. */
+  private final Map<Object, Type> known = new IdentityHashMap<>();
 
   private TypeTableApplier(TypeTable table, String text, Map<Object, Span> spans) {
     this.table = table;
@@ -320,8 +324,9 @@ final class TypeTableApplier {
       return fit(Type.BOOLEAN, want, at);
     }
     String op = operators(items, COMPARE).get(0);
-    // A bare name (`gold == $rank`) is read as the type of the other side.
-    boolean named = parts.get(0).size() == 1 && isName(parts.get(0).get(0));
+    // A bare name (`gold == $rank`) and a literal are read as the type of the other side.
+    boolean named = parts.get(0).size() == 1
+        && (isName(parts.get(0).get(0)) || parts.get(0).get(0) instanceof Numeral);
     Type known = side(parts.get(named ? 1 : 0), null);
     // A type of the table is asked for on the other side too; records are not compared at all.
     boolean equality = op.equals("==") || op.equals("!=");
@@ -435,8 +440,16 @@ final class TypeTableApplier {
     if (node instanceof Numeral n) {
       literal(n.text(), want, at);
       got = new Typed(n, Type.NUMBER);
-    } else if (node instanceof Text || node instanceof Cast) {
+    } else if (node instanceof Text) {
       got = new Typed(node, Type.STRING);
+    } else if (node instanceof Cast n) {
+      // `(string)$rank` reads the variable too.
+      Type type = variables.containsKey(n.name()) ? null : table.variable(n.name());
+      if (type != null) {
+        fit(type, Type.STRING, at);
+        inputs.add(new Input(n.name(), type));
+      }
+      got = new Typed(n, Type.STRING);
     } else if (node instanceof Name n) {
       got = name(n, want);
     } else if (node instanceof Variable n) {
@@ -504,7 +517,7 @@ final class TypeTableApplier {
 
   /**
    * A variable, and the fields read from it: {@code $order.first.price} becomes the variable
-   * {@code order.first.price} with its type written at it.
+   * {@code order/first/price} with its type written at it.
    */
   private Typed variable(Variable node, List<Object> fields) {
     Declared declared = variables.get(node.name());
@@ -526,7 +539,7 @@ final class TypeTableApplier {
             + String.join(", ", record.fields().keySet()) + ")");
       }
       type = record.fields().get(name);
-      path += "." + name;
+      path += RecordFields.SEPARATOR + name;
       span = new Span(span.start(), spans.get(one).end());
     }
     if (type == null) return new Typed(node, null);
@@ -541,7 +554,9 @@ final class TypeTableApplier {
     if ((declared == null || declared.outside()) && (fromTable || type.isUser())) {
       inputs.add(new Input(path, type));
     }
-    return new Typed(put(span, new Variable(path, written)), type);
+    Variable rewritten = put(span, new Variable(path, written));
+    known.put(rewritten, type);
+    return new Typed(rewritten, type);
   }
 
   private Typed postfix(Postfix node) {
@@ -710,25 +725,9 @@ final class TypeTableApplier {
         || !candidates.stream().allMatch(Text.class::isInstance)) {
       return null;
     }
-    Type type = rewrittenType(variable);
+    Type type = known.get(variable);
     return !isUserString(type) ? null : new Covered(variable.name(), type, candidates.stream()
         .map(one -> ((Text) one).text().replaceAll("^'|'$", "")).toList());
-  }
-
-  /** The table type of a variable that has been rewritten. */
-  private Type rewrittenType(Variable variable) {
-    Type found = null;
-    for (Input input : inputs) {
-      if (input.path().equals(variable.name())) found = input.type();
-    }
-    if (found != null) return found;
-    String[] path = variable.name().split("\\.");
-    Declared declared = variables.get(path[0]);
-    Type type = declared != null ? declared.type() : table.variable(path[0]);
-    for (int i = 1; i < path.length; i++) {
-      type = table.shape(type) instanceof RecordShape record ? record.fields().get(path[i]) : null;
-    }
-    return type;
   }
 
   private Typed function(Function node, Span at) {

@@ -23,7 +23,7 @@
 //!
 //! How it works: [`apply`] walks the type-neutral tree once, checks it against the table, and writes
 //! what the table says into the tree in terms the language already has. `$order.total` becomes the
-//! variable `order.total` with `as number` written at it, `gold` the string `'gold'`, and `discount(…)`
+//! variable `order/total` with `as number` written at it, `gold` the string `'gold'`, and `discount(…)`
 //! an `external` call. The reader and the evaluators then run unchanged; reading a field is one
 //! place, the lookup of a variable (`runtime::Context`).
 //!
@@ -37,8 +37,8 @@ use crate::Value;
 
 pub(crate) mod apply;
 
-/// The class an exhaustive `match` without `default` names where its default would be. No host
-/// provides it: a call to it always fails with [`no_matching_case`].
+/// The class an exhaustive `match` without `default` names where its default would be. No host is
+/// asked for it: the call always fails with [`no_matching_case`].
 pub(crate) const NO_MATCHING_CASE: [&str; 5] = [
     "org",
     "unlaxer",
@@ -130,6 +130,13 @@ const RESERVED: [&str; 7] = [
     "default", "if", "else", "match", "external", "call", "internal",
 ];
 
+/// Records inside one another. Values are checked down the records, one call for each.
+const MAX_DEPTH: usize = 64;
+
+fn too_deep(name: &str) -> String {
+    format!("type {name}: records nest deeper than {MAX_DEPTH}")
+}
+
 impl TypeTable {
     /// Reads the JSON form. The message of an error says which entry is wrong.
     pub fn from_json(text: &str) -> Result<Self, String> {
@@ -163,8 +170,9 @@ impl TypeTable {
                 .types
                 .insert(name.clone(), read_shape(shape, &what, &ty)?);
         }
+        let mut depths = BTreeMap::new();
         for name in table.types.keys() {
-            table.reject_cycle(name, &mut Vec::new())?;
+            table.depth(name, &mut Vec::new(), &mut depths)?;
         }
         for (name, of) in section(json, "variables")? {
             let what = format!("variable {name}");
@@ -186,8 +194,17 @@ impl TypeTable {
         Ok(table)
     }
 
-    /// A record that contains itself would have no end.
-    fn reject_cycle<'a>(&'a self, name: &'a str, path: &mut Vec<&'a str>) -> Result<(), String> {
+    /// How many records are inside one another. A record that contains itself would have no end.
+    /// `known` keeps the answer for each type, so every type is looked at once.
+    fn depth<'a>(
+        &'a self,
+        name: &'a str,
+        path: &mut Vec<&'a str>,
+        known: &mut BTreeMap<&'a str, usize>,
+    ) -> Result<usize, String> {
+        if let Some(depth) = known.get(name) {
+            return Ok(*depth);
+        }
         if path.contains(&name) {
             path.push(name);
             return Err(format!(
@@ -195,16 +212,25 @@ impl TypeTable {
                 path.join(" > ")
             ));
         }
+        path.push(name);
+        let mut depth = 0;
         if let Some(Shape::Record(fields)) = self.types.get(name) {
-            path.push(name);
+            if path.len() > MAX_DEPTH {
+                return Err(too_deep(path[0]));
+            }
             for (_, of) in fields {
                 if let Ty::User(of) = of {
-                    self.reject_cycle(of, path)?;
+                    depth = depth.max(self.depth(of, path, known)?);
                 }
             }
-            path.pop();
+            depth += 1;
         }
-        Ok(())
+        path.pop();
+        if depth > MAX_DEPTH {
+            return Err(too_deep(name));
+        }
+        known.insert(name, depth);
+        Ok(depth)
     }
 
     pub(crate) fn shape(&self, of: &Ty) -> Option<&Shape> {
@@ -342,12 +368,16 @@ pub(crate) fn record_of(value: &Value) -> Option<&Record> {
     }
 }
 
-/// The value at `a.b.c`, from the variable `a` that `object` looks up. This is the one place where
+/// Between a variable and the fields read from it, in the name of a rewritten variable
+/// (`order/first/price`). A context also holds objects under class names, which have dots.
+pub(crate) const SEPARATOR: char = '/';
+
+/// The value at `a/b/c`, from the variable `a` that `object` looks up. This is the one place where
 /// a formula reads a field.
 pub(crate) fn field(path: &str, object: impl FnOnce(&str) -> Option<Value>) -> Option<Value> {
-    let (base, fields) = path.split_once('.')?;
+    let (base, fields) = path.split_once(SEPARATOR)?;
     let mut value = object(base)?;
-    for name in fields.split('.') {
+    for name in fields.split(SEPARATOR) {
         value = record_of(&value)?.get(name)?.clone();
     }
     (value != Value::Null).then_some(value)
@@ -374,28 +404,44 @@ impl Inputs {
     }
 
     fn check(&self, variables: &dyn Variables) -> Result<(), EvalError> {
+        let failed = |message| EvalError::new(ErrorKind::Calculation, message);
         for (path, of) in &self.paths {
-            let read = |plain: &Ty| match plain {
-                Ty::Number => variables.number(path),
-                Ty::String => variables.string(path).map(Value::String),
-                Ty::Boolean => variables.boolean(path).map(Value::Boolean),
-                Ty::Object | Ty::User(_) => variables.object(path),
-            };
-            let plain = self.table.plain(of);
-            // A value of another kind is there under another lookup.
-            let value = read(&plain).or_else(|| {
-                [Ty::Number, Ty::String, Ty::Boolean, Ty::Object]
-                    .iter()
-                    .find_map(read)
-            });
-            if let Some(value) = value {
-                self.table
-                    .check(&value, of, path)
-                    .map_err(|message| EvalError::new(ErrorKind::Calculation, message))?;
+            let shown = |path: &str| path.replace(SEPARATOR, ".");
+            // What a field is read from must be a record, or the field would only seem missing.
+            for (end, _) in path.match_indices(SEPARATOR) {
+                let owner = &path[..end];
+                if let Some(value) = given(variables, owner, &Ty::Object) {
+                    if record_of(&value).is_none() {
+                        return Err(failed(format!(
+                            "${} is not a record: {}",
+                            shown(owner),
+                            java_string(&value)
+                        )));
+                    }
+                }
+            }
+            if let Some(value) = given(variables, path, &self.table.plain(of)) {
+                self.table.check(&value, of, &shown(path)).map_err(failed)?;
             }
         }
         Ok(())
     }
+}
+
+/// The value of a variable or field, looked up as its type first. A value of another kind is there
+/// under another lookup.
+fn given(variables: &dyn Variables, path: &str, plain: &Ty) -> Option<Value> {
+    let read = |plain: &Ty| match plain {
+        Ty::Number => variables.number(path),
+        Ty::String => variables.string(path).map(Value::String),
+        Ty::Boolean => variables.boolean(path).map(Value::Boolean),
+        Ty::Object | Ty::User(_) => variables.object(path),
+    };
+    read(plain).or_else(|| {
+        [Ty::Number, Ty::String, Ty::Boolean, Ty::Object]
+            .iter()
+            .find_map(read)
+    })
 }
 
 // ------------------------------------------------------------------ reading the JSON form

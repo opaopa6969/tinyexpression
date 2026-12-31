@@ -124,7 +124,7 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 		return value == null ? field(name, Number.class) : value;
 	}
 
-	/** The field a dotted name reads from a record variable (issue #292), or null. */
+	/** The field a name with a path reads from a record variable (issue #292), or null. */
 	private <T> T field(String name, Class<T> type) {
 		Object value = RecordFields.read(name, objectByName::get);
 		return type.isInstance(value) ? type.cast(value) : null;

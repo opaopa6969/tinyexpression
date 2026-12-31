@@ -15,6 +15,7 @@ import org.unlaxer.tinyexpression.parser.ExpressionTypes;
 import org.unlaxer.tinyexpression.types.TypeTable;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -77,6 +78,10 @@ final class ContextRequest {
       JsonNode node = MAPPER.readTree(text);
       if (node == null) {
         throw new IllegalArgumentException("invalid JSON: unexpected end of input");
+      }
+      if (node.isObject() && node.hasNonNull("typeTable")) {
+        // A name written twice in the table is an error, and the tree above no longer shows it.
+        MAPPER.reader().with(StreamReadFeature.STRICT_DUPLICATE_DETECTION).readTree(text);
       }
       return node;
     } catch (JsonProcessingException e) {

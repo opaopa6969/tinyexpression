@@ -503,9 +503,6 @@ pub fn coerce(value: Value, target: Declared, number_type: NumberType) -> Value 
 }
 
 pub fn external_error(error: ExternalError, class: &str, method: &str) -> EvalError {
-    if crate::type_table::is_no_matching_case(class) {
-        return crate::type_table::no_matching_case();
-    }
     match error {
         ExternalError::NotRegistered => err(
             ErrorKind::Calculation,
@@ -785,7 +782,7 @@ impl Scope<'_> {
             || self.field(name).is_some()
     }
 
-    /// The field a dotted name reads (#292). No variable has a dot in its name.
+    /// The field a rewritten name reads (#292).
     fn field(&self, name: &str) -> Option<Value> {
         crate::type_table::field(name, |base| self.object(base))
     }
