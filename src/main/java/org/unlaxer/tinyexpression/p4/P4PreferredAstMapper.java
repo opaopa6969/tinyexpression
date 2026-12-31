@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
 import org.unlaxer.tinyexpression.p4.ubnfc.UbnfcP4Parse;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
+import org.unlaxer.tinyexpression.types.TypeTable;
 
 /**
  * Parses a TinyExpression P4 formula into the generated typed AST and selects a more specific
@@ -54,7 +55,12 @@ public final class P4PreferredAstMapper {
 
   /** The engine the next call on this thread will use. */
   public static P4ParserEngine engine() {
-    return P4ParserEngine.current();
+    P4ParserEngine engine = P4ParserEngine.current();
+    if (engine != P4ParserEngine.TYPE_NEUTRAL && TypeTable.current() != null) {
+      throw new IllegalArgumentException("a type table needs the P4 parser engine '"
+          + P4ParserEngine.TYPE_NEUTRAL.id() + "', not '" + engine.id() + "'");
+    }
+    return engine;
   }
 
   public static TinyExpressionP4AST parse(String formula) {

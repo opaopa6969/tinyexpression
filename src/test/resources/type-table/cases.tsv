@@ -1,0 +1,81 @@
+# 型の表（table.json）を渡した式の答え（#292）。求める型、答え（! は例外）、式。渡す値と関数は、Java の TypeTableAllBackendsTest と
+# Rust の tests/type_table.rs に同じものを書いてある
+number	400.0	$order.total * 2
+number	120.0	$order.first.price * $order.first.count
+number	1.0	$order.total - 199
+number	200.0	$order.total
+boolean	true	$order.rank == gold
+boolean	true	gold == $order.rank
+boolean	false	$rank == gold
+boolean	true	$rank != gold
+boolean	true	$rank == (silver)
+boolean	true	$order.rank.in(gold, silver)
+boolean	false	$other.rank.in(gold, bronze)
+boolean	true	$order.paid
+boolean	true	$order.paid & $order.total > 100
+boolean	true	$order.total == 200
+boolean	true	$size + 197 == $order.total
+boolean	false	$order.total == $other.total
+boolean	false	$order.rank == $rank
+boolean	true	isPresent($order.first.name)
+boolean	false	isPresent($other.first.name)
+string	gold	$order.rank
+string	pen	$order.first.name.trim()
+string	p	$order.first.name[1:2]
+string	GOLD	toUpperCase($order.rank)
+string	rank: gold	'rank: ' + $order.rank
+string	silver!	$rank + '!'
+number	200.0	if($order.rank == gold){$order.total}else{0}
+string	silver	if($order.paid){$rank}else{gold}
+string	gold	if($order.paid){gold}else{$rank}
+boolean	true	if($order.paid){$rank}else{gold} == silver
+number	2.0	match{$rank == gold -> 3, $rank == silver -> 2, $rank == bronze -> 1}
+number	2.0	match{$rank == gold -> 3, silver == $rank -> 2, $rank == bronze -> 1} + 0
+string	low	match{$rank.in(gold) -> 'high', $rank.in(silver, bronze) -> 'low'}
+string	low	match{$other.rank == gold -> 'high', $other.rank.in(silver, bronze) -> 'low'}
+boolean	false	match{$rank == gold -> true, $rank.in(silver, bronze) -> false}
+number	9.0	match{$rank == gold -> 3, default -> 9}
+string	bronze	var $r as Rank set match{$rank == gold -> gold, default -> bronze}; $r
+boolean	true	$rank == if($order.paid){silver}else{gold}
+string	silver	call next($rank) Rank next($r as Rank){ if($r == gold){silver}else{$r} }
+boolean	true	call next(gold) == silver Rank next($r as Rank){ if($r == gold){silver}else{$r} }
+number	100.0	discount($order.total, $order.rank)
+number	101.0	discount(100, silver) + 1
+number	50.0	discount($order.total, gold) - 50
+boolean	true	rankOf(150) == gold
+number	2.0	match{rankOf(150) == gold -> 2, default -> 0}
+number	2.0	var $r as Rank set rankOf(50); match{$r == gold -> 3, $r == silver -> 2, $r == bronze -> 1}
+number	!	var $r as Rank set rankOf(-1); match{$r == gold -> 3, $r == silver -> 2, $r == bronze -> 1}
+string	!	var $r as Rank set rankOf(-1); match{$r == gold -> 'a', $r == silver -> 'b', $r == bronze -> 'c'}
+boolean	!	var $r as Rank set rankOf(-1); match{$r == gold -> true, $r == silver -> true, $r == bronze -> true}
+boolean	true	isVip($order)
+boolean	false	isVip($other)
+boolean	true	var $r as Rank set bronze; $r == bronze
+boolean	true	var $r set $order.rank; $r == gold
+number	1.0	var $r set $order.rank; if($r == gold){1}else{0}
+number	200.0	var $o as Order set $order; $o.total
+number	70.0	var $o as Order set find(7); $o.total
+number	70.0	call total(find(7)) Yen total($o as Order){ $o.total }
+boolean	false	isVip(find(7))
+boolean	true	var $rank set if not exists gold; $rank == silver
+boolean	false	var $rank set gold; $rank == silver
+number	200.0	call total($order) number total($o as Order){ $o.total }
+number	50.0	call total($other) Yen total($o as Order){ $o.total }
+number	250.0	call total($order) + call total($other) Yen total($o as Order){ $o.total }
+number	4.0	call items($order.first) number items($order as Item){ $order.count }
+boolean	true	call best($order) == gold Rank best($o as Order){ $o.rank }
+boolean	true	call same($rank) boolean same($r as Rank){ $r == silver }
+number	1.0	call score(silver) number score($r as Rank){ match{$r == gold -> 2, $r == silver -> 1, $r == bronze -> 0} }
+boolean	true	$x as Rank == bronze
+number	7.0	$raw as Order.total + 0
+boolean	true	external returning as Rank org.unlaxer.tinyexpression.types.TypeTableHost#classify(150) == gold
+number	1.5	$rate + 1
+boolean	true	$color == gold
+number	3.0	$size
+string	gold	$memo
+number	6.0	max($order.first.count, 6)
+number	30.0	min($order.total, $order.first.price)
+boolean	false	1 == $rate
+string	silver	(string)$rank
+number	2.0	if($color == gold){call score(silver)}else{0} number score($color as Rank){ match{$color == gold -> 1, $color == silver -> 2, $color == bronze -> 3} }
+number	1.0	if($rank == silver){call score(red)}else{0} number score($rank as Color){ match{$rank == red -> 1, $rank == gold -> 2} }

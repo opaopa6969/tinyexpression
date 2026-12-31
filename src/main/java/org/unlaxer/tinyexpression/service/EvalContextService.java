@@ -35,6 +35,7 @@ import org.unlaxer.tinyexpression.loader.model.CalculatorCreatorRegistry;
 import org.unlaxer.tinyexpression.loader.model.FormulaInfo;
 import org.unlaxer.tinyexpression.loader.model.FormulaInfoList;
 import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
+import org.unlaxer.tinyexpression.types.TypeTable;
 import org.unlaxer.util.Try;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -223,9 +224,10 @@ public final class EvalContextService implements AutoCloseable {
       Calculator calculator;
       try {
         compiled.check();
-        calculator = creator.create(new Source(request.source), nextClassName(),
+        calculator = TypeTable.with(request.types, () -> creator.create(
+            new Source(request.source), nextClassName(),
             new SpecifiedExpressionTypes(request.resultType, request.numberType),
-            compiled.loader);
+            compiled.loader));
       } catch (Throwable failure) {
         rethrowFatal(failure);
         String json = errorJson("create", failure);
@@ -261,8 +263,8 @@ public final class EvalContextService implements AutoCloseable {
 
   private EvalContextResponse formulaInfo(ContextRequest request, boolean execute)
       throws Exception {
-    Try<FormulaInfoList> parsed = FormulaInfoList.parse(request.source, formulaInfoFields.get(),
-        classLoader);
+    Try<FormulaInfoList> parsed = TypeTable.with(request.types,
+        () -> FormulaInfoList.parse(request.source, formulaInfoFields.get(), classLoader));
     if (parsed.throwable.isPresent()) {
       return loadFailure(parsed.throwable.get());
     }
@@ -276,8 +278,9 @@ public final class EvalContextService implements AutoCloseable {
       try (Compiled compiled = compileBlocks(formula, blocks, execute, context)) {
         try {
           compiled.check();
-          Calculator calculator = creator.create(new Source(formula), nextClassName(),
-              new SpecifiedExpressionTypes(info.resultType, info.numberType), compiled.loader);
+          Calculator calculator = TypeTable.with(info.typeTable().orElse(request.types),
+              () -> creator.create(new Source(formula), nextClassName(),
+                  new SpecifiedExpressionTypes(info.resultType, info.numberType), compiled.loader));
           context.setObject(ExternalInvocationHandler.CONTEXT_KEY,
               request.externals.forFormula(new HashSet<>(blocks.keySet()), compiled.realClasses));
           result = resultFields(calculator.apply(context));

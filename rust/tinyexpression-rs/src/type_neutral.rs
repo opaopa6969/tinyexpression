@@ -91,7 +91,8 @@ impl HiddenRule {
 /// [`crate::parse`] through this entry with some rules as the typed grammar had them. With all of
 /// them the tree is the one `ubnfc` returns. For comparisons only.
 pub fn parse_with_old_rules(source: &str, old: &[HiddenRule]) -> Result<Ast, FrontendError> {
-    let (ast, _) = crate::frontend::parse_neutral(source, old)?;
+    let (ast, _) =
+        crate::frontend::parse_neutral(source, old, None).map(|read| (read.ast, read.notes))?;
     crate::select_explicit_result_family(source, ast)
 }
 
@@ -107,11 +108,11 @@ pub struct TypeNote {
 
 /// The assumptions made about the types of `source`, in source order; empty when none was needed.
 pub fn type_notes(source: &str) -> Result<Vec<TypeNote>, FrontendError> {
-    crate::frontend::parse_neutral(source, &[]).map(|(_, notes)| notes)
+    crate::frontend::parse_neutral(source, &[], None).map(|read| read.notes)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Type {
+pub(crate) enum Type {
     Number,
     String,
     Boolean,
@@ -119,7 +120,7 @@ enum Type {
 }
 
 impl Type {
-    fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Number => "number",
             Self::String => "string",
@@ -233,6 +234,19 @@ views! {
     method_ => g_TinyExpressionNeutralAST_2e_MethodDeclaration;
     method_parameters_ => g_TinyExpressionNeutralAST_2e_MethodParameters;
     method_parameter_ => g_TinyExpressionNeutralAST_2e_MethodParameter;
+}
+
+/// The default of a `match`. Only a type table lets one be omitted, and then `type_table::apply` has
+/// written it.
+fn default_case(
+    source: &neutral::g_TinyExpressionNeutralAST_2e_Match,
+) -> &neutral::g_TinyExpressionNeutralAST_2e_Default {
+    default_(
+        source
+            .g_defaultCase
+            .as_deref()
+            .expect("a match without default is completed or rejected before"),
+    )
 }
 
 /// Operands, the operators between them and `.in(...)`, in source order: an expression, or the part
@@ -375,7 +389,7 @@ pub(crate) const MEMBERS: &[&str] = &[
     ".length",
 ];
 
-fn function_type(name: &str) -> Option<Type> {
+pub(crate) fn function_type(name: &str) -> Option<Type> {
     Some(match name {
         "sin" | "cos" | "tan" | "sqrt" | "min" | "max" | "random" | "abs" | "round" | "ceil"
         | "floor" | "pow" | "log" | "exp" | "toNum" | "len" | "length" => Type::Number,
@@ -402,7 +416,7 @@ pub(crate) fn unknown_name(name: &str) -> String {
     }
 }
 
-fn member_type(name: &str) -> Option<Type> {
+pub(crate) fn member_type(name: &str) -> Option<Type> {
     Some(match name {
         "toUpperCase" | "toLowerCase" | "trim" => Type::String,
         "length" => Type::Number,
@@ -539,7 +553,7 @@ impl Retyper<'_> {
                 .g_cases
                 .iter()
                 .map(|case| &case_(case).g_value)
-                .chain([&default_(&node.g_defaultCase).g_value])
+                .chain([&default_case(node).g_value])
                 .fold(Types::ANY, |types, value| {
                     types.and(self.expression_types(value))
                 }),
@@ -623,7 +637,7 @@ impl Retyper<'_> {
                 node.g_cases
                     .iter()
                     .map(|case| &case_(case).g_value)
-                    .chain([&default_(&node.g_defaultCase).g_value])
+                    .chain([&default_case(node).g_value])
                     .map(|value| self.hint(value)),
             ),
             base => self.operand_types(base).single(),
@@ -1203,7 +1217,7 @@ impl Retyper<'_> {
                         value: value(&node.g_value)?,
                     })
                 };
-                let default = default_(&source.g_defaultCase);
+                let default = default_case(source);
                 Ast::$matched {
                     span: span(source.span),
                     firstCase: Box::new(case(&source.g_cases[0])?),
@@ -1728,7 +1742,7 @@ fn typed_match(expression: &Node) -> bool {
             .g_cases
             .iter()
             .map(|case| &case_(case).g_value)
-            .chain([&default_(&node.g_defaultCase).g_value])
+            .chain([&default_case(node).g_value])
             .any(|value| typed_variable(value)),
         Some(Paren(paren)) => paren.g_thenExpr.is_none() && typed_match(&paren.g_value),
         _ => false,

@@ -732,7 +732,10 @@ impl Scope<'_> {
                 return Some(value.clone());
             }
         }
-        self.base.number(name).cloned()
+        self.base
+            .number(name)
+            .cloned()
+            .or_else(|| self.field(name).filter(is_number))
     }
 
     pub fn string(&self, name: &str) -> Option<String> {
@@ -741,7 +744,13 @@ impl Scope<'_> {
                 return Some(value.clone());
             }
         }
-        self.base.string(name).map(str::to_owned)
+        if let Some(value) = self.base.string(name) {
+            return Some(value.to_owned());
+        }
+        match self.field(name)? {
+            Value::String(value) => Some(value),
+            _ => None,
+        }
     }
 
     pub fn boolean(&self, name: &str) -> Option<bool> {
@@ -750,7 +759,10 @@ impl Scope<'_> {
                 return Some(*value);
             }
         }
-        self.base.boolean(name)
+        self.base.boolean(name).or_else(|| match self.field(name)? {
+            Value::Boolean(value) => Some(value),
+            _ => None,
+        })
     }
 
     pub fn object(&self, name: &str) -> Option<Value> {
@@ -759,7 +771,7 @@ impl Scope<'_> {
                 return Some(value.clone());
             }
         }
-        self.base.object(name).cloned()
+        self.base.object(name).cloned().or_else(|| self.field(name))
     }
 
     pub fn exists(&self, name: &str) -> bool {
@@ -767,6 +779,12 @@ impl Scope<'_> {
             .iter()
             .any(|frame| frame.get(name).is_some_and(|v| *v != Value::Null))
             || self.base.exists(name)
+            || self.field(name).is_some()
+    }
+
+    /// The field a rewritten name reads (#292).
+    fn field(&self, name: &str) -> Option<Value> {
+        crate::type_table::field(name, |base| self.object(base))
     }
 
     /// `resolveVariableAny`: number, string, boolean, object.

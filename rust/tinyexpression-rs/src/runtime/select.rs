@@ -8,7 +8,8 @@ use super::ast_meta::{children, node_name, record_children};
 use super::java;
 use super::{ErrorKind, EvalError, ResultType};
 use crate::generated::ast::{Ast, AstValue};
-use crate::{frontend, P4Engine, Span};
+use crate::type_table::{Inputs, TypeTable};
+use crate::{frontend, FrontendError, P4Engine, Span};
 
 /// `TinyExpressionParserCapabilities.stripJavaStyleCommentsPreservingLayout`, per code point:
 /// comments outside quotes become spaces (line breaks kept), so offsets are unchanged.
@@ -254,25 +255,37 @@ fn map_candidates(
 }
 
 /// Recognizes Formula once and preserves the historical public subtree for bare comparisons.
-fn parse_root(source: &str, engine: P4Engine) -> Result<Ast, EvalError> {
-    let ast = frontend::parse_root(source, engine)?;
+fn parse_root(
+    source: &str,
+    engine: P4Engine,
+    types: Option<&TypeTable>,
+) -> Result<(Ast, Inputs), EvalError> {
+    let (ast, inputs) =
+        frontend::parse_root_with_types(source, engine, types).map_err(|error| match error {
+            // The error of a program has no place of its own for the position.
+            FrontendError::TypeMismatch { message, span } if types.is_some() => parse_failure(
+                format!("{message} (characters {} to {})", span.start, span.end),
+            ),
+            other => other.into(),
+        })?;
     let stripped = strip_comments(source);
     if !is_document(&ast, &stripped) {
         if let Ast::FormulaExpr { expression, .. } = &ast {
             if let Ast::ExpressionExpr { value, .. } = expression.as_ref() {
                 if legacy_numeric_prefix(value) {
-                    return Ok(crate::family_projection::with_root_span(
+                    let projected = crate::family_projection::with_root_span(
                         *value.clone(),
                         Span {
                             start: 0,
                             end: stripped.len(),
                         },
-                    ));
+                    );
+                    return Ok((projected, inputs));
                 }
             }
         }
     }
-    Ok(ast)
+    Ok((ast, inputs))
 }
 
 fn legacy_numeric_prefix(ast: &Ast) -> bool {
@@ -366,8 +379,9 @@ pub(crate) fn select_root(
     stripped: &[char],
     result_type: ResultType,
     engine: P4Engine,
-) -> Result<Ast, EvalError> {
-    let tree = parse_root(source, engine)?;
+    types: Option<&TypeTable>,
+) -> Result<(Ast, Inputs), EvalError> {
+    let (tree, inputs) = parse_root(source, engine, types)?;
     let candidates = candidates(result_type);
     let (parsed, parsed_name) = map_candidates(&tree, stripped, &candidates, false)?;
     let parsed_index = parsed_name
@@ -390,7 +404,7 @@ pub(crate) fn select_root(
     if let Some(violation) = strict_match_violation(&root, stripped) {
         return Err(parse_failure(violation));
     }
-    Ok(root)
+    Ok((root, inputs))
 }
 
 /// `P4StrictMatchTypingValidator.firstViolation`: a match case value that is directly a method

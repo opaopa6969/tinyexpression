@@ -26,6 +26,7 @@ import org.unlaxer.tinyexpression.loader.model.FormulaInfoField.StringsToString;
 import org.unlaxer.tinyexpression.p4.P4ParserEngine;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
+import org.unlaxer.tinyexpression.types.TypeTable;
 import org.unlaxer.util.EpochPeriodForNavigable;
 import org.unlaxer.util.MultiDateParser;
 import org.unlaxer.util.digest.HEX;
@@ -170,9 +171,31 @@ public class FormulaInfo{
     return p4Engine().orElseGet(P4ParserEngine::current);
   }
 
+  /**
+   * The types this block carries in {@code typeTable:} (issue #292); empty when it has none (then the
+   * table in effect while it is loaded applies, {@link TypeTable#with}).
+   */
+  public Optional<TypeTable> typeTable() {
+    String json = extraValueByKey.get(TypeTable.FORMULA_INFO_KEY);
+    if (json == null || json.isBlank()) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(TypeTable.parse(json));
+    } catch (IllegalArgumentException wrong) {
+      throw new IllegalArgumentException(
+          "FormulaInfo " + TypeTable.FORMULA_INFO_KEY + ": " + wrong.getMessage(), wrong);
+    }
+  }
+
+  private Calculator create(java.util.function.Supplier<Calculator> creation) {
+    TypeTable types = typeTable().orElseGet(TypeTable::current);
+    return P4ParserEngine.with(resolveP4Engine(), () -> TypeTable.with(types, creation));
+  }
+
   public void updateCalculatorFromFormula(ClassLoader classLoader) {
 
-    calculator = P4ParserEngine.with(resolveP4Engine(), () -> calculatorCreator.create(
+    calculator = create(() -> calculatorCreator.create(
         new Source(formulaText , this), className, new SpecifiedExpressionTypes(resultType, numberType) , classLoader));
 
     if (calculator instanceof AstEvaluatorCalculator) {
@@ -251,7 +274,7 @@ public class FormulaInfo{
   public void updateCalculatorWithByteCode(ClassLoader classLoader) {
 
     try {
-      calculator = P4ParserEngine.with(resolveP4Engine(), () -> calculatorCreator.create(
+      calculator = create(() -> calculatorCreator.create(
           new Source(formulaText,this) , javaCodeText , classNameWithHash ,
           new SpecifiedExpressionTypes(resultType , numberType),
           byteCode, hashByByteCode,

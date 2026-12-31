@@ -18,8 +18,10 @@ import org.unlaxer.tinyexpression.TokenBaseOperator;
 import org.unlaxer.tinyexpression.evaluator.javacode.ClassNameAndByteCode;
 import org.unlaxer.tinyexpression.evaluator.javacode.SpecifiedExpressionTypes;
 import org.unlaxer.tinyexpression.p4.P4PreferredAstMapper;
+import org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.FormulaParser;
+import org.unlaxer.tinyexpression.types.TypeTable;
 import org.unlaxer.util.digest.MD5;
 
 /**
@@ -47,6 +49,8 @@ public class AstEvaluatorCalculator implements Calculator {
 
   private final boolean generatedAstRuntimeAvailable;
   private final P4PreferredAstMapper.ParsedAst generatedAst;
+  /** What the formula reads with a type of the table in effect at construction (#292). */
+  private final TypeTable.Inputs typedInputs;
 
   public AstEvaluatorCalculator(Source source, String className,
       SpecifiedExpressionTypes specifiedExpressionTypes, ClassLoader classLoader) {
@@ -58,6 +62,7 @@ public class AstEvaluatorCalculator implements Calculator {
     this.byteCodeHashFromStore = MD5.toHex(this.byteCodeFromStore);
     this.createdFromByteCode = false;
     this.generatedAstRuntimeAvailable = GeneratedAstRuntimeProbe.isAvailable(classLoader);
+    this.typedInputs = TypeNeutralReader.inputs(source.source());
     this.generatedAst = validateFormulaParseable(source);
   }
 
@@ -72,6 +77,7 @@ public class AstEvaluatorCalculator implements Calculator {
     this.byteCodeHashFromStore = byteCodeHash == null ? MD5.toHex(this.byteCodeFromStore) : byteCodeHash;
     this.createdFromByteCode = true;
     this.generatedAstRuntimeAvailable = GeneratedAstRuntimeProbe.isAvailable(classLoader);
+    this.typedInputs = TypeNeutralReader.inputs(source.source());
     this.generatedAst = validateFormulaParseable(source);
   }
 
@@ -156,6 +162,7 @@ public class AstEvaluatorCalculator implements Calculator {
 
   @Override
   public Object apply(CalculationContext calculationContext) {
+    typedInputs.check(calculationContext);
     String formulaText = source.source() == null ? "" : source.source();
     setObject("_astEvaluatorGeneratedEmbeddedBridgeUsed", false);
 

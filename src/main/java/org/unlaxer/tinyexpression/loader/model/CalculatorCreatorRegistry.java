@@ -14,6 +14,7 @@ import org.unlaxer.tinyexpression.evaluator.p4.P4AstEvaluatorCalculator;
 import org.unlaxer.tinyexpression.evaluator.p4.P4DslJavaCodeCalculator;
 import org.unlaxer.tinyexpression.p4.P4ParserEngine;
 import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
+import org.unlaxer.tinyexpression.types.TypeTable;
 
 /**
  * Creates calculators per {@link ExecutionBackend}.
@@ -72,6 +73,44 @@ public final class CalculatorCreatorRegistry {
     return withP4ParserEngine(forBackend(backend), engine);
   }
 
+  /**
+   * Like {@link #forBackend(ExecutionBackend)}, for formulas that use the types of {@code types}
+   * (issue #292). Only the backends that parse with the P4 grammar read them.
+   */
+  public static CalculatorCreator forBackend(ExecutionBackend backend, TypeTable types) {
+    return withTypeTable(forBackend(backend), types);
+  }
+
+  /** Wraps {@code creator} so that construction (where parsing happens) uses {@code types}. */
+  public static CalculatorCreator withTypeTable(CalculatorCreator creator, TypeTable types) {
+    return new CalculatorCreator() {
+
+      @Override
+      public Calculator create(Source source, String className,
+          SpecifiedExpressionTypes specifiedExpressionTypes, ClassLoader classLoader) {
+        return TypeTable.with(types,
+            () -> creator.create(source, className, specifiedExpressionTypes, classLoader));
+      }
+
+      @Override
+      public Calculator create(Source source, String javaCode, String className,
+          SpecifiedExpressionTypes specifiedExpressionTypes, byte[] byteCode, String byteCodeHash,
+          List<ClassNameAndByteCode> classNameAndByteCodeList, ClassLoader classLoader) {
+        return TypeTable.with(types,
+            () -> creator.create(source, javaCode, className, specifiedExpressionTypes, byteCode,
+                byteCodeHash, classNameAndByteCodeList, classLoader));
+      }
+    };
+  }
+
+  /** The {@code JAVA_CODE} grammar has no types of the user; it must not ignore them silently. */
+  private static void rejectTypeTable(ExecutionBackend backend) {
+    if (TypeTable.current() != null) {
+      throw new UnsupportedOperationException(backend.name() + " does not read a type table; use "
+          + "AST_EVALUATOR, P4_AST_EVALUATOR, DSL_JAVA_CODE or P4_DSL_JAVA_CODE");
+    }
+  }
+
   /** Wraps {@code creator} so that construction (where parsing happens) runs under {@code engine}. */
   public static CalculatorCreator withP4ParserEngine(CalculatorCreator creator, P4ParserEngine engine) {
     if (engine == null) {
@@ -122,6 +161,7 @@ public final class CalculatorCreatorRegistry {
       @Override
       public Calculator create(Source source, String className,
           SpecifiedExpressionTypes specifiedExpressionTypes, ClassLoader classLoader) {
+        rejectTypeTable(ExecutionBackend.JAVA_CODE);
         return markExecutionBackend(
             new JavaCodeCalculatorV3(source, className, specifiedExpressionTypes, classLoader),
             ExecutionBackend.JAVA_CODE);
@@ -131,6 +171,7 @@ public final class CalculatorCreatorRegistry {
       public Calculator create(Source source, String javaCode, String className,
           SpecifiedExpressionTypes specifiedExpressionTypes, byte[] byteCode, String byteCodeHash,
           List<ClassNameAndByteCode> classNameAndByteCodeList, ClassLoader classLoader) {
+        rejectTypeTable(ExecutionBackend.JAVA_CODE);
         return markExecutionBackend(
             new JavaCodeCalculatorV3(source, javaCode, className, specifiedExpressionTypes,
                 byteCode, byteCodeHash, classNameAndByteCodeList, classLoader),
@@ -241,6 +282,7 @@ public final class CalculatorCreatorRegistry {
       @Override
       public Calculator create(Source source, String className,
           SpecifiedExpressionTypes specifiedExpressionTypes, ClassLoader classLoader) {
+        rejectTypeTable(ExecutionBackend.JAVA_CODE_LEGACY_ASTCREATOR);
         return markExecutionBackend(
             new LegacyAstCreatorJavaCodeCalculator(source, className, specifiedExpressionTypes, classLoader),
             ExecutionBackend.JAVA_CODE_LEGACY_ASTCREATOR);
@@ -250,6 +292,7 @@ public final class CalculatorCreatorRegistry {
       public Calculator create(Source source, String javaCode, String className,
           SpecifiedExpressionTypes specifiedExpressionTypes, byte[] byteCode, String byteCodeHash,
           List<ClassNameAndByteCode> classNameAndByteCodeList, ClassLoader classLoader) {
+        rejectTypeTable(ExecutionBackend.JAVA_CODE_LEGACY_ASTCREATOR);
         return markExecutionBackend(
             new LegacyAstCreatorJavaCodeCalculator(source, javaCode, className, specifiedExpressionTypes,
                 byteCode, byteCodeHash, classNameAndByteCodeList, classLoader),
