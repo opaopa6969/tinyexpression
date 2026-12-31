@@ -304,7 +304,7 @@ public class StringClauseBuilder {
   private ExpressionOrLiteral buildStringSideEffect(Token token, TinyExpressionTokens tinyExpressionTokens) {
     SimpleJavaCodeBuilder builder = new SimpleJavaCodeBuilder();
     SideEffectExpressionBuilder.SINGLETON.build(builder, token, tinyExpressionTokens);
-    return ExpressionOrLiteral.expressionOf(builder.getBuilder(Kind.Calculation).toString()).setReturning(builder);
+    return ExpressionOrLiteral.expressionOf(builder.getBuilder(Kind.Main).toString());
   }
 
 	static FactoryBoundCache<Token, Source> stringByToken = new FactoryBoundCache<>(QuotedParser::contents);
