@@ -1,0 +1,17 @@
+{
+  "types": {
+    "Rank": {"candidates": ["gold", "silver", "bronze"]},
+    "Color": {"candidates": ["red", "gold"]},
+    "Yen": {"number": {"min": 0}},
+    "Rate": {"number": {"min": 0, "max": 1.5}},
+    "Item": {"record": {"name": "string", "price": "Yen", "count": "number"}},
+    "Order": {"record": {"rank": "Rank", "total": "Yen", "first": "Item", "paid": "boolean"}}
+  },
+  "variables": {"order": "Order", "other": "Order", "rank": "Rank", "color": "Color", "rate": "Rate", "memo": "string", "size": "number"},
+  "functions": {
+    "discount": {"args": ["Yen", "Rank"], "returns": "Yen", "class": "org.unlaxer.tinyexpression.types.TypeTableHost"},
+    "rankOf": {"args": ["number"], "returns": "Rank", "class": "org.unlaxer.tinyexpression.types.TypeTableHost", "method": "classify"},
+    "find": {"args": ["number"], "returns": "Order", "class": "org.unlaxer.tinyexpression.types.TypeTableHost"},
+    "isVip": {"args": ["Order"], "returns": "boolean", "class": "org.unlaxer.tinyexpression.types.TypeTableHost"}
+  }
+}

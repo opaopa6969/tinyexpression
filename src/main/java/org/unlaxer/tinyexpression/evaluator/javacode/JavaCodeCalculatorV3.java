@@ -190,6 +190,11 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
     UnreadableFormulaException(String formula, Throwable cause) {
       super("failed to parse:" + formula, cause);
     }
+
+    /** The formula has the shape of one, but does not fit the user's types (#292). */
+    UnreadableFormulaException(ParseException wrongType) {
+      super(wrongType.getMessage(), wrongType);
+    }
   }
 
   /** Called once, by the constructor: a subclass must not rely on its own field initializers. */

@@ -23,6 +23,7 @@ import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Json;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.ParseOptions;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Span;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.types.TypeTable;
 
 /**
  * The type-neutral reading (issue #289) against the typed parser ({@code ubnfc}). With the hidden
@@ -60,14 +61,14 @@ public class TypeNeutralReaderTest {
     return result.ok() && result.consumedCp() == text.codePointCount(0, text.length())
         ? Optional.of(new TypeNeutralReader.Reading(
             (TinyExpressionP4AST.FormulaExpr) result.ast().orElseThrow(), result.nodeSpans(),
-            List.of()))
+            List.of(), TypeTable.Inputs.NONE))
         : Optional.empty();
   }
 
   /** The type-neutral reading with some rules as the typed parser had them. */
   private static Optional<TypeNeutralReader.Reading> with(Set<HiddenRule> old, String text) {
     try {
-      return TypeNeutralReader.retype(TypeNeutralReader.recognize(text), old);
+      return TypeNeutralReader.retype(text, TypeNeutralReader.recognize(text), old);
     } catch (TypeNeutralReader.TypeDecisionException wrongType) {
       return Optional.empty();
     }

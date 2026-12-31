@@ -5,14 +5,17 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 import org.unlaxer.tinyexpression.CalculationContext;
 import org.unlaxer.tinyexpression.CalculationContext.Angle;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.types.TypeTable;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -52,10 +55,12 @@ final class ContextRequest {
   final long seed;
   final List<Variable> variables;
   final StubExternals externals;
+  /** The user's types ({@code typeTable}, #292); null when the request has none. */
+  final TypeTable types;
 
   private ContextRequest(JsonNode json, String source, ExpressionType resultType,
       ExpressionType numberType, Angle angle, long seed, List<Variable> variables,
-      StubExternals externals) {
+      StubExternals externals, TypeTable types) {
     this.json = json;
     this.source = source;
     this.resultType = resultType;
@@ -64,6 +69,7 @@ final class ContextRequest {
     this.seed = seed;
     this.variables = variables;
     this.externals = externals;
+    this.types = types;
   }
 
   /** Parses the request text; the JSON syntax error message differs from Rust's reader. */
@@ -72,6 +78,10 @@ final class ContextRequest {
       JsonNode node = MAPPER.readTree(text);
       if (node == null) {
         throw new IllegalArgumentException("invalid JSON: unexpected end of input");
+      }
+      if (node.isObject() && node.hasNonNull("typeTable")) {
+        // A name written twice in the table is an error, and the tree above no longer shows it.
+        MAPPER.reader().with(StreamReadFeature.STRICT_DUPLICATE_DETECTION).readTree(text);
       }
       return node;
     } catch (JsonProcessingException e) {
@@ -149,7 +159,18 @@ final class ContextRequest {
       seed = parsed.longValue();
     }
     return new ContextRequest(json, sourceNode.textValue(), resultType, numberType, angle, seed,
-        variables, new StubExternals(stubs));
+        variables, new StubExternals(stubs), typeTable(json.get("typeTable")));
+  }
+
+  private static TypeTable typeTable(JsonNode node) {
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    try {
+      return TypeTable.parse(node.toString());
+    } catch (IllegalArgumentException wrong) {
+      throw new IllegalArgumentException("typeTable: " + wrong.getMessage(), wrong);
+    }
   }
 
   /** A fresh {@code CalculationContext} with the request's angle and variables. */
@@ -297,6 +318,27 @@ final class ContextRequest {
     return field != null && field.isTextual() ? field.textValue() : null;
   }
 
+  /** The value of a record variable (#292): strings, floats, booleans and records; null is missing. */
+  private static Map<String, Object> recordValue(JsonNode node, String what) {
+    if (node == null || !node.isObject()) {
+      throw new IllegalArgumentException(what + ": a record value must be a JSON object");
+    }
+    Map<String, Object> record = new java.util.TreeMap<>();
+    node.fields().forEachRemaining(field -> {
+      JsonNode value = field.getValue();
+      String name = what + "." + field.getKey();
+      if (value.isArray()) {
+        throw new IllegalArgumentException(name + ": a field cannot be an array");
+      }
+      if (!value.isNull()) {
+        record.put(field.getKey(), value.isObject() ? recordValue(value, name)
+            : typedValue(value.isTextual() ? "string" : value.isBoolean() ? "boolean" : "float",
+                value, name));
+      }
+    });
+    return record;
+  }
+
   private static Variable variable(JsonNode node) {
     String name = node.isObject() ? textField(node, "name") : null;
     if (name == null || name.isEmpty()) {
@@ -310,10 +352,11 @@ final class ContextRequest {
     if (kind == null) {
       kind = "float";
     }
-    Object value = typedValue(kind, node.get("value"), what);
+    Object value = kind.equals("record")
+        ? recordValue(node.get("value"), what) : typedValue(kind, node.get("value"), what);
     String defaultMap = value instanceof Boolean ? "boolean"
         : value instanceof String ? "string"
-        : value == null ? "object"
+        : value == null || value instanceof Map ? "object"
         : "number";
     String map = textField(node, "map");
     if (map == null) {

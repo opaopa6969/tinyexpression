@@ -1,6 +1,6 @@
 package org.unlaxer.tinyexpression.p4.neutral.generated;
 
-public sealed interface TinyExpressionNeutralAST permits TinyExpressionNeutralAST.Formula, TinyExpressionNeutralAST.CodeBlock, TinyExpressionNeutralAST.Import, TinyExpressionNeutralAST.QualifiedName, TinyExpressionNeutralAST.TypeRef, TinyExpressionNeutralAST.VariableDeclaration, TinyExpressionNeutralAST.OnlyIfAbsent, TinyExpressionNeutralAST.Annotation, TinyExpressionNeutralAST.AnnotationParameter, TinyExpressionNeutralAST.MethodDeclaration, TinyExpressionNeutralAST.MethodParameters, TinyExpressionNeutralAST.MethodParameter, TinyExpressionNeutralAST.Infix, TinyExpressionNeutralAST.Membership, TinyExpressionNeutralAST.Postfix, TinyExpressionNeutralAST.Slice, TinyExpressionNeutralAST.MemberCall, TinyExpressionNeutralAST.Numeral, TinyExpressionNeutralAST.Text, TinyExpressionNeutralAST.Variable, TinyExpressionNeutralAST.Cast, TinyExpressionNeutralAST.Paren, TinyExpressionNeutralAST.If, TinyExpressionNeutralAST.Match, TinyExpressionNeutralAST.Case, TinyExpressionNeutralAST.Default, TinyExpressionNeutralAST.Function, TinyExpressionNeutralAST.Name, TinyExpressionNeutralAST.External, TinyExpressionNeutralAST.Call, TinyExpressionNeutralAST.Ternary {
+public sealed interface TinyExpressionNeutralAST permits TinyExpressionNeutralAST.Formula, TinyExpressionNeutralAST.CodeBlock, TinyExpressionNeutralAST.Import, TinyExpressionNeutralAST.QualifiedName, TinyExpressionNeutralAST.TypeRef, TinyExpressionNeutralAST.VariableDeclaration, TinyExpressionNeutralAST.OnlyIfAbsent, TinyExpressionNeutralAST.Annotation, TinyExpressionNeutralAST.AnnotationParameter, TinyExpressionNeutralAST.MethodDeclaration, TinyExpressionNeutralAST.MethodParameters, TinyExpressionNeutralAST.MethodParameter, TinyExpressionNeutralAST.Infix, TinyExpressionNeutralAST.Membership, TinyExpressionNeutralAST.Postfix, TinyExpressionNeutralAST.Field, TinyExpressionNeutralAST.Slice, TinyExpressionNeutralAST.MemberCall, TinyExpressionNeutralAST.Numeral, TinyExpressionNeutralAST.Text, TinyExpressionNeutralAST.Variable, TinyExpressionNeutralAST.Cast, TinyExpressionNeutralAST.Paren, TinyExpressionNeutralAST.If, TinyExpressionNeutralAST.Match, TinyExpressionNeutralAST.Case, TinyExpressionNeutralAST.Default, TinyExpressionNeutralAST.Function, TinyExpressionNeutralAST.Name, TinyExpressionNeutralAST.External, TinyExpressionNeutralAST.Call, TinyExpressionNeutralAST.Ternary {
     record Formula(java.util.List<TinyExpressionNeutralAST.CodeBlock> codeBlocks, java.util.List<TinyExpressionNeutralAST.Import> imports, java.util.List<TinyExpressionNeutralAST.VariableDeclaration> declarations, java.util.List<TinyExpressionNeutralAST.Annotation> annotations, java.lang.Object expression, java.util.List<TinyExpressionNeutralAST.MethodDeclaration> methods) implements TinyExpressionNeutralAST {
         public Formula {
             codeBlocks = java.util.List.copyOf(codeBlocks);
@@ -74,6 +74,8 @@ public sealed interface TinyExpressionNeutralAST permits TinyExpressionNeutralAS
             suffixes = java.util.List.copyOf(suffixes);
         }
     }
+    record Field(java.lang.String name) implements TinyExpressionNeutralAST {
+    }
     record Slice(java.util.Optional<java.lang.Object> start, java.util.Optional<java.lang.Object> end, java.util.Optional<java.lang.Object> step) implements TinyExpressionNeutralAST {
         public Slice {
             java.util.Objects.requireNonNull(start);
@@ -105,9 +107,10 @@ public sealed interface TinyExpressionNeutralAST permits TinyExpressionNeutralAS
     }
     record If(java.lang.Object condition, java.lang.Object thenExpr, java.lang.Object elseExpr) implements TinyExpressionNeutralAST {
     }
-    record Match(java.util.List<TinyExpressionNeutralAST.Case> cases, TinyExpressionNeutralAST.Default defaultCase) implements TinyExpressionNeutralAST {
+    record Match(java.util.List<TinyExpressionNeutralAST.Case> cases, java.util.Optional<TinyExpressionNeutralAST.Default> defaultCase) implements TinyExpressionNeutralAST {
         public Match {
             cases = java.util.List.copyOf(cases);
+            java.util.Objects.requireNonNull(defaultCase);
         }
     }
     record Case(java.lang.Object condition, java.lang.Object value) implements TinyExpressionNeutralAST {

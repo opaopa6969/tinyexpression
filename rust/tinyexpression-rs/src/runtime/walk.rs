@@ -1145,6 +1145,9 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                 format!("External target is not imported: {name}"),
             ));
         }
+        if crate::type_table::is_no_matching_case(&class_name) {
+            return Err(crate::type_table::no_matching_case());
+        }
         if !self.host.external.class_exists(&class_name) {
             return Err(self.program.external_error(
                 super::ExternalError::ClassNotFound,

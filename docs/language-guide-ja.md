@@ -416,6 +416,13 @@ if(external returning as boolean checkDigits($input)){1}else{0}
 
 ---
 
+## 利用者の型
+
+候補（`gold`・`silver`）・範囲つきの数・項目の組（`$order.total`）を、JSON の表で足せます。
+書き方と渡し方は [type-tables.md](type-tables.md) を参照。
+
+---
+
 ## 型ヒント
 
 ### ExpressionTypes

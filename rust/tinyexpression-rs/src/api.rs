@@ -15,7 +15,9 @@ use crate::runtime::{
     Host, NoExternals, Options, Program, TraceRecorder, XorShiftRandom,
 };
 use crate::{
-    evaluate_with_engine, json_string, parse_with_engine, type_neutral::type_notes,
+    evaluate_with_engine, json_string, parse_with_engine, parse_with_types,
+    type_neutral::{type_notes, TypeNote},
+    type_table::TypeTable,
     EvaluationError, FrontendError, P4Engine, Value,
 };
 
@@ -132,10 +134,44 @@ pub fn check_json_with_engine(source: &str, engine: P4Engine) -> Response {
     if let Err(error) = parse_with_engine(source, engine) {
         return frontend_failure(error);
     }
-    let notes = match engine {
+    notes_json(&match engine {
         P4Engine::TypeNeutral => type_notes(source).unwrap_or_default(),
         P4Engine::Ubnfc => Vec::new(),
+    })
+}
+
+/// `parse --types FILE`: [`parse_json`] of a formula that uses the types of `types`, the JSON form of
+/// a [`TypeTable`] (issue #292).
+pub fn parse_json_with_types(source: &str, types: &str) -> Response {
+    let ast = read_types(types)
+        .and_then(|types| parse_with_types(source, &types).map_err(frontend_failure));
+    match ast {
+        Ok(ast) => Response::ok(format!("{{\"ok\":true,\"ast\":{}}}", ast.canonical_json())),
+        Err(response) => response,
+    }
+}
+
+/// `check --types FILE`: [`check_json`] of a formula that uses the types of `types`.
+pub fn check_json_with_types(source: &str, types: &str) -> Response {
+    let types = match read_types(types) {
+        Ok(types) => types,
+        Err(response) => return response,
     };
+    if let Err(error) = parse_with_types(source, &types) {
+        return frontend_failure(error);
+    }
+    match crate::frontend::parse_neutral(source, &[], Some(&types)) {
+        Ok(read) => notes_json(&read.notes),
+        Err(error) => frontend_failure(error),
+    }
+}
+
+/// Reads a type table; a table that cannot be read is a usage error.
+pub fn read_types(types: &str) -> Result<TypeTable, Response> {
+    TypeTable::from_json(types).map_err(|error| Response::error(EXIT_USAGE, "types", &error))
+}
+
+fn notes_json(notes: &[TypeNote]) -> Response {
     if notes.is_empty() {
         return Response::ok("{\"ok\":true}".to_owned());
     }
@@ -387,10 +423,13 @@ fn evaluate_request(
     let options = Options::new(request.result_type)
         .with_number_type(request.number_type)
         .with_engine(request.engine);
-    let program = match linked
-        .as_ref()
-        .map_or_else(|| Program::new(formula, options), |l| l.program(options))
-    {
+    let program = match linked.as_ref().map_or_else(
+        || match &request.types {
+            Some(types) => Program::with_types(formula, options, types),
+            None => Program::new(formula, options),
+        },
+        |l| l.program(options),
+    ) {
         Ok(program) => program,
         Err(error) => {
             let exit = if error.kind == ErrorKind::Parse && error.diagnostic.is_some() {
@@ -440,6 +479,10 @@ pub fn formula_info_context_json(request_text: &str, options: &LoaderOptions) ->
     let (mut request, document) = match read_request(request_text, "document") {
         Ok(read) => read,
         Err(response) => return response,
+    };
+    let options = &LoaderOptions {
+        type_table: request.types.take().or_else(|| options.type_table.clone()),
+        ..options.clone()
     };
     match formula_info::load(&document, options) {
         Ok(formulas) => formulas_json(

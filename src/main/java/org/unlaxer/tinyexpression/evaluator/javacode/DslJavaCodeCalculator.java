@@ -4,10 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import org.unlaxer.parser.elementary.SchemeAndIdentifier;
+import org.unlaxer.parser.ParseException;
+import org.unlaxer.tinyexpression.CalculationContext;
 import org.unlaxer.tinyexpression.Source;
 import org.unlaxer.tinyexpression.codeblock.CodeBlockSource;
 import org.unlaxer.tinyexpression.compiler.JavaFileManagerContext;
 import org.unlaxer.tinyexpression.p4.P4PreferredAstMapper;
+import org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader;
+import org.unlaxer.tinyexpression.types.TypeTable;
 import org.unlaxer.tinyexpression.parser.javalang.CodeParser.CodeBlock;
 
 /**
@@ -21,6 +25,8 @@ import org.unlaxer.tinyexpression.parser.javalang.CodeParser.CodeBlock;
  */
 public class DslJavaCodeCalculator extends JavaCodeCalculatorV3 {
 
+  /** What the formula reads with a type of the table in effect at construction (#292). */
+  private final TypeTable.Inputs typedInputs;
   // No initializers: program() assigns these while the super constructor runs.
   private volatile boolean nativeEmitterUsed;
   private volatile String dslEmitterMode;
@@ -29,6 +35,7 @@ public class DslJavaCodeCalculator extends JavaCodeCalculatorV3 {
       SpecifiedExpressionTypes specifiedExpressionTypes, ClassLoader classLoader) {
     super(source, className, specifiedExpressionTypes, classLoader, null,
         new JavaFileManagerContext(), false);
+    this.typedInputs = TypeNeutralReader.inputs(source.source());
   }
 
   public DslJavaCodeCalculator(Source source, String javaCode, String className,
@@ -38,10 +45,23 @@ public class DslJavaCodeCalculator extends JavaCodeCalculatorV3 {
         byteCode, byteCodeHash, classNameAndByteCodeList, classLoader);
     this.nativeEmitterUsed = false;
     this.dslEmitterMode = "precompiled-bytecode";
+    this.typedInputs = TypeNeutralReader.inputs(source.source());
+  }
+
+  @Override
+  public Object apply(CalculationContext calculationContext) {
+    typedInputs.check(calculationContext);
+    return super.apply(calculationContext);
   }
 
   @Override
   Program program(Source source, SpecifiedExpressionTypes specifiedExpressionTypes) {
+    try {
+      // Says where a formula does not fit the user's types; the parse below hides the reason.
+      TypeNeutralReader.inputs(source.source());
+    } catch (ParseException wrongType) {
+      throw new UnreadableFormulaException(wrongType);
+    }
     String formula = DslGeneratedAstJavaEmitter.formulaOf(source);
     P4PreferredAstMapper.ParsedAst parsed;
     try {

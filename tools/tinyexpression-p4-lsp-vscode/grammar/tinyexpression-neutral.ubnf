@@ -4,9 +4,11 @@
 // ここでは形だけを 1 回で読む。型は木ができた後に決め、いまの P4 の木に組み立て直す:
 //   Java  org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader
 //   Rust  rust/tinyexpression-rs/src/type_neutral.rs
-// 選び方は docs/type-neutral-reading.md にある。既定の入口は tinyexpression-p4.ubnf のまま。
+// 選び方は docs/type-neutral-reading.md にある。
 //
 // 読める言語は、いまの文法と同じに保つ。片方の文法だけを変えると type-neutral の比較の試験が落ちる。
+// ただし「型の表」と書いた所（issue #292、docs/type-tables.md）は、いまの文法にない。利用者の型の名前・
+// `.項目`・`default` のない match で、型の表を渡さずに読むと、いままでと同じ位置の書き方の誤りになる。
 grammar TinyExpressionNeutral {
 
   @import layout from 'pkg:std/layout'
@@ -43,6 +45,15 @@ grammar TinyExpressionNeutral {
     | 'boolean' | 'Boolean' | 'object' | 'Object';
   token RETURN_TYPE_WORD ::= ( 'number' | 'float' | 'string' | 'boolean' | 'object' )
     NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT);
+  // 型の表: 利用者の型の名前と項目。名前が表にあるかは、型を決める側が見る。
+  // 字句に名前を付けてあるのは、表のないときの「期待される入力」から外すため。
+  token USER_TYPE ::= names.IDENTIFIER;
+  token METHOD_USER_TYPE ::= names.IDENTIFIER
+    LOOKAHEAD( (' ' | '\t' | '\r' | '\n')+ names.IDENTIFIER (' ' | '\t' | '\r' | '\n')* '(' );
+  token FIELD ::= NEGATIVE_LOOKAHEAD('.in' NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT)) '.' names.IDENTIFIER
+    NEGATIVE_LOOKAHEAD( (' ' | '\t' | '\r' | '\n')* '(' );
+  token MATCH_END ::= '}';
+
   // 型も `:` も書かない external の名前。`external number(1)` は、型だけで名前がないと読む。
   token CALLEE ::= NEGATIVE_LOOKAHEAD( ( 'number' | 'float' ) NEGATIVE_LOOKAHEAD(chars.LETTER | chars.DIGIT) )
     names.IDENTIFIER;
@@ -69,7 +80,7 @@ grammar TinyExpressionNeutral {
   ClassName ::= IDENTIFIER @head { '.' IDENTIFIER @tail } ;
 
   @mapping(TypeRef, params=[explicit, name])
-  TypeRef ::= [ AS @explicit ] TYPE_WORD @name ;
+  TypeRef ::= [ AS @explicit ] TYPE_WORD @name | AS @explicit USER_TYPE @name ;    // 後ろは型の表
 
   // 宣言は 1 つ。いまは型ごとに 4 つある。
   @mapping(VariableDeclaration, params=[name, type, onlyIfAbsent, value, description])
@@ -90,13 +101,13 @@ grammar TinyExpressionNeutral {
 
   // メソッドも 1 つ。返す型は名前で書く。
   @mapping(MethodDeclaration, params=[type, name, parameters, expression])
-  MethodDeclaration ::= RETURN_TYPE_WORD @type IDENTIFIER @name '(' [ MethodParameters @parameters ] ')' '{' Expression @expression '}' ;
+  MethodDeclaration ::= ( RETURN_TYPE_WORD | METHOD_USER_TYPE ) @type IDENTIFIER @name '(' [ MethodParameters @parameters ] ')' '{' Expression @expression '}' ;
 
   @mapping(MethodParameters, params=[values])
   MethodParameters ::= MethodParameter @values { ',' MethodParameter @values } ;
 
   @mapping(MethodParameter, params=[name, type])
-  MethodParameter ::= '$' IDENTIFIER @name [ 'as' RETURN_TYPE_WORD @type ] ;
+  MethodParameter ::= '$' IDENTIFIER @name [ 'as' ( RETURN_TYPE_WORD | USER_TYPE ) @type ] ;
 
   // ── 式 ────────────────────────────────────────────────────────────────
   //
@@ -135,7 +146,11 @@ grammar TinyExpressionNeutral {
   @mapping(Postfix, params=[base, suffixes])
   Postfix ::= Primary @base Suffix @suffixes { Suffix @suffixes } ;
 
-  Suffix ::= Slice | MemberCall ;
+  Suffix ::= Slice | MemberCall | Field ;
+
+  // 型の表: 項目の組の項目を読む。
+  @mapping(Field, params=[name])
+  Field ::= FIELD @name ;
 
   @mapping(Slice, params=[start, end, step])
   Slice ::= '[' [ Expression @start ] ':' [ Expression @end ] [ ':' Expression @step ] ']' ;
@@ -177,7 +192,7 @@ grammar TinyExpressionNeutral {
 
   // match も 1 つ。いまは型ごとに 3 つ、それぞれに場合・既定・値の規則がある。
   @mapping(Match, params=[cases, defaultCase])
-  Match ::= 'match' '{' Case @cases { ',' Case @cases } ',' Default @defaultCase '}' ;
+  Match ::= 'match' '{' Case @cases { ',' Case @cases } ( ',' Default @defaultCase '}' | MATCH_END ) ;    // 後ろは型の表
   @mapping(Case, params=[condition, value])
   Case ::= Expression @condition '->' Expression @value ;
   @mapping(Default, params=[value])
@@ -195,6 +210,9 @@ grammar TinyExpressionNeutral {
   @mapping(External, params=[type, className, name, args])
   External ::=
       'external' [ 'returning' [ 'as' ] ] RETURN_TYPE_WORD @type [ ':' ]
+      ( ClassName @className '#' IDENTIFIER @name | IDENTIFIER @name )
+      '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')'
+    | 'external' 'returning' 'as' USER_TYPE @type [ ':' ]    // 型の表
       ( ClassName @className '#' IDENTIFIER @name | IDENTIFIER @name )
       '(' [ ( Ternary | Expression ) @args { ',' ( Ternary | Expression ) @args } ] ')'
     | 'external' ':' ( ClassName @className '#' IDENTIFIER @name | IDENTIFIER @name )

@@ -3019,6 +3019,16 @@
       "source": "src/main/java/org/unlaxer/tinyexpression/p4/P4ParserEngine.java"
     },
     {
+      "name": "typeTable",
+      "scope": "formulaInfo",
+      "type": "string",
+      "description": {
+        "ja": "利用者の型・変数・関数の表（JSON、何行でもよい）。`$order.total` や候補の名前が書けるようになる。docs/type-tables.md。",
+        "en": "The user's types, variables and functions as JSON (may span lines); allows `$order.total` and candidate names. See docs/type-tables.md."
+      },
+      "source": "src/main/java/org/unlaxer/tinyexpression/types/TypeTable.java"
+    },
+    {
       "name": "formula",
       "scope": "formulaInfo",
       "type": "string",
