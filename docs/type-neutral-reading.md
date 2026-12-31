@@ -2,14 +2,15 @@
 
 P4 の式を読む入口。[#284](https://github.com/opaopa6969/tinyexpression/issues/284) の段 1
 （[#289](https://github.com/opaopa6969/tinyexpression/issues/289)）で、もう 1 つの入口として入れ、
-段 2（[#290](https://github.com/opaopa6969/tinyexpression/issues/290)）で**既定にした**。
+段 2（[#290](https://github.com/opaopa6969/tinyexpression/issues/290)）で**既定にし**、
+段 3（[#291](https://github.com/opaopa6969/tinyexpression/issues/291)）で、試す順番に隠れていた型の決まりを決め直した。
 前の既定の `ubnfc` は、戻すための入口として残してある（下の「前の入口に戻す」）。
 
 | | `type-neutral`（既定、#290 から） | `ubnfc`（#290 までの既定） |
 |---|---|---|
 | 文法 | `tinyexpression-neutral.ubnf` | `tinyexpression-p4.ubnf` |
 | 型の決め方 | 形だけを 1 回で読み、木ができた後に決める | 読みながら、数 → 真偽 → 文字列の順に試す |
-| 返す木 | `ubnfc` が読める式では、同じ木（節・項目・値・位置） | – |
+| 返す木 | `ubnfc` が読める式では、同じ木（節・項目・値・位置）。#291 で直した決まりに当たる式だけ違う | – |
 | 評価器 | 同じものをそのまま使う | – |
 
 ## 選び方
@@ -37,7 +38,7 @@ Rust の `parse_formula_root` は、名前のとおり型つきの文法の根�
 `P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`。
 
 **残す期間**: `ubnfc` は 3.x の間は残し、外すのは早くても 4.0 にする。外す前に、
-隠れていた決まりの直し（段 3、[#291](https://github.com/opaopa6969/tinyexpression/issues/291)）と型の表（段 4・5）を終え、
+型の表（段 4・5）を終え、
 外す版を CHANGELOG で前もって知らせる。残している間は、文法を変えるときに `tinyexpression-p4.ubnf` と
 `tinyexpression-neutral.ubnf` の両方を直す（片方だけでは、下の試験が落ちる）。
 
@@ -55,8 +56,9 @@ Rust の `parse_formula_root` は、名前のとおり型つきの文法の根�
 | `max('a' != 'b' & true)` | × | ○ |
 | `$x as string == $y.toLowerCase()` | × | ○ |
 
-次の式は、いまの決まりをそのまま写しているので、どちらの入口も断る: 三項の結果を文字列として使う式
-（`($vip ? 'a' : 'b') + 'c'`）、`.名前()` を 2 回続ける式（`$s.trim().toUpperCase()`）。
+三項の結果を文字列や真偽として使う式（`($vip ? 'a' : 'b') + 'c'`、`toUpperCase(($vip ? 'a' : 'b'))`、
+`if(($vip ? true : false)){1}else{0}`）も、#291 から読める。`.名前()` を 2 回続ける式（`$s.trim().toUpperCase()`）は、
+どちらの入口も断る。
 
 ### 6 つの実行方式と Rust での答え
 
@@ -66,50 +68,147 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
 | 実行方式 | 読む文法 | 表の 14 個 |
 |---|---|---|
 | `AST_EVALUATOR`・`P4_AST_EVALUATOR` | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
+| `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` | P4（既定の入口）。その木から Java を作る | すべて正しく答える（[#300](https://github.com/opaopa6969/tinyexpression/issues/300) から）。`ubnfc` ではすべて断る |
 | Rust（`eval-context`・木の評価・compile） | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
-| `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` | P4 の木から Java を作る。ただし作る前に、`JAVA_CODE` の文法でも読む | 4 個を正しく答え（`#290` までは作れずに失敗していた）、10 個は失敗する |
 | `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` | 自分の文法（入口の選択は効かない） | 7 個を正しく答え、7 個は失敗する（#290 の前と同じ） |
 
-どの方式も、間違った答えは返さない。正しく答えるか、例外で断る。`DSL_JAVA_CODE` 系が断るのは次の 2 つの理由で、
-どちらも読み方とは関係なく前からある（「読める」側の `if($vip){'様 ' + $name}else{$name}` も同じく断る）。
+この表の式では、どの方式も間違った答えは返さない。正しく答えるか、例外で断る。
 
-- 作る前に `JAVA_CODE` の文法でも読む（コードブロックを取り出すため）。この文法が読めない式（変数で始まる文字列の式、
-  `$x as string == …`）は `ParseException` になる。
-- 真偽の枝の中の比較で、型の書いていない変数を真偽として読む（`if($vip){$price > 0}else{false}` が `CompileError`）。
+`DSL_JAVA_CODE` 系は、#300 まで次の 2 つの理由で 10 個を断っていた。どちらも直した。
 
-どれも段 2 の範囲の外なので、[#300](https://github.com/opaopa6969/tinyexpression/issues/300) で扱う。
+- 作る前に `JAVA_CODE` の文法でも読んでいた（コードブロックを取り出すため）。いまは P4 の木を 1 回だけ読み、
+  コードブロックも Java のクラスもその木から作る。P4 が読めない式は `ParseException`、同じ名前を 2 回宣言した式は
+  これまでどおり `CompileError` になる。
+- 比較の中の、型の書いていない変数を、式の結果の型で読んでいた（真偽の式なら真偽）。いまは数の比較の両辺を、
+  いつも数として読む。
+
+`DSL_JAVA_CODE` 系と AST 系の答えが違うところは、まだ残っている（#300 の前から）。型の書いていない変数に、場所の型と違う種類の値を
+渡したとき（`$x + 1` に `setObject` で入れた整数など）は、DSL 系は「渡されていない」とみなす。結果の型を object にした式の
+裸の変数も、数や文字を渡すと null になる。NaN と `-0` の比較も違う。
 
 ## しくみ
 
 1. `tinyexpression-neutral.ubnf` で読む。演算子のある式は、項と演算子を書いた順に並べた 1 つの節（`Infix`）になる。
    優先順位では分けない。
 2. 式ごとに、数・文字列・真偽のどれになれるかを、字句・演算子・関数・枝から求める（下から上へ 1 回）。
-3. 場所が型を求めていればその型、求めていなければ下の決まりで 1 つ選び、いまの木を 1 回で組み立てる。
+3. 場所が型を求めていればその型、求めていなければ、式の中の手掛かり（宣言・引数・戻り値・`as` に書いた型、枝の型）で
+   1 つ選び、いまの木を 1 回で組み立てる。手掛かりがなければ下の決まりで選び、型を仮定した場所として記録する。
 
-3 までの結果は、`ubnfc` のパーサーが返す木と同じ。評価の根を選ぶ処理や、書いた型への投影は、`ubnfc` と同じコードが行う。
+評価の根を選ぶ処理や、書いた型への投影は、`ubnfc` と同じコードが行う。
 
 実装は Java が `org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader`、Rust が `rust/tinyexpression-rs/src/type_neutral.rs`。
 同じ作りなので、片方を直したらもう片方も直す。生成物は `ubnfc` の文法と同じ手順（ubnfc）で作る
 （`scripts/regenerate-ubnfc-parser.sh`、`rust/scripts/regenerate-ubnfc.sh`）。公開版の unlaxer（Classic）も、この文法から
 パーサーを生成できる。ただし `classic` は退避路なので、その上の `type-neutral` は用意していない。
 
-### 名前を付けた決まり（`HiddenRule`）
+## 隠れていた型の決まりと、#291 で決めたこと
 
-`ubnfc` の文法が「試す順番」で決めていたこと。段 1・段 2 では同じ結果になるように残した。直すのは
-[#291](https://github.com/opaopa6969/tinyexpression/issues/291)。
-「木が変わる式」は、その決まりを外すと、テストで使っている 953 式のうち何式の木が変わるか。
+`ubnfc` の文法が「試す順番」で決めていたことが 6 つあった。段 1 で名前（`HiddenRule`）を付け、#291 で 1 つずつ、
+残すか直すかを決めた。方針は 3 つ。
 
-| 決まり | 意味 | 木が変わる式 |
-|---|---|---:|
-| `number-first` | どの型にもなれる式（変数・メソッドの呼び出し・`if`）は、数とみなす | 386 |
-| `root-hint` | 式の全体が「型を書いた変数」だけのときは、書いた型の式に置き直す | 36 |
-| `if-is-any` | `if` は、枝の中身の型に関係なく、どの型の式にもなれる | 15 |
-| `ternary-is-number` | 括弧つきの三項は、枝の中身に関係なく、数の式 | 8 |
-| `cond-eq-boolean` | 条件の中の、型のわからないものどうしの `==` は、真偽の比較 | 7 |
-| `bare-comparison` | 枝・引数の中の、比較 1 つだけの式は、真偽の包みを省く（形だけ） | 5 |
+1. **読める式は、読めるままにする。** 書いた型や枝の型は、何通りにも読めるときに選ぶ手掛かりにだけ使い、断る理由にはしない。
+2. **値がわかるまで型がわからないものは、値をそのまま通す。** 単独の変数・`if`・三項・メソッドの呼び出しは、渡された値がそのまま答えになる（#282 と同じ考え方）。
+3. **それでも型を仮定したときは、場所を言う**（下の「型を仮定した場所」）。
 
-`number-first` は、試験では 404（Rust）と 421（Java）になる。Rust は `root-hint` の投影が「数とみなした木」から始まるために
-18 式が加わり、Java は投影の前の木で数えるために 35 式が加わる。
+| 決まり | 前 | 決めたこと | 理由 |
+|---|---|---|---|
+| `number-first` | どの型にもなれる式（変数・メソッドの呼び出し）は、数とみなす | **直す**。`+`・`==`・`match`・型のない宣言では、宣言・引数・戻り値・`as` に書いた型を先に見る。`+` は 1 つでも文字列なら文字列をつなぐ。何も書いていなければ、前と同じく数 | `var $x as string set 'p'; $x + $x` は、型が書いてあるのに数の足し算になって例外だった。何も書いていない `$price + $tax` を数とみなすのは、いちばん多い使い方なので残す |
+| `if-is-any` | `if` は、枝の中身の型に関係なく、どの型の式にもなれる | **半分直す**。どこにでも書けるのは残し、何通りにも読めるときは枝の型で選ぶ | 断るようにすると、正しく答えている `'x' + if($c){1}else{2}`（`x1.0`）まで読めなくなる（953 式のうち 7 式）。一方、`if($c){'x'}else{'y'} + $a` は数の足し算になって例外だった |
+| `ternary-is-number` | 括弧つきの三項は、枝の中身に関係なく、数の式 | **直す**。枝の型の式にもなれ、枝の型で選ぶ。枝の型がわからない・混ざるときは、前と同じ | `($c ? 'a' : 'b') + 'c'` が読めなかった。数として使っていた式は、そのまま読める |
+| `cond-eq-boolean` | 条件の中の、型のわからないものどうしの `==` は、真偽の比較 | **残す**。ただし意味は「値の種類で比べる」 | #282 で、評価器がこの形（`BooleanEqualityExpr`）を値の種類で比べるようになった。真偽とはみなしていない |
+| `bare-comparison` | 枝・引数の中の、比較 1 つだけの式は、真偽の包みを省く。型のわからない `==` は数の比較になる | **形は残し、比べ方を直す**。型のわからない `==` は、条件の中と同じ形にする | 同じ `$a == $b` が、`if($a == $b){…}` では値の種類で比べられ、`if($c){$a == $b}else{…}` では数の比較になっていた。文字列を渡すと例外、`DSL_JAVA_CODE` 系では中身が違っても true だった |
+| `root-hint` | 式の全体が「型を書いた変数」や、場合に型を書いた `match` だけのときは、書いた型の式に置き直す | **残す** | 書いた型に従っていて、隠れた仮定ではない。求めた結果の型と合わない `match` を断るのも、この決まりの仕事 |
+
+直した決まりで木が変わる式は、テストで使っている 953 式のうち 15、でたらめな式など 7,102 式のうち 189（うち 2 は新しく読める式）。
+**読めなくなる式は 0。** 全部の一覧は、変わった決まりの名前つきで
+`rust/tinyexpression-rs/tests/type-neutral/changed-291.jsonl` にある。
+
+| 決まり | 953 式で木が変わる | 7,102 式で変わる |
+|---|---:|---:|
+| `number-first` | 15 | 171 |
+| `if-is-any` | 6 | 123 |
+| `ternary-is-number` | 6 | 21 |
+| `bare-comparison` | 0 | 20 |
+| `cond-eq-boolean`・`root-hint` | 0 | 0 |
+
+（1 つの式に 2 つ以上の決まりが当たることがある。その決まりだけを前に戻したとき、木が変わる式を数えた。）
+
+### 答えが変わる式
+
+953 式（12,609 行）で答えが変わるのは 3 式・12 行で、すべて**例外だったものが値になる**変化（結果に数を求めて、文字列や真偽を返す
+メソッドを呼ぶ式）。値が別の値に変わる行はない。
+
+ほかの代表は次のとおり。前の答えは `AST_EVALUATOR` 系と Rust のもの。全部は `src/test/resources/type-decisions/cases.tsv` にある。
+
+| 式 | 渡した値 | 前 | いま |
+|---|---|---|---|
+| `if($c){$a == $b}else{false}` | `x` と `y` | 例外 | false |
+| 同じ | 数の 0 と、渡し忘れ | **true** | **false** |
+| 同じ | 数の 1 と文字列の `'1'` | **true** | **false** |
+| 同じ | 文字列の `'1'` と `'1.0'` | **true** | **false** |
+| 同じ（`DSL_JAVA_CODE` 系） | 数の 1 と 2 | **true** | **false** |
+| `if($c){'x'}else{'y'} + $a` | `x` | 例外 | `xx` |
+| `var $x as string set 'p'; $x + $x` | – | 例外 | `pp` |
+| `call s() + call s() string s(){'v'}` | – | 例外 | `vv` |
+| `var $x set if($c){'p'}else{'q'}; $x` | – | 例外 | `p` |
+| `($c ? 'a' : 'b') + 'c'` | – | 読めない | `ac` |
+| `$a as string + $b` | 文字列の `'1'` と `'2'` | **3.0** | **`12`** |
+| `if($c){'1'}else{'2'} + $a` | 文字列の `'2'` | **3.0** | **`12`** |
+| `if(($c ? '1' : '2') == $a){1}else{0}` | 文字列の `'1.0'` | **1** | **0** |
+
+太字が、値が別の値になる変化。次の 2 種類がある。
+
+- 枝や引数の中の、型のわからない `==`・`!=`。`if($a == $b){…}` と同じ答えになった。
+- **文字列とわかる式に、数として読める文字列（`'1'` など）が入っているとき**の `+`・`==`。前は数に直して計算していた。
+  いまは文字列としてつなぎ、比べる。`JAVA_CODE` 系が答える式（`$a as string + $b`、`if($c){'1'}else{'2'} + $a`）では、
+  前から `12` だったので、答えがそろった。`* 2` や `+ 1` のように相手が数なら、これまでどおり数に直す。
+
+### #284 の 18 式
+
+Java の答えの種類が 1 つに決まる 823 式のうち、木の型が答えと違っていた 18 式の扱い。
+
+| 式 | 数 | 扱い |
+|---|---:|---|
+| 三項・`if` で、両方の枝の型が同じ（`(true ? 'yes' : 'no')`、`if(1<2){true}else{false}`） | 10 | 枝の型の木にした |
+| 戻り値の型を書いたメソッド（`call part() string part(){…}`） | 2 | 書いた型の木にした |
+| 片方の枝が、型のわからない変数（`(true?'left':$missing)`） | 4 | そのまま。答えの種類は `$missing` に渡す値で変わるので、値をそのまま通す |
+| `object` を返すメソッド | 2 | そのまま。`object` は値の種類を言わない |
+
+### 6 つの方式と Rust で同じか
+
+直した決まりは、P4 の木を作るところにあるので、`AST_EVALUATOR` 系・`DSL_JAVA_CODE` 系・Rust に同時に効く。
+`JAVA_CODE` 系は自分の文法で読むので変わらない。`cases.tsv` の 41 例を全方式で計算すると、答えが出るものは同じ答えになる。
+違うのは次の 2 つ。
+
+- `JAVA_CODE` の文法が読めない式は、`JAVA_CODE` 系と `DSL_JAVA_CODE` 系が例外で断る（[#300](https://github.com/opaopa6969/tinyexpression/issues/300)）。
+- **型を書いていない `$a + $b` に文字列を渡したとき。** `AST_EVALUATOR` 系と Rust は、数として読める文字列（`'1'`）なら数に直して足し、
+  読めなければ例外にする。コードを作る 4 方式は、数の値がないので 0 として足す。読み方ではなく変数の値の取り出し方の違いで、
+  #291 では変えていない。読むときには「型を仮定した」と報告される。型を書けば（`$a as string + $b`）つながる。
+
+### 型を仮定した場所
+
+手掛かりがなく数とみなし、そのことで答えが変わりうる場所を、位置と文で返す。答えや例外は変えない。
+
+| 場所 | 書き方 |
+|---|---|
+| Rust の CLI・C ABI・wasm の `check` | `{"ok":true,"notes":[{"span":[0,7],"message":"+ of unknown types adds numbers"}]}`。なければ、これまでどおり `{"ok":true}` |
+| Rust のコード | `type_neutral::type_notes(source)` |
+| Java のコード | `TypeNeutralReader.read(source)` の `notes()` |
+
+| 文 | 例 | 直し方 |
+|---|---|---|
+| `+ of unknown types adds numbers` | `$a + $b` | つなぐなら、どれか 1 つに `as string` を付けるか、宣言する |
+| `this match of unknown types gives a number` | `match{$c -> $a, default -> $b}` | 場合の値に型を書く |
+| `a variable declared without a type is a number` | `var $x set $y;` | `var $x as string set $y;` |
+| `this comparison of unknown types compares numbers` | `$a + $b == $d + $e` | 型を書く |
+| `this if gives a string, read as a boolean` | `if($c){'x'}else{'y'} & true` | 枝の型か、使い方を直す |
+
+`$a == $b`（値の種類で比べる）、`$a + 1`・`$a > $b`（演算子が数を求める）、単独の `$a`（値をそのまま返す）は、仮定がないので出ない。
+
+### 決まりのコード
+
+`HiddenRule`（Java・Rust）に、前の意味と決めたことを書いてある。前の決まりで読む道（Java の `TypeNeutralReader.retype`、Rust の
+`type_neutral::parse_with_old_rules`）は比べるためのもので、6 つ全部を前に戻すと `ubnfc` と同じ木になることを試験している。
 
 ## エラー
 
@@ -188,7 +287,9 @@ LSP の `parseDocument` を、そのまま使う）。
 
 ## 確かめ方
 
-- `rust/tinyexpression-rs/tests/type_neutral.rs` と Java の `TypeNeutralReaderTest` が、同じ式の束を読む。
+- `rust/tinyexpression-rs/tests/type_neutral.rs` と Java の `TypeNeutralReaderTest` が、同じ式の束を読む。決まりを全部前に戻せば
+  `ubnfc` と同じ木になることと、いまの決まりで木が変わる式が `changed-291.jsonl` の一覧とちょうど一致することを確かめる
+  （一覧は `TYPE_NEUTRAL_WRITE=1 cargo test --test type_neutral` で作り直す）。
   - テストで使っている 953 式（`tests/java-diff/golden/formulas.jsonl`）。
   - `tests/type-neutral/corpus.jsonl` の約 7,100 式: いまの文法からでたらめに作った式、953 式の部分を入れ替えた式、
     テストにある断られる文字列。新しく読める式には `"new":true` の印がある。
@@ -199,6 +300,8 @@ LSP の `parseDocument` を、そのまま使う）。
   コンパイラの版によって数段前後する）。Java は呼び出し元のスタックの大きさで決まり、どちらの入口も数百段まで読める
   （既定のスタックで、括弧だけの入れ子は 1,400 段ほど → 600 段ほど）。
 
+- 決まりの答えは、Java の `TypeDecisionsAllBackendsTest`（6 方式）と Rust の `tests/type_decisions.rs` が、同じ表
+  （`src/test/resources/type-decisions/cases.tsv`）で確かめる。型を仮定した場所は `tests/type-neutral/notes.tsv`。
 - 既定の入口で #284 の表が正しく答えることは、Java の `NewlyReadableAllBackendsTest`（6 方式）と Rust の
   `tests/default_engine.rs` が、同じ表（`src/test/resources/newly-readable/cases.tsv`）で確かめる。
 

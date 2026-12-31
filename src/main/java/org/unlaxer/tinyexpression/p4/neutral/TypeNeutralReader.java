@@ -1,8 +1,11 @@
 package org.unlaxer.tinyexpression.p4.neutral;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,24 +26,37 @@ import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Span;
  * <p>The default grammar decides a type while it parses: it tries the number rules, then the
  * boolean rules, then the string rules. This reader parses the shape once with
  * {@code tinyexpression-neutral.ubnf}, which knows no types, and decides the types afterwards on
- * the finished tree. It returns the tree the default engine's parser returns for the same formula,
- * so everything after the parser (candidate selection, root-hint projection, the six backends)
+ * the finished tree. It returns a tree of the typed grammar, so everything after the parser (candidate selection, root-hint projection, the six backends)
  * runs on it unchanged.
  *
  * <p>Two steps, neither of which backtracks:
  * <ol>
  *   <li>{@link #typesOf(Object)} and friends compute which of number / string / boolean an expression
  *       can be, from its literals, operators and functions;</li>
- *   <li>the builders pick one of them - the type the position asks for, else a named
- *       {@link HiddenRule} - and build the tree once.</li>
+ *   <li>the builders pick one of them - the type the position asks for, else the type the formula
+ *       gives away ({@link #hint}: a declaration, a parameter, a method's return type, {@code as},
+ *       the branches) - and build the tree once. What nothing gives away is read as a number, and
+ *       reported ({@link TypeNote}).</li>
  * </ol>
+ *
+ * <p>The rules the old order of alternatives implied are named in {@link HiddenRule}. Issue #291
+ * decided for each whether it stays ({@code docs/type-neutral-reading.md}).
  *
  * <p>The Rust twin is {@code rust/tinyexpression-rs/src/type_neutral.rs}; keep the two alike.
  */
 public final class TypeNeutralReader {
 
   /** The typed tree and the code-point span of every node in it, as the default parser returns them. */
-  public record Reading(TinyExpressionP4AST.FormulaExpr tree, Map<Object, Span> spans) {}
+  public record Reading(TinyExpressionP4AST.FormulaExpr tree, Map<Object, Span> spans,
+      List<TypeNote> notes) {}
+
+  /**
+   * A place where the type was assumed rather than known, and the answer depends on it (#291):
+   * nothing in the formula says what the expression is, so it is read as a number; or an
+   * {@code if} gives one type where another is expected. Writing a type ({@code $a as string},
+   * {@code var $a as string;}) settles the first.
+   */
+  public record TypeNote(Span span, String message) {}
 
   /** The text has the shape of a formula, but an expression stands where its type cannot. */
   public static final class TypeDecisionException extends RuntimeException {
@@ -88,15 +104,24 @@ public final class TypeNeutralReader {
   private static final Set<String> DAYS = Set.of(
       "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY");
 
-  private final Set<HiddenRule> rules;
+  /** A comparison asks the values first; literals and operators leave one type anyway. */
+  private static final List<Type> BY_VALUE = List.of(Type.BOOLEAN, Type.NUMBER, Type.STRING);
+
+  /** The rules that work as the typed grammar had them. */
+  private final Set<HiddenRule> old;
   private final Map<Object, org.unlaxer.tinyexpression.p4.neutral.generated.api.Span> source;
   private final Map<Object, Span> spans = new IdentityHashMap<>();
   /** Types of the expressions inside parentheses and match cases, asked for at every level. */
   private final Map<Object, Set<Type>> seen = new IdentityHashMap<>();
+  private final Map<Object, Optional<Type>> hints = new IdentityHashMap<>();
+  /** The type written for each variable in scope, or the one of its declared value. */
+  private Map<String, Type> variables = new HashMap<>();
+  private final Map<String, Type> methods = new HashMap<>();
+  private final Set<TypeNote> notes = new LinkedHashSet<>();
 
-  private TypeNeutralReader(Set<HiddenRule> rules,
+  private TypeNeutralReader(Set<HiddenRule> old,
       Map<Object, org.unlaxer.tinyexpression.p4.neutral.generated.api.Span> source) {
-    this.rules = rules;
+    this.old = old;
     this.source = source;
   }
 
@@ -107,7 +132,7 @@ public final class TypeNeutralReader {
    * @throws TypeDecisionException when it has, but an expression has the wrong type
    */
   public static Optional<Reading> read(String text) {
-    return retype(recognize(text), EnumSet.allOf(HiddenRule.class));
+    return retype(recognize(text), Set.of());
   }
 
   /** Only the parser, for {@link #retype} and for its diagnostics. */
@@ -116,15 +141,20 @@ public final class TypeNeutralReader {
         new ParseOptions(true, false, false, true, Map.of()));
   }
 
-  /** Leaving a rule out only measures which formulas need it; the backends expect all of them. */
+  /**
+   * Reads with some rules as the typed grammar had them, for comparisons only. With all of them the
+   * tree is the one {@code ubnfc} returns.
+   */
   static Optional<Reading> retype(
-      ParseResult<TinyExpressionNeutralAST> result, Set<HiddenRule> rules) {
+      ParseResult<TinyExpressionNeutralAST> result, Set<HiddenRule> old) {
     if (!result.ok() || result.ast().isEmpty()) {
       return Optional.empty();
     }
-    TypeNeutralReader reader = new TypeNeutralReader(rules, result.nodeSpans());
+    TypeNeutralReader reader = new TypeNeutralReader(old, result.nodeSpans());
     FormulaExpr formula = reader.formula((Formula) result.ast().get());
-    return Optional.of(new Reading(formula, reader.spans));
+    return Optional.of(new Reading(formula, reader.spans, reader.notes.stream()
+        .sorted(Comparator.<TypeNote>comparingInt(note -> note.span().start())
+            .thenComparingInt(note -> note.span().end())).toList()));
   }
 
   private Span at(TinyExpressionNeutralAST node) {
@@ -203,14 +233,14 @@ public final class TypeNeutralReader {
     if (base instanceof Numeral) return NUMBER;
     if (base instanceof Text || base instanceof Cast) return STRING;
     if (base instanceof Variable || base instanceof Call) return ANY;
-    if (base instanceof If node) {
-      return rules.contains(HiddenRule.IF_IS_ANY) ? ANY
-          : both(typesOf(node.thenExpr()), typesOf(node.elseExpr()));
-    }
+    if (base instanceof If) return ANY;
     if (base instanceof Paren node) {
       if (node.thenExpr().isEmpty()) return typesOf(node.value());
-      return rules.contains(HiddenRule.TERNARY_IS_NUMBER) ? NUMBER
-          : both(typesOf(node.thenExpr().get()), typesOf(node.elseExpr().orElseThrow()));
+      // A number, as the typed grammar had it, or what its branches are.
+      Type branches = old.contains(HiddenRule.TERNARY_IS_NUMBER) ? null
+          : join(node.thenExpr().get(), node.elseExpr().orElseThrow());
+      return branches == null || branches == Type.NUMBER ? NUMBER
+          : Set.of(Type.NUMBER, branches);
     }
     if (base instanceof Match node) {
       Set<Type> types = typesOf(node.defaultCase().value());
@@ -235,6 +265,153 @@ public final class TypeNeutralReader {
 
   private static Set<Type> only(Type type) {
     return type == null ? NONE : Set.of(type);
+  }
+
+  // ------- what the formula gives away about an expression that can be several types
+
+  /**
+   * The type written for the parts of an expression, or null. It only chooses among the possible
+   * types and rejects nothing: {@code $x * 2} stays readable when {@code $x} is declared a string.
+   */
+  private Type hint(Object expression) {
+    if (old.contains(HiddenRule.NUMBER_FIRST)) return null;
+    Optional<Type> known = hints.get(expression);
+    if (known == null) {
+      Parts comparison = loneComparison(expression);
+      known = Optional.ofNullable(comparison != null && comparison.rest().isEmpty()
+          ? sideHint(comparison.first()) : Type.BOOLEAN);
+      hints.put(expression, known);
+    }
+    return known.orElse(null);
+  }
+
+  private Type sideHint(List<Object> side) {
+    if (old.contains(HiddenRule.NUMBER_FIRST)) return null;
+    Type only = single(sideTypes(side));
+    if (only != null) return only;
+    Parts sum = Parts.of(side, ADD);
+    Type hint = termHint(sum.first());
+    if (sum.rest().isEmpty()) return hint;
+    // One string makes `+` a concatenation, as in `'a' + $b`.
+    for (List<Object> term : sum.rest()) {
+      Type next = termHint(term);
+      if (hint == null || next == Type.STRING) hint = next == null ? hint : next;
+    }
+    return hint == Type.BOOLEAN ? null : hint;
+  }
+
+  private Type termHint(List<Object> term) {
+    // A product and a postfix have one type, which sideHint has asked for.
+    if (term.size() != 1) return null;
+    Object operand = term.get(0);
+    if (operand instanceof Variable variable) {
+      return variable.type().isPresent() ? valueType(Type.named(variable.type().get().name()))
+          : variables.get(variable.name());
+    }
+    if (operand instanceof Call call) return methods.get(call.name());
+    if (operand instanceof If node) {
+      return old.contains(HiddenRule.IF_IS_ANY) ? null : join(node.thenExpr(), node.elseExpr());
+    }
+    if (operand instanceof Paren node) {
+      return node.thenExpr().isEmpty() ? hint(node.value())
+          : join(node.thenExpr().get(), node.elseExpr().orElseThrow());
+    }
+    if (operand instanceof Match node) {
+      List<Type> values = new ArrayList<>();
+      node.cases().forEach(entry -> values.add(hint(entry.value())));
+      values.add(hint(node.defaultCase().value()));
+      return join(values);
+    }
+    return single(operandTypes(operand));
+  }
+
+  private Type join(Object thenExpr, Object elseExpr) {
+    return join(Arrays.asList(hint(thenExpr), hint(elseExpr)));
+  }
+
+  /** The one type of several parts; null when they differ or nothing is known of any. */
+  private static Type join(List<Type> parts) {
+    Type joined = null;
+    for (Type part : parts) {
+      if (part == null) continue;
+      if (joined != null && joined != part) return null;
+      joined = part;
+    }
+    return joined;
+  }
+
+  private static Type single(Set<Type> types) {
+    return types.size() == 1 ? types.iterator().next() : null;
+  }
+
+  /** {@code object} says nothing about the value it holds. */
+  private static Type valueType(Type written) {
+    return written == Type.OBJECT ? null : written;
+  }
+
+  /**
+   * The type of an expression whose position accepts any: the written one, else the first possible
+   * one of {@code order}; null when it has none.
+   */
+  private Type decide(Object expression, List<Type> order) {
+    Set<Type> types = typesOf(expression);
+    Type known = passesValueOn(expression) ? certain(expression) : hint(expression);
+    if (known != null && types.contains(known)) return known;
+    if (types.contains(Type.NUMBER) && types.contains(Type.STRING)) report(expression);
+    return first(order, types);
+  }
+
+  /**
+   * The type every value of the expression has, or null. A variable has none, even with a type
+   * written for it: it may hold a value of another kind, and that is the answer (#282).
+   */
+  private Type certain(Object expression) {
+    if (old.contains(HiddenRule.NUMBER_FIRST)) return null;
+    Object bare = bare(expression);
+    if (bare instanceof Variable) return null;
+    if (bare instanceof If node) {
+      return old.contains(HiddenRule.IF_IS_ANY) ? null : certain(node.thenExpr(), node.elseExpr());
+    }
+    if (bare instanceof Paren node) {
+      return node.thenExpr().isEmpty() ? certain(node.value())
+          : certain(node.thenExpr().get(), node.elseExpr().orElseThrow());
+    }
+    return hint(expression);
+  }
+
+  private Type certain(Object thenExpr, Object elseExpr) {
+    Type type = certain(thenExpr);
+    return type == certain(elseExpr) ? type : null;
+  }
+
+  /**
+   * Whether an expression is a variable, a method call, an {@code if} or a ternary alone: it is the
+   * value it has, and no operator reads it as a type.
+   */
+  private static boolean passesValueOn(Object expression) {
+    Object bare = bare(expression);
+    return bare instanceof Variable || bare instanceof Call || bare instanceof If
+        || bare instanceof Paren paren
+            && (paren.thenExpr().isPresent() || passesValueOn(paren.value()));
+  }
+
+  /**
+   * Records that nothing says whether an expression is a number, where that changes the answer. A
+   * variable, a call or an {@code if} alone is passed on as the value it has, so it does not.
+   */
+  private void report(Object expression) {
+    Object bare = bare(expression);
+    if (bare == null) {
+      note(at(items(expression)), "+ of unknown types adds numbers");
+    } else if (bare instanceof Match) {
+      note(at(items(expression)), "this match of unknown types gives a number");
+    } else if (bare instanceof Paren paren && paren.thenExpr().isEmpty()) {
+      report(paren.value());
+    }
+  }
+
+  private void note(Span span, String message) {
+    notes.add(new TypeNote(span, message));
   }
 
   // ---------------------------------------------------------- step 2: build the tree, once
@@ -388,9 +565,7 @@ public final class TypeNeutralReader {
   private BooleanFactorExpr booleanFactor(List<Object> factor) {
     Parts comparison = Parts.of(factor, COMPARE);
     if (!comparison.rest().isEmpty()) {
-      List<Type> order = rules.contains(HiddenRule.CONDITION_EQUALITY_IS_BOOLEAN)
-          ? List.of(Type.BOOLEAN, Type.NUMBER, Type.STRING) : VALUE_ORDER;
-      return put(at(factor), new BooleanFactorExpr(compare(comparison, order)));
+      return put(at(factor), new BooleanFactorExpr(compare(comparison, BY_VALUE)));
     }
     return put(factor.size() == 1 ? operandSpan(factor.get(0)) : at(factor),
         new BooleanFactorExpr(booleanAtom(factor)));
@@ -401,6 +576,11 @@ public final class TypeNeutralReader {
     if (comparison.rest().size() != 1) return null;
     boolean equality = isEquality(comparison.ops().get(0));
     Set<Type> both = both(sideTypes(comparison.first()), sideTypes(comparison.rest().get(0)));
+    if (equality && !both.contains(Type.BOOLEAN)) {
+      Type written = join(Arrays.asList(
+          sideHint(comparison.first()), sideHint(comparison.rest().get(0))));
+      if (written != null && both.contains(written)) return written;
+    }
     for (Type type : order) {
       if (both.contains(type) && (equality || type == Type.NUMBER)) return type;
     }
@@ -429,7 +609,13 @@ public final class TypeNeutralReader {
           ? op + " cannot compare " + describe(l) + " with " + describe(r)
           : op + " needs number operands");
     }
-    return put(new Span(at(left).start(), at(right).end()), switch (type) {
+    Span span = new Span(at(left).start(), at(right).end());
+    if (type == Type.NUMBER && isEquality(op) && sideTypes(left).contains(Type.STRING)
+        && sideTypes(right).contains(Type.STRING)
+        && sideHint(left) == null && sideHint(right) == null) {
+      note(span, "this comparison of unknown types compares numbers");
+    }
+    return put(span, switch (type) {
       case BOOLEAN -> new BooleanEqualityExpr(booleanAtom(left), op, booleanAtom(right));
       case STRING -> new StringComparisonExpr(stringSide(left), op, stringSide(right));
       default -> new ComparisonExpr(numberSide(left), op, numberSide(right));
@@ -472,7 +658,7 @@ public final class TypeNeutralReader {
   }
 
   private ObjectExpr object(Object expression) {
-    Type type = first(VALUE_ORDER, typesOf(expression));
+    Type type = decide(expression, VALUE_ORDER);
     Object value;
     if (type != null) {
       value = typed(expression, type);
@@ -506,7 +692,11 @@ public final class TypeNeutralReader {
     if (base instanceof Call call) {
       return put(at(call), new MethodInvocationExpr(call.name(), arguments(call.args())));
     }
-    if (base instanceof If node && primaryTypes(node).contains(wanted)) {
+    if (base instanceof If node) {
+      Type found = hint(node);
+      if (found != null && found != wanted) {
+        note(at(node), "this if gives a " + found.word() + ", read as a " + wanted.word());
+      }
       return put(at(node), new IfExpr(
           bool(node.condition()), branch(node.thenExpr()), branch(node.elseExpr())));
     }
@@ -762,9 +952,7 @@ public final class TypeNeutralReader {
 
   /** The type of an expression whose position accepts any; null when it has none. */
   private Type open(Object expression) {
-    Type type = first(rules.contains(HiddenRule.NUMBER_FIRST)
-        ? List.of(Type.NUMBER, Type.BOOLEAN, Type.STRING)
-        : List.of(Type.STRING, Type.BOOLEAN, Type.NUMBER), typesOf(expression));
+    Type type = decide(expression, List.of(Type.NUMBER, Type.BOOLEAN, Type.STRING));
     return type == null && isObjectExternal(bare(expression)) ? Type.OBJECT : type;
   }
 
@@ -775,10 +963,12 @@ public final class TypeNeutralReader {
     return null;
   }
 
-  private TinyExpressionP4AST bareComparison(Object expression, List<Type> order) {
+  /** A single comparison without the boolean wrapper, when it compares as one of {@code shapes}. */
+  private TinyExpressionP4AST bareComparison(Object expression, List<Type> shapes) {
+    List<Type> order = old.contains(HiddenRule.BARE_COMPARISON) ? shapes : BY_VALUE;
     Parts comparison = loneComparison(expression);
-    return comparison != null && rules.contains(HiddenRule.BARE_COMPARISON)
-        && comparedAs(comparison, order) != null ? compare(comparison, order) : null;
+    Type type = comparison == null ? null : comparedAs(comparison, order);
+    return type != null && shapes.contains(type) ? compare(comparison, order) : null;
   }
 
   private Optional<ArgumentsExpr> arguments(List<Object> args) {
@@ -794,6 +984,7 @@ public final class TypeNeutralReader {
     if (argument instanceof Ternary node) {
       value = put(at(node), ternary(node.condition(), node.thenExpr(), node.elseExpr()));
     } else {
+      // `==` between unknown types is wrapped here, like every boolean expression.
       value = bareComparison(argument, List.of(Type.NUMBER, Type.STRING));
       if (value == null) value = expression(argument);
     }
@@ -848,12 +1039,17 @@ public final class TypeNeutralReader {
     } else if (node.value().isEmpty()) {
       type = Type.NUMBER;
     } else {
-      type = first(VALUE_ORDER, typesOf(node.value().get()));
+      Object value = node.value().get();
+      type = hint(value);
+      if (type == null && typesOf(value).equals(ANY)) {
+        note(at(node), "a variable declared without a type is a number");
+      }
+      if (type == null || !typesOf(value).contains(type)) type = decide(value, VALUE_ORDER);
       if (type == null) type = Type.OBJECT;
     }
     Optional<OnlyIfAbsentExpr> absent = node.onlyIfAbsent()
         .map(only -> put(at(only), new OnlyIfAbsentExpr()));
-    return put(at(node), switch (type) {
+    TinyExpressionP4AST declared = put(at(node), switch (type) {
       case NUMBER -> new NumberVariableDeclarationExpr(
           node.name(), absent, node.value().map(this::number), node.description());
       case STRING -> new StringVariableDeclarationExpr(
@@ -863,22 +1059,60 @@ public final class TypeNeutralReader {
       case OBJECT -> new ObjectVariableDeclarationExpr(
           node.name(), absent, node.value().map(this::object), node.description());
     });
+    variables.put(node.name(), valueType(type));
+    return declared;
   }
 
   private TinyExpressionP4AST method(MethodDeclaration node) {
     Optional<MethodParametersExpr> parameters = node.parameters().map(all -> put(at(all),
         new MethodParametersExpr(all.values().stream().map(one -> put(at(one),
             new MethodParameterExpr(one.name(), one.type()))).toList())));
+    // A parameter hides a variable of the same name; without a type it hides that one's too.
+    Map<String, Type> outer = variables;
+    variables = new HashMap<>(outer);
+    node.parameters().ifPresent(all -> all.values().forEach(one ->
+        variables.put(one.name(), one.type().map(Type::named).map(TypeNeutralReader::valueType)
+            .orElse(null))));
     Object body = node.expression();
-    return put(at(node), switch (Type.named(node.type())) {
+    TinyExpressionP4AST method = put(at(node), switch (Type.named(node.type())) {
       case NUMBER -> new NumberMethodDeclarationExpr(node.name(), parameters, number(body));
       case STRING -> new StringMethodDeclarationExpr(node.name(), parameters, string(body));
       case BOOLEAN -> new BooleanMethodDeclarationExpr(node.name(), parameters, bool(body));
       case OBJECT -> new ObjectMethodDeclarationExpr(node.name(), parameters, object(body));
     });
+    variables = outer;
+    return method;
+  }
+
+  /**
+   * The whole formula. A {@code match} with a type written in a case is left to the projection of
+   * {@link HiddenRule#ROOT_HINT}, which knows the result type asked for and rejects another one.
+   */
+  private ExpressionExpr root(Object expression) {
+    if (!(typesOf(expression).contains(Type.NUMBER) && typedMatch(expression))) {
+      return expression(expression);
+    }
+    return put(at(items(expression)), new ExpressionExpr(number(expression)));
+  }
+
+  /** A {@code match} alone with a case that is a variable with a type written at it. */
+  private static boolean typedMatch(Object expression) {
+    Object bare = bare(expression);
+    if (bare instanceof Match node) {
+      return typedVariable(node.defaultCase().value())
+          || node.cases().stream().anyMatch(entry -> typedVariable(entry.value()));
+    }
+    return bare instanceof Paren paren && paren.thenExpr().isEmpty() && typedMatch(paren.value());
+  }
+
+  private static boolean typedVariable(Object value) {
+    Object bare = bare(value);
+    return bare instanceof Variable variable && variable.type().isPresent()
+        || bare instanceof Paren paren && paren.thenExpr().isEmpty() && typedVariable(paren.value());
   }
 
   private FormulaExpr formula(Formula node) {
+    node.methods().forEach(one -> methods.put(one.name(), valueType(Type.named(one.type()))));
     List<Object> declarations = node.declarations().stream().<Object>map(this::declaration).toList();
     // Annotations leave nothing in the typed tree, but their values must be expressions.
     for (Annotation annotation : node.annotations()) {
@@ -888,7 +1122,7 @@ public final class TypeNeutralReader {
         node.imports().stream().map(one -> put(at(one), new ImportDeclarationExpr(
             qualified(one.className()), one.method(), one.alias()))).toList(),
         declarations,
-        expression(node.expression()),
+        root(node.expression()),
         node.methods().stream().<Object>map(this::method).toList(),
         node.codeBlocks().stream().map(one -> put(at(one), new CodeBlockExpr(one.source()))).toList()));
   }

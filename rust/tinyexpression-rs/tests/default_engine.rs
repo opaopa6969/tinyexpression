@@ -6,56 +6,14 @@
 //! - The expected set of a syntax error spells the words out the way the typed grammar did, so
 //!   messages and the playground's completion keep them.
 
-use std::path::Path;
-
 use tinyexpression_rs::{api, parse, P4Engine};
 
+#[path = "type-neutral/requests.rs"]
+mod requests;
+use requests::{json_string, variables};
+
 fn cases() -> Vec<[String; 5]> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../src/test/resources/newly-readable/cases.tsv");
-    std::fs::read_to_string(path)
-        .expect("cases.tsv")
-        .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| {
-            let fields: Vec<String> = line.split('\t').map(str::to_owned).collect();
-            fields.try_into().unwrap_or_else(|_| panic!("{line}"))
-        })
-        .collect()
-}
-
-fn json_string(text: &str) -> String {
-    let mut out = String::from("\"");
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
-/// `name:kind=value,...` as the request's `variables`.
-fn variables(spec: &str) -> String {
-    if spec == "-" {
-        return "[]".to_owned();
-    }
-    let entries: Vec<String> = spec
-        .split(',')
-        .map(|entry| {
-            let (name, rest) = entry.split_once(':').unwrap();
-            let (kind, value) = rest.split_once('=').unwrap();
-            let kind = if kind == "number" { "float" } else { kind };
-            format!(
-                "{{\"name\":{},\"type\":\"{kind}\",\"value\":{}}}",
-                json_string(name),
-                json_string(value)
-            )
-        })
-        .collect();
-    format!("[{}]", entries.join(","))
+    requests::rows("newly-readable/cases.tsv")
 }
 
 /// Rust has no Java classes: the externals answer with the value Java computes from the argument.

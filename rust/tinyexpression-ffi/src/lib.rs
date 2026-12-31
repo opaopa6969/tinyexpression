@@ -68,7 +68,7 @@ pub unsafe extern "C" fn te_parse(source: *const u8, len: usize, out: *mut *mut 
     call(source, len, out, api::parse_json)
 }
 
-/// `tinyexpression check`: `{"ok":true}`.
+/// `tinyexpression check`: `{"ok":true}`, with `"notes"` where a type was assumed.
 ///
 /// # Safety
 /// As [`te_parse`].

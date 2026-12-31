@@ -4,7 +4,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.unlaxer.Token;
-import org.unlaxer.tinyexpression.evaluator.javacode.SimpleJavaCodeBuilder.Kind;
 import org.unlaxer.tinyexpression.parser.SideEffectExpressionParser;
 import org.unlaxer.tinyexpression.parser.SideEffectExpressionParser.MethodAndParameters;
 
@@ -27,28 +26,16 @@ public class SideEffectExpressionBuilder implements TokenCodeBuilder {
         );
     
         
+    // calculateContext.getObject(WhiteListSetter.class)
+    //   .map(_function->_function.setWhiteList(calculateContext, 1.0f)).orElseThrow(...)
+    // 1 つの式として、いまの書き込み先に書く。Optional を変数にして別の置き場（Kind.Function）に宣言すると、
+    // 文字列の if・match の条件や、メソッドの本体に書いた external の宣言が失われる（#303）。
     builder
-      //    java.util.Optional<WhiteListSetter> function1 = calculateContext.getObject(
-      //      org.unlaxer.tinyexpression.evaluator.javacode.WhiteListSetter.class);
-      .setKind(Kind.Function)
-      .append("java.util.Optional<")
+      .append("calculateContext.getObject(")
       .append(className)
-      .append("> ")
-      .appendCurrentFunctionName()
-      .append(" = calculateContext.getObject(")
-      .n()
-      .incTab()
-      .append(className)
-      .append(".class);")
-      .decTab()
-      .n()
-      // function1.map(_function->_function.setWhiteList(calculateContext, 1.0f)).orElse(1.0f)  :
-      .setKind(Kind.Calculation)
-      .appendCurrentFunctionName()
-      .append(".map(_function->_function.")
+      .append(".class).map(_function->_function.")
       .append(methodName)
-      .append("(calculateContext , ")
-      .incrementFunction();
+      .append("(calculateContext , ");
     
     ParametersBuilder.buildParameter(builder, methodAndParameters , 
         tinyExpressionTokens);

@@ -28,6 +28,7 @@ import org.unlaxer.tinyexpression.compiler.CompileError;
 import org.unlaxer.tinyexpression.compiler.InstanceAndByteCode;
 import org.unlaxer.tinyexpression.compiler.JavaFileManagerContext;
 import org.unlaxer.listener.TransactionListener;
+import org.unlaxer.parser.ParseException;
 import org.unlaxer.parser.Parser;
 import org.unlaxer.parser.elementary.SchemeAndIdentifier;
 import org.unlaxer.tinyexpression.CalculationContext;
@@ -103,13 +104,28 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
    * @param javaFileManagerContext
    * @throws CompileError
    */
-  @SuppressWarnings("unchecked")
   public JavaCodeCalculatorV3(Source source, String className,
       SpecifiedExpressionTypes specifiedExpressionTypes ,
       ClassLoader classLoader,
       @Nullable Path outputRootDirectory,
       JavaFileManagerContext javaFileManagerContext) throws CompileError {
-    super(source.source() , className, specifiedExpressionTypes ,  true);
+    this(source, className, specifiedExpressionTypes, classLoader, outputRootDirectory,
+        javaFileManagerContext, true);
+  }
+
+  /**
+   * @param readsJavaCodeGrammar whether the formula is read with the {@code JAVA_CODE} grammar
+   *     ({@link #rootToken}). A subclass that reads the formula in its own way passes false and
+   *     overrides {@link #program} (#300).
+   */
+  @SuppressWarnings("unchecked")
+  JavaCodeCalculatorV3(Source source, String className,
+      SpecifiedExpressionTypes specifiedExpressionTypes ,
+      ClassLoader classLoader,
+      @Nullable Path outputRootDirectory,
+      JavaFileManagerContext javaFileManagerContext,
+      boolean readsJavaCodeGrammar) throws CompileError {
+    super(source.source() , className, specifiedExpressionTypes ,  readsJavaCodeGrammar);
 
     this.source = source;
 
@@ -121,18 +137,18 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
       this.className = className;
       formulaHash = MD5.toHex(formula);
 
-      TinyExpressionTokens tinyExpressionTokens = new TinyExpressionTokens(rootToken , specifiedExpressionTypes);
+      Program program = program(source, specifiedExpressionTypes);
 
-      rejectUncompiledRustBlocks(tinyExpressionTokens.codeBlocks);
+      rejectUncompiledRustBlocks(program.codeBlocks());
       try (CompileContext compileContext = new CompileContext(classLoader, javaFileManagerContext)) {
-        instanceAndByteCodeList = createJavaFromCodedBlock(tinyExpressionTokens, compileContext);
+        instanceAndByteCodeList = createJavaFromCodedBlock(program.codeBlocks(), compileContext);
 
         // ここでJavaCodesをあらかじめ先にコンパイルを行う。これもhashをつけなければならない。
         // ハッシュをつけるのでsideEffectのimport部分や直接クラス名を指定しているところをhash付きに置き換えてcreateJavaClassで
         // 生成を行分ければならない。これは難しいのでpackage xxx.v1のようにpackage名でversion管理を行う
 
         classNameWithHash = className + "_" + formulaHash;
-        javaCode = createJavaClass(classNameWithHash, tinyExpressionTokens , specifiedExpressionTypes);
+        javaCode = program.javaClass().apply(classNameWithHash);
 
         ClassName classNameObject = new ClassName(classNameWithHash);
 
@@ -157,11 +173,31 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
       }
     } catch (CompileError e) {
       throw e;
+    } catch (UnreadableFormulaException e) {
+      throw new ParseException(e.getMessage(), e.getCause());
     } catch (Throwable e) {
       throw new CompileError(e);
     }
   }
 
+  /** What a calculator compiles: the code blocks of the formula, then its class by class name. */
+  record Program(List<CodeBlock> codeBlocks, UnaryOperator<String> javaClass) {}
+
+  /** {@link #program} could not read the formula; callers of the constructor get a ParseException. */
+  static final class UnreadableFormulaException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    UnreadableFormulaException(String formula, Throwable cause) {
+      super("failed to parse:" + formula, cause);
+    }
+  }
+
+  /** Called once, by the constructor: a subclass must not rely on its own field initializers. */
+  Program program(Source source, SpecifiedExpressionTypes specifiedExpressionTypes) {
+    TinyExpressionTokens tokens = new TinyExpressionTokens(rootToken, specifiedExpressionTypes);
+    return new Program(tokens.codeBlocks,
+        name -> createJavaClass(name, tokens, specifiedExpressionTypes));
+  }
 
   /**
    * from bytecode
@@ -302,9 +338,8 @@ public class JavaCodeCalculatorV3 extends PreConstructedCalculator
     }
   }
 
-  static List<InstanceAndByteCode> createJavaFromCodedBlock(TinyExpressionTokens tinyExpressionTokens, CompileContext compileContext) {
+  static List<InstanceAndByteCode> createJavaFromCodedBlock(List<CodeBlock> codeBlocks, CompileContext compileContext) {
 
-    List<CodeBlock> codeBlocks = tinyExpressionTokens.codeBlocks;
     rejectUncompiledRustBlocks(codeBlocks);
 
     // Opt-in check: if JavaCodeBlockPolicy disables code block execution and the formula

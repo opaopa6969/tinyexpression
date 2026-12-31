@@ -6,13 +6,44 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- **計算の答えが変わる変更（#291、#284 の段 3）**: 型を書いていないところの型の決め方を直した。`AST_EVALUATOR` 系・
+  `DSL_JAVA_CODE` 系と Rust に効く。読めなくなる式はない。
+  - **枝と引数の中の `$a == $b` / `$a != $b` を、`if($a == $b){…}` と同じく値の種類で比べる**（#282 の決まり）。
+    これまでは数の比較だった。`if($c){$a == $b}else{false}` は次のように変わる。
+
+    | 渡した値 | 前 | いま |
+    |---|---|---|
+    | 文字列の `x` と `y` | 例外（`DSL_JAVA_CODE` 系は true） | false |
+    | 数の 1 と 2 | false（`DSL_JAVA_CODE` 系は true） | false |
+    | 数の 0 と、渡し忘れ | true | false |
+    | 数の 1 と文字列の `'1'` | true | false |
+    | 文字列の `'1'` と `'1.0'` | true | false |
+
+    数として比べたいときは、`$a as number == $b as number` と書いて数を渡す。`$a + 0 == $b + 0` なら、数の文字列も数に直して比べる。
+  - **書いてある型を、数より先に見る。** 変数の宣言・メソッドの引数と戻り値・`as` に文字列と書いてあれば、`+` は文字列をつなぐ。
+    `var $x as string set 'p'; $x + $x` は `pp`、`call s() + call s() string s(){'v'}` は `vv`。これまでは数の足し算とみなして
+    例外になっていた。何も書いていない `$a + $b` は、これまでどおり数の足し算。
+    **数として読める文字列は、答えの値が変わる**: 文字列の `'1'` と `'2'` を渡した `$a as string + $b` は、3 から `12` になる
+    （`JAVA_CODE` 系は前から `12`）。数として足したいときは、型を書かないか、`as number` と書いて数を渡す。`$a * 2` や `$a + 1`
+    のように相手が数の計算は変わらない。
+  - **`if` と三項は、枝の型の式になる。** `if($c){'x'}else{'y'} + $a` は文字列をつなぐ（これまでは例外。枝も
+    `$a` も数として読める文字列なら、足した数だった）。三項の結果が文字列なら、`==` も文字列として比べる。
+    `($c ? 'a' : 'b') + 'c'`・`toUpperCase(($c ? 'a' : 'b'))`・`if(($c ? true : false)){1}else{0}` は、新しく読める。
+  - **型を仮定した場所がわかる。** `tinyexpression check`（と C ABI・wasm の check）は、手掛かりがなく数とみなした場所を
+    `"notes"` で返す（`$a + $b` → `+ of unknown types adds numbers`）。なければ、これまでどおり `{"ok":true}`。Java は
+    `TypeNeutralReader.read(…)` の `notes()`、Rust は `type_neutral::type_notes`。
+  - テストで使っている 953 式では、木が変わるのは 15 式、答えが変わるのは 3 式で、どれも例外だったものが値になる。
+    でたらめな式を含めた一覧は `rust/tinyexpression-rs/tests/type-neutral/changed-291.jsonl`、決まりごとの理由は
+    [docs/type-neutral-reading.md](docs/type-neutral-reading.md)。
+  - **前の答えに戻す方法**: 前の入口を選ぶ（`p4Engine:ubnfc`、`-Dtinyexpression.p4.engine=ubnfc`、`--p4-engine ubnfc`）。
+  - Rust の `type_neutral::parse_without` は `parse_with_old_rules` に変わった（比べるための関数）。
 - **既定の入口を `type-neutral` にした（#290、#284 の段 2）**: P4 の文法を使う 4 方式（`AST_EVALUATOR`・`DSL_JAVA_CODE`・
   `P4_AST_EVALUATOR`・`P4_DSL_JAVA_CODE`）と Rust（ライブラリ・CLI・要求 JSON・FormulaInfo・C ABI・wasm）は、何も選ばなければ
   型を後から決める読み方で読む。
   - これまで読めた式は、同じ木と同じ答えになる（Java の差分 golden の 953 式と、でたらめな式など 7,102 式で確かめた）。
   - 変数で始まる式を、枝・引数・条件の中に書ける（`if($vip){$name + '様'}else{$name}`、`if($a == $b.trim()){1}else{0}`、
     `external greet($first + ' ' + $last)` など）。`AST_EVALUATOR`・`P4_AST_EVALUATOR` と Rust は #284 の表のすべてを
-    正しく答える。`DSL_JAVA_CODE` 系は、作る前に `JAVA_CODE` の文法でも読むので、一部はこれまでどおり断る（#300）。
+    正しく答える。`DSL_JAVA_CODE` 系も同じ（#300、下の Fixed）。
     `JAVA_CODE` 系は自分の文法で読むので変わらない（docs/type-neutral-reading.md の「6 つの実行方式」）。
   - **前の既定に戻す方法**: `p4Engine:ubnfc`（FormulaInfo のブロック）、`-Dtinyexpression.p4.engine=ubnfc`（JVM 全体）、
     `P4ParserEngine.UBNFC`（Java）、`P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`（Rust）。
@@ -28,6 +59,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Rust の `P4Engine::default()` は `TypeNeutral` になった。`parse_formula_root` は、これまでどおり型つきの文法の根を返す。
 
 ### Fixed
+- **`DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` が、既定の入口で読める式を断らない（#300）**: P4 の木を 1 回だけ読み、コードブロックも
+  Java のクラスもその木から作る。前は、コードブロックを取り出すために `JAVA_CODE` の文法でも読み、そこで断っていた。
+  - `if($vip){$name + '様'}else{$name}`、`if($a == $b.trim()){1}else{0}`、`$x as string == $y.toLowerCase()`、
+    `if($vip){$price > 0 & $price < 10}else{false}` などを計算できる。#284 の表の 14 個は、すべて AST 系と同じ答えになる。
+  - 数の比較の両辺では、型の書いていない変数を、式の結果の型に関係なく数として読む。文字列の比較・連結の中の `if`・`match`・
+    メソッドの呼び出しは、値の文字になる（`'2.0' == if(true){2}else{3}`）。`$x as object` は、渡した値の種類のまま読む。
+  - これまで計算できた式の答えは変わらない（差分 golden の 953 式・12,609 行で、変わったのは `random()` だけ）。
+  - 断り方の変化: P4 が読めない式は `ParseException`（前は、`JAVA_CODE` だけが読める式で `CompileError`）。宣言のないメソッドの
+    呼び出しは `CompileError`（前は `ParseException`）。同じ名前を 2 回宣言した式は `CompileError`
+    （前は、変数だけ `ParseException`）。
+  - この 2 方式の計算機では、公開フィールド `rootToken`（`JAVA_CODE` の文法の木）が null になる。呼び出し側の `ParseDeadline` も
+    効かない（AST 系と同じ。P4 の期限は `-Dtinyexpression.p4.parse.timeout.millis`）。
 - **計算の答えが変わる修正（#282）**: 型が書いていないものどうしの `==` / `!=` が、中身が違っても「同じ」と答えることが
   あった。変数どうし（`if($a == $b){…}`、`match` の条件、`not($a == $b)`）、括弧で囲んだ変数（`($a) == ($b)`）、
   `if`・メソッドの呼び出しとの比較（`$a == if(…){10}else{20}`、`$a == call f($b)`）で起きる。6 つの実行方式と
@@ -54,6 +97,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **計算の答えが変わる修正（#294）**: `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` で、真偽を返す `match` が、場合の値でなく
   条件（いつも true）を返していた。`match{$n > 0 -> false, default -> true}` は、`n` が 5 のとき false になる。
   数・文字列を返す `match` と、ほかの 4 方式は、前から正しく答えていて変わらない。
+
+- **計算の答えが変わる修正（#303）**: `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` で、文字列の `if` の枝（then・else の
+  どちらでも）にもう 1 つ `if` を書くと、内側の条件に関係なく、その中の最初の文字列を返していた。内側の条件に従う。
+  - 答えが変わる例: `if($c){if(false){'s'}else{'d'}}else{''}` は、`c` が true のとき `s` から `d` になる。
+    文字列の `if` を比較に使う式（`'a' == if(…){if(…){'a'}else{'b'}}else{'c'}`）の答えも変わる。
+  - 真偽の `if` も同じ。枝に `if` を書いた形（`if($c){if($n > 1){false}else{true}}else{false}` は、`c` が true、`n` が 0 の
+    とき false から true になる）と、条件に書いた形（`if(if($n > 1){true}else{false}){false}else{true}`）で違う答えを返していた。
+    結果が数の式（`if(if($n > 1){true}else{false}){1}else{0}`）は作れずにエラーになっていたのが、計算できるようになった。
+    数の `if` の入れ子は前から正しく、変わらない。
+  - 文字列の `if`・`match` の条件に `external` を書いた式と、`import` した名前で文字列を返す `external` を呼ぶ式は、
+    作れずにエラーになっていた。計算できるようにした。
+  - 前は、捨てていた内側の `if` の中に、見つからないクラスの `external` があっても答えが返った。これからは、数の `if` と
+    同じくコンパイルエラーになる。
+  - Java の差分 golden の 953 式を `JAVA_CODE` 系で計算すると、成否か答えが変わるのは 2 式（上の 2 項目に当たる）だけ。
+    ほかの 4 方式と Rust の答えは変わらない。
 
 ### Added
 - **型を後から決める読み方 `type-neutral`（#289、#284 の段 1）**: P4 の式を読む、もう 1 つの入口。式の形だけを 1 回で読み、

@@ -278,13 +278,20 @@ fn parse_root(source: &str, engine: P4Engine) -> Result<Ast, EvalError> {
 fn legacy_numeric_prefix(ast: &Ast) -> bool {
     match ast {
         Ast::StringConcatExpr { left, op, .. } => !op.is_empty() && numeric_value(left),
-        Ast::BooleanOrExpr { left, .. } => {
-            let Ast::BooleanAndExpr { left, .. } = left.as_ref() else {
+        Ast::BooleanOrExpr { left, op, .. } => {
+            let Ast::BooleanAndExpr {
+                left, op: and_op, ..
+            } = left.as_ref()
+            else {
                 return false;
             };
-            let Ast::BooleanXorExpr { left, .. } = left.as_ref() else {
+            let Ast::BooleanXorExpr {
+                left, op: xor_op, ..
+            } = left.as_ref()
+            else {
                 return false;
             };
+            let alone = op.is_empty() && and_op.is_empty() && xor_op.is_empty();
             let Ast::BooleanFactorExpr {
                 value: AstValue::Node(value),
                 ..
@@ -299,7 +306,8 @@ fn legacy_numeric_prefix(ast: &Ast) -> bool {
                     _ => false,
                 },
                 Ast::BooleanEqualityExpr { left, .. } => numeric_value(left),
-                value => numeric_atom(value),
+                // A boolean `if` alone, in parentheses, was never a prefix of something longer (#291).
+                value => !alone && numeric_atom(value),
             }
         }
         _ => false,
