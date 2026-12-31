@@ -726,52 +726,55 @@ pub struct Scope<'c> {
 }
 
 impl Scope<'_> {
+    // A name with a path is a part of a value first: a host may hold something under such a name too,
+    // and what is checked must be what is read.
+
     pub fn number(&self, name: &str) -> Option<Value> {
+        if let Some(value) = self.field(name).filter(is_number) {
+            return Some(value);
+        }
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.get(name).filter(|v| is_number(v)) {
                 return Some(value.clone());
             }
         }
-        self.base
-            .number(name)
-            .cloned()
-            .or_else(|| self.field(name).filter(is_number))
+        self.base.number(name).cloned()
     }
 
     pub fn string(&self, name: &str) -> Option<String> {
+        if let Some(Value::String(value)) = self.field(name) {
+            return Some(value);
+        }
         for frame in self.frames.iter().rev() {
             if let Some(Value::String(value)) = frame.get(name) {
                 return Some(value.clone());
             }
         }
-        if let Some(value) = self.base.string(name) {
-            return Some(value.to_owned());
-        }
-        match self.field(name)? {
-            Value::String(value) => Some(value),
-            _ => None,
-        }
+        self.base.string(name).map(str::to_owned)
     }
 
     pub fn boolean(&self, name: &str) -> Option<bool> {
+        if let Some(Value::Boolean(value)) = self.field(name) {
+            return Some(value);
+        }
         for frame in self.frames.iter().rev() {
             if let Some(Value::Boolean(value)) = frame.get(name) {
                 return Some(*value);
             }
         }
-        self.base.boolean(name).or_else(|| match self.field(name)? {
-            Value::Boolean(value) => Some(value),
-            _ => None,
-        })
+        self.base.boolean(name)
     }
 
     pub fn object(&self, name: &str) -> Option<Value> {
+        if let Some(value) = self.field(name) {
+            return Some(value);
+        }
         for frame in self.frames.iter().rev() {
             if let Some(value) = frame.get(name).filter(|v| **v != Value::Null) {
                 return Some(value.clone());
             }
         }
-        self.base.object(name).cloned().or_else(|| self.field(name))
+        self.base.object(name).cloned()
     }
 
     pub fn exists(&self, name: &str) -> bool {

@@ -70,3 +70,11 @@ number	3.0	match{$tree == Leaf -> $tree.value, $tree == Pair -> if($tree.right =
 number	1.0	if($tree == Pair){if($tree.left == Pair){if($tree.left.left == Leaf){$tree.left.left.value}else{0}}else{0}}else{0}
 string	say true	say(true)
 string	say 7.0	say($order.notes.at(1))
+number	5.0	if($note == string){$note.length()}else{0}
+number	5.0	if($note == string){$note.length() + 0}else{$size}
+string	he	if($note == string){$note[0:2]}else{''}
+string	hello	match{$note == string -> $note.trim(), default -> ''}
+number	300.0	if($pay == (Card)){$pay.limit}else{0}
+number	300.0	if(($pay) == Card){$pay.limit}else{0}
+number	7.0	match{$cash == (Card) -> 1, $cash.in((Cash), (Free)) -> 7}
+boolean	true	$items.at(0).name.contains('e')

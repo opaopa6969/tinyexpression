@@ -213,6 +213,18 @@ fn a_wrong_alternative_or_element_is_told_with_its_place_before_the_evaluation()
     rejections("shapes/errors.tsv", &shapes());
 }
 
+/// Every part of a formula is looked at once, however deep it is in the arguments of a member.
+#[test]
+fn a_deep_formula_is_checked_at_once() {
+    let mut source = "true".to_owned();
+    for _ in 0..24 {
+        source = format!("$memo.contains(if({source}){{'x'}}else{{'y'}}) == true");
+    }
+    let start = std::time::Instant::now();
+    assert!(parse_with_types(&source, &table()).is_ok());
+    assert!(start.elapsed().as_secs() < 20);
+}
+
 /// One of several types is checked as a whole, a list where the formula reads it.
 #[test]
 fn values_of_the_new_shapes_are_checked_against_the_table() {
@@ -265,6 +277,20 @@ fn values_of_the_new_shapes_are_checked_against_the_table() {
         wrong("total($items)", "items", second_is_wrong),
         "$items.at(1).price is not in the range of Yen (0 or more): -1.0"
     );
+    // A value held under the name of a path does not stand for the part that was checked.
+    let mut context = shapes_context();
+    context.set_string("cash/$type", "Card");
+    context.set_string("p/$type", "Card");
+    for source in [
+        "if($cash == Card){1}else{0}",
+        "call f($cash) number f($p as Payment){ if($p == Card){1}else{0} }",
+    ] {
+        assert_eq!(
+            run(source, "float", &shapes(), &context),
+            Ok(Value::Number(0.0)),
+            "{source}"
+        );
+    }
     let mut deep = fields([(KIND, text("Leaf"))]);
     for _ in 0..300 {
         deep = fields([(KIND, text("Pair")), ("left", deep)]);

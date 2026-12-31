@@ -48,6 +48,16 @@ public class TypeTableTest {
     rejections("shapes/errors.tsv", TypeShapesHost.table());
   }
 
+  /** Every part of a formula is looked at once, however deep it is in the arguments of a member. */
+  @Test(timeout = 20_000)
+  public void aDeepFormulaIsCheckedAtOnce() {
+    String formula = "true";
+    for (int i = 0; i < 24; i++) {
+      formula = "$memo.contains(if(" + formula + "){'x'}else{'y'}) == true";
+    }
+    assertTrue(TypeTableHost.table().check(formula).isEmpty());
+  }
+
   private static void rejections(String cases, TypeTable table) throws Exception {
     StringBuilder expected = new StringBuilder();
     StringBuilder found = new StringBuilder();

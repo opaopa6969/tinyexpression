@@ -292,7 +292,8 @@ fraud-alert 5 式の `FormulaInfoList.parse` は 2490 → 364 ms（6.8 倍）。
 
 ## 利用者の型
 
-候補（`gold`・`silver`）・範囲つきの数・項目の組（`$order.total`）の型と、変数・関数を、JSON の表で渡せる。文法も実装も直さない。
+候補（`gold`・`silver`）・範囲つきの数・項目の組（`$order.total`）・どれか 1 つ（`$pay == Card`）・並び（`$items.at(0)`）の型と、
+変数・関数を、JSON の表で渡せる。文法も実装も直さない。UBNF の文法の `@mapping` から、表を作ることもできる。
 書き間違いと `match` の書き漏れは、計算の前に場所つきでわかる。[docs/type-tables.md](docs/type-tables.md) を参照。
 
 ---

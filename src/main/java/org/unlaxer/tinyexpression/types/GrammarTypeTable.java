@@ -4,9 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +38,8 @@ public final class GrammarTypeTable {
   private record Held(Set<String> types, boolean many) {}
 
   private final Map<String, RuleDecl> rules = new LinkedHashMap<>();
+  /** What the rules without a {@code @mapping} give. */
+  private final Map<String, Set<String>> given = new HashMap<>();
   private final Map<String, Map<String, Held>> records = new LinkedHashMap<>();
   private final String prefix;
   /** The JSON of every type, by name. */
@@ -67,6 +68,7 @@ public final class GrammarTypeTable {
   }
 
   private String table(String variable) {
+    find();
     rules.values().forEach(this::record);
     if (records.isEmpty()) throw new IllegalArgumentException("the grammar has no @mapping");
     records.forEach((name, fields) -> {
@@ -161,7 +163,7 @@ public final class GrammarTypeTable {
       Map<String, Held> inside = new LinkedHashMap<>();
       boolean repeats = repeats(one.element());
       one.captureName().ifPresent(name -> inside.put(name,
-          new Held(new TreeSet<>(produced(one.element(), new HashSet<>())), repeats)));
+          new Held(new TreeSet<>(produced(one.element(), true)), repeats)));
       for (RuleBody part : bodies(one.element())) {
         captures(part).forEach((name, held) ->
             inside.put(name, new Held(held.types(), held.many() || repeats)));
@@ -190,36 +192,57 @@ public final class GrammarTypeTable {
     return List.of();
   }
 
-  /** The records an element gives, or {@link #TEXT} when it has none. {@code seen}: the rules on the way. */
-  private Set<String> produced(AtomicElement element, Set<String> seen) {
-    if (element instanceof OneOrMoreElement one) return produced(one.body(), seen);
-    if (element instanceof BoundedRepeatElement one) return produced(one.body(), seen);
-    if (element instanceof SeparatedElement one) return produced(one.element(), seen);
-    if (element instanceof RuleRefElement ref) {
-      RuleDecl rule = ref.namespace().isPresent() ? null : rules.get(ref.name());
-      if (rule == null) return Set.of(TEXT);
-      MappingAnnotation mapping = mapping(rule);
-      if (mapping != null) return Set.of(mapping.className());
-      // A rule that comes back to itself adds nothing new.
-      if (!seen.add(rule.name())) return Set.of();
-      Set<String> found = produced(rule.body(), seen);
-      seen.remove(rule.name());
-      return found;
+  /**
+   * Finds what every rule without a {@code @mapping} gives. Rules may use one another in circles, so the
+   * rules are read again until nothing is added: first the records, and then, with these known, the text.
+   */
+  private void find() {
+    for (boolean text : new boolean[] {false, true}) {
+      boolean more = true;
+      while (more) {
+        more = false;
+        for (RuleDecl rule : rules.values()) {
+          if (mapping(rule) == null) {
+            more |= given.computeIfAbsent(rule.name(), name -> new TreeSet<>())
+                .addAll(produced(rule.body(), text));
+          }
+        }
+      }
     }
-    List<RuleBody> bodies = bodies(element);
-    return bodies.isEmpty() ? Set.of(TEXT) : produced(bodies.get(0), seen);
   }
 
-  private Set<String> produced(RuleBody body, Set<String> seen) {
-    Set<String> found = new LinkedHashSet<>();
+  /** The records an element gives, and {@link #TEXT} when it can be without one. */
+  private Set<String> produced(AtomicElement element, boolean text) {
+    if (element instanceof OneOrMoreElement one) return produced(one.body(), text);
+    if (element instanceof BoundedRepeatElement one) return produced(one.body(), text);
+    if (element instanceof SeparatedElement one) return produced(one.element(), text);
+    if (element instanceof RuleRefElement ref && ref.namespace().isEmpty()
+        && rules.containsKey(ref.name())) {
+      MappingAnnotation mapping = mapping(rules.get(ref.name()));
+      return mapping != null
+          ? Set.of(mapping.className()) : given.getOrDefault(ref.name(), Set.of());
+    }
+    List<RuleBody> bodies = bodies(element);
+    if (!bodies.isEmpty()) return produced(bodies.get(0), text);
+    return text ? Set.of(TEXT) : Set.of();
+  }
+
+  private Set<String> produced(RuleBody body, boolean text) {
+    Set<String> found = new TreeSet<>();
     if (body instanceof ChoiceBody choice) {
-      choice.alternatives().forEach(one -> found.addAll(produced(one, seen)));
+      choice.alternatives().forEach(one -> found.addAll(produced(one, text)));
       return found;
     }
-    // `'(' NumberExpression ')'` gives the expression: text counts only when there is nothing else.
-    ((SequenceBody) body).elements().forEach(one -> found.addAll(produced(one.element(), seen)));
-    if (found.size() > 1) found.remove(TEXT);
+    // `'(' NumberExpression ')'` gives the expression: what is only text counts when there is nothing else.
+    List<Set<String>> parts = ((SequenceBody) body).elements().stream()
+        .map(one -> produced(one.element(), text)).toList();
+    boolean records = parts.stream().anyMatch(GrammarTypeTable::hasRecord);
+    parts.stream().filter(part -> !records || hasRecord(part)).forEach(found::addAll);
     return found;
+  }
+
+  private static boolean hasRecord(Set<String> types) {
+    return types.stream().anyMatch(type -> !type.equals(TEXT));
   }
 
   // ------------------------------------------------------------------ command line

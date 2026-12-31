@@ -462,25 +462,39 @@ impl Applier<'_> {
         part: &Range<usize>,
         whole: bool,
     ) -> Checked<Option<Ty>> {
-        let one = &mut items[part.start];
-        let path = match one {
-            Variable(_) => true,
-            Postfix(postfix) => matches!(*postfix.g_base, Variable(_)),
-            _ => false,
-        };
-        if part.len() != 1 || !path {
+        if part.len() != 1 {
             return Ok(None);
         }
-        let (mut copy, inputs) = (one.clone(), self.inputs.len());
-        let got = match copy {
-            Variable(_) => self.variable(&mut copy, &[], whole)?.0,
-            _ => self.postfix(&mut copy, whole)?,
+        let mut one = &items[part.start];
+        while let Paren(paren) = one {
+            if paren.g_thenExpr.is_some() {
+                return Ok(None);
+            }
+            one = &paren.g_value;
+        }
+        let (mut variable, suffixes) = match one {
+            Variable(_) => (one.clone(), Vec::new()),
+            Postfix(postfix) if matches!(*postfix.g_base, Variable(_)) => {
+                // Its arguments are not looked at here: they would be looked at twice.
+                let parts = |one: &Node| match one {
+                    Field(_) => true,
+                    MemberCall(call) => call.g_args.iter().all(|one| matches!(one, Numeral(_))),
+                    _ => false,
+                };
+                if !postfix.g_suffixes.iter().all(parts) {
+                    return Ok(None);
+                }
+                ((*postfix.g_base).clone(), postfix.g_suffixes.clone())
+            }
+            _ => return Ok(None),
         };
-        if self.alternatives(got.as_ref()).is_none() {
+        let inputs = self.inputs.len();
+        let (got, used) = self.variable(&mut variable, &suffixes, whole)?;
+        if used < suffixes.len() || self.alternatives(got.as_ref()).is_none() {
             self.inputs.truncate(inputs);
             return Ok(None);
         }
-        *one = copy;
+        items[part.start] = variable;
         Ok(got)
     }
 
@@ -847,6 +861,7 @@ impl Applier<'_> {
             (None, Some(declared)) => (declared.ty.clone(), declared.outside),
             (None, None) => (self.table.variable(&root).cloned(), true),
         };
+        let any_kind = self.alternatives(of.as_ref()).is_some();
         // What is read as an alternative is checked as a whole: the value may be another one.
         let mut input: Option<(String, Ty)> = None;
         let mut used = 0;
@@ -883,7 +898,7 @@ impl Applier<'_> {
             false => self.left(&variable.g_name, &of),
         };
         // The value itself may have been given as a string, a number or a boolean.
-        let any_kind = used == 0 && self.alternatives(of.as_ref()).is_some();
+        let any_kind = used == 0 && any_kind;
         if left.is_some() {
             input = input.or(of.map(|of| (variable.g_name.clone(), of)));
             of = left;
@@ -1176,10 +1191,13 @@ impl Applier<'_> {
             }
             _ => None,
         };
-        let candidate = |node: &Node| match node {
-            Text(text) => Some(text.g_text.trim_matches('\'').to_owned()),
-            _ => None,
-        };
+        fn candidate(node: &Node) -> Option<String> {
+            match node {
+                Text(text) => Some(text.g_text.trim_matches('\'').to_owned()),
+                Paren(paren) if paren.g_thenExpr.is_none() => candidate(&paren.g_value),
+                _ => None,
+            }
+        }
         match items {
             [left, Node::Text(op), right] if op == "==" || op == "!=" => {
                 let (variable, named) = match subject(left) {

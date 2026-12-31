@@ -3,6 +3,8 @@ package org.unlaxer.tinyexpression.types;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -271,7 +273,7 @@ public final class TypeTable {
               RecordFields.shown(path.substring(0, end)), list ? "a list" : "a record");
         }
         table.check(given(context, path, table.plain(input.type())), input.type(),
-            RecordFields.shown(path), 0);
+            RecordFields.shown(path), 0, new IdentityHashMap<>());
       }
     }
 
@@ -295,9 +297,17 @@ public final class TypeTable {
     }
   }
 
-  /** {@code depth} is how far {@code value} is inside the value that was given. */
-  private void check(Object value, Type type, String path, int depth) {
+  /**
+   * {@code depth} is how far {@code value} is inside the value that was given. {@code seen}: the records
+   * and lists in it that were looked at, with their types; a value may hold one in many places.
+   */
+  private void check(
+      Object value, Type type, String path, int depth, Map<Object, Set<Type>> seen) {
     if (value == null) return;
+    if ((value instanceof Map || value instanceof List)
+        && !seen.computeIfAbsent(value, one -> new HashSet<>()).add(type)) {
+      return;
+    }
     if (depth > MAX_VALUE_DEPTH) {
       throw new CalculationException(
           "$" + path.split("\\.")[0] + " nests deeper than " + MAX_VALUE_DEPTH);
@@ -313,7 +323,7 @@ public final class TypeTable {
     } else if (shape instanceof RecordShape fields) {
       require(value instanceof Map, value, path, "a record (" + type.name() + ")");
       fields.fields().forEach(
-          (name, of) -> check(((Map<?, ?>) value).get(name), of, path + "." + name, depth + 1));
+          (name, of) -> check(((Map<?, ?>) value).get(name), of, path + "." + name, depth + 1, seen));
     } else if (shape instanceof OneOf one) {
       String names = type.name() + " (" + String.join(", ", one.cases()) + ")";
       String kind = RecordFields.kindOf(value);
@@ -324,12 +334,12 @@ public final class TypeTable {
       if (!one.cases().contains(kind)) {
         throw new CalculationException("$" + path + " is not one of " + names + ": " + kind);
       }
-      check(value, new Type(kind), path, depth);
+      check(value, new Type(kind), path, depth, seen);
     } else if (shape instanceof ListShape list) {
       require(value instanceof List, value, path, "a list (" + type.name() + ")");
       int at = 0;
       for (Object element : (List<?>) value) {
-        check(element, list.element(), path + ".at(" + at++ + ")", depth + 1);
+        check(element, list.element(), path + ".at(" + at++ + ")", depth + 1, seen);
       }
     } else if (type.equals(Type.NUMBER)) {
       require(value instanceof Number, value, path, "a number");

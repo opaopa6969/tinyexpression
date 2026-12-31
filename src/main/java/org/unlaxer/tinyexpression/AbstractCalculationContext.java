@@ -49,8 +49,8 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 	 */
 	@Override
 	public Optional<String> getString(String name){
-		String value = stringByName.get(name);
-		return Optional.ofNullable(value == null ? field(name, String.class) : value);
+		String value = field(name, String.class);
+		return Optional.ofNullable(value == null ? stringByName.get(name) : value);
 	}
 
 	/* (non-Javadoc)
@@ -121,11 +121,14 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 	}
 
 	private Number number(String name) {
-		Number value = valueByName.get(name);
-		return value == null ? field(name, Number.class) : value;
+		Number value = field(name, Number.class);
+		return value == null ? valueByName.get(name) : value;
 	}
 
-	/** The field a name with a path reads from a record variable (issue #292), or null. */
+	/**
+	 * The field a name with a path reads from a record variable (issue #292), or null. It comes before a
+	 * value held under the whole name, so that what a type table checks is what a formula reads.
+	 */
 	private <T> T field(String name, Class<T> type) {
 		Object value = RecordFields.read(name, this::given);
 		return type.isInstance(value) ? type.cast(value) : null;

@@ -129,13 +129,45 @@ public class GrammarTypeTableTest {
     assertTrue(assertThrows(IllegalArgumentException.class,
         () -> GrammarTypeTable.of(P4, "", null)).getMessage()
         .contains("cannot start with a type word"));
-    Path none = Files.createTempFile("te293", ".ubnf");
+    assertEquals("the grammar has no @mapping", assertThrows(IllegalArgumentException.class,
+        () -> of("@root A ::= 'a' ;")).getMessage());
+  }
+
+  /** Text that a rule can give beside a record stays an alternative through other rules. */
+  @Test
+  public void textBesideARecordIsAnAlternative() throws Exception {
+    assertEquals("""
+        {
+          "types": {
+            "Root_value": {"oneOf": ["Item", "string"]},
+            "Root": {"record": {"value": "Root_value"}},
+            "Item": {"record": {}}
+          },
+          "variables": {"tree": "Root"}
+        }
+        """, of("@root @mapping(Root, params=[value]) Start ::= Alias @value ;"
+        + " Alias ::= '(' Alias ')' | Choice ; Choice ::= Item | 'none' ;"
+        + " @mapping(Item) Item ::= 'item' ;"));
+  }
+
+  /** Rules that use one another often are read a few times, not once for each way to them. */
+  @Test(timeout = 20_000)
+  public void rulesThatShareRulesAreReadAtOnce() throws Exception {
+    StringBuilder rules = new StringBuilder("@root @mapping(Root, params=[value])"
+        + " Start ::= R40 @value ; @mapping(Leaf) R0 ::= 'z' ;");
+    for (int i = 1; i <= 40; i++) {
+      rules.append(" R%d ::= 'a' R%d | 'b' R%d ;".formatted(i, i - 1, i - 1));
+    }
+    assertTrue(of(rules.toString()).contains("\"Root\": {\"record\": {\"value\": \"Leaf\"}}"));
+  }
+
+  private static String of(String rules) throws Exception {
+    Path grammar = Files.createTempFile("te293", ".ubnf");
     try {
-      Files.writeString(none, "grammar None { @root A ::= 'a' ; }");
-      assertEquals("the grammar has no @mapping", assertThrows(IllegalArgumentException.class,
-          () -> GrammarTypeTable.of(none, "", null)).getMessage());
+      Files.writeString(grammar, "grammar G { " + rules + " }");
+      return GrammarTypeTable.of(grammar, "", "tree");
     } finally {
-      Files.delete(none);
+      Files.delete(grammar);
     }
   }
 

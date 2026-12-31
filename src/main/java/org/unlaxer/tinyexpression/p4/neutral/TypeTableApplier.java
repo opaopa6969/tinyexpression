@@ -382,15 +382,24 @@ final class TypeTableApplier {
    * {@code whole}: what is known of it here does not count.
    */
   private Typed whole(List<Object> items, boolean whole) {
+    if (items.size() != 1) return null;
     Object one = items.get(0);
-    if (items.size() != 1 || !(one instanceof Variable
-        || one instanceof Postfix postfix && postfix.base() instanceof Variable)) {
-      return null;
+    while (one instanceof Paren paren && paren.thenExpr().isEmpty()) one = paren.value();
+    List<Object> suffixes = List.of();
+    if (one instanceof Postfix postfix) {
+      // Its arguments are not looked at here: they would be looked at twice.
+      if (!postfix.suffixes().stream().allMatch(suffix -> suffix instanceof Field
+          || suffix instanceof MemberCall call
+              && call.args().stream().allMatch(Numeral.class::isInstance))) {
+        return null;
+      }
+      suffixes = postfix.suffixes();
+      one = postfix.base();
     }
+    if (!(one instanceof Variable variable)) return null;
     List<Input> before = List.copyOf(inputs);
-    Typed got = one instanceof Variable variable
-        ? variable(variable, List.of(), whole).typed() : postfix((Postfix) one, whole);
-    if (isOneOf(got.type())) return got;
+    Read got = variable(variable, suffixes, whole);
+    if (got.used() == suffixes.size() && isOneOf(got.typed().type())) return got.typed();
     inputs.retainAll(before);
     return null;
   }
@@ -644,6 +653,7 @@ final class TypeTableApplier {
         : declared != null ? declared.type() : table.variable(node.name());
     String path = node.name();
     Span span = spans.get(node);
+    boolean oneOf = isOneOf(type);
     // What is read as an alternative is checked as a whole: the value may be another one.
     Input input = null;
     int used = 0;
@@ -669,7 +679,7 @@ final class TypeTableApplier {
     }
     Type left = whole ? null : left(path, type);
     // The value itself may have been given as a string, a number or a boolean.
-    boolean anyKind = used == 0 && isOneOf(type);
+    boolean anyKind = used == 0 && oneOf;
     if (left != null) {
       input = input == null ? new Input(path, type) : input;
       type = left;
@@ -915,15 +925,17 @@ final class TypeTableApplier {
   }
 
   private Covered covered(Object subject, Collection<Object> candidates, boolean equal) {
-    if (!(subject instanceof Variable variable)
-        || !candidates.stream().allMatch(Text.class::isInstance)) {
-      return null;
+    if (!(subject instanceof Variable variable)) return null;
+    List<String> names = new ArrayList<>();
+    for (Object one : candidates) {
+      while (one instanceof Paren paren && paren.thenExpr().isEmpty()) one = paren.value();
+      if (!(one instanceof Text text)) return null;
+      names.add(text.text().replaceAll("^'|'$", ""));
     }
     Type type = known.get(variable);
     Shape shape = table.shape(type);
     return shape == null || shape.cases() == null ? null
-        : new Covered(variable.name(), type, candidates.stream()
-            .map(one -> ((Text) one).text().replaceAll("^'|'$", "")).toList(), equal);
+        : new Covered(variable.name(), type, names, equal);
   }
 
   /** What is known where a condition, already rewritten, holds, and where it does not. */

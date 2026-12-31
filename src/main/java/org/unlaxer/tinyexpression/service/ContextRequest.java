@@ -272,6 +272,8 @@ final class ContextRequest {
 
   /** Rust {@code typed_value}: {@code {"type": ..., "value": ...}} as a Java value. */
   static Object typedValue(String kind, JsonNode valueNode, String what) {
+    if (kind.equals("record")) return recordValue(valueNode, what);
+    if (kind.equals("list")) return listValue(valueNode, what);
     if (kind.equals("null")) {
       return null;
     }
@@ -369,10 +371,7 @@ final class ContextRequest {
     if (kind == null) {
       kind = "float";
     }
-    Object value = kind.equals("record")
-        ? recordValue(node.get("value"), what)
-        : kind.equals("list") ? listValue(node.get("value"), what)
-        : typedValue(kind, node.get("value"), what);
+    Object value = typedValue(kind, node.get("value"), what);
     String defaultMap = value instanceof Boolean ? "boolean"
         : value instanceof String ? "string"
         : value == null || value instanceof Map || value instanceof List ? "object"

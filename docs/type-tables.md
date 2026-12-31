@@ -1,8 +1,9 @@
 # 型の表（利用者の型・変数・関数を渡す）
 
 言語が持つ型は `number`・`string`・`boolean`・`object` の 4 つです。**型の表**を渡すと、文法も言語の実装も直さずに、
-自分の型・変数・関数を式で使えます（[#292](https://github.com/opaopa6969/tinyexpression/issues/292)、
-[#284](https://github.com/opaopa6969/tinyexpression/issues/284) の段 4）。Java と Rust が同じ表を読み、同じ答えを返します。
+自分の型・変数・関数を式で使えます（[#292](https://github.com/opaopa6969/tinyexpression/issues/292)・
+[#293](https://github.com/opaopa6969/tinyexpression/issues/293)、
+[#284](https://github.com/opaopa6969/tinyexpression/issues/284) の段 4 と 5）。Java と Rust が同じ表を読み、同じ答えを返します。
 
 ```json
 {
@@ -48,22 +49,27 @@ external returning as Rank shop.Price#classify($order.total) == gold
 
 `types`・`variables`・`functions` は、どれも省けます。知らないキーと、同じ名前の 2 度書きは断ります。
 
-### 型は 3 種類
+### 型は 5 種類
 
-型は**データの形だけ**です。継承もメソッドもありません。「どれか 1 つ」と「並び」は段 5
-（[#293](https://github.com/opaopa6969/tinyexpression/issues/293)）で扱います。
+型は**データの形だけ**です。継承もメソッドもありません。
 
 | 書き方 | 意味 | 渡す値 | 言語の型としては |
 |---|---|---|---|
 | `{"candidates": ["gold", …]}` | 名前の付いた候補のどれか | 候補の名前の文字列 | `string` |
 | `{"number": {"min": 0, "max": 9}}` | 範囲つきの数。両端を含む。片方だけでも、両方なくてもよい | 数 | `number` |
-| `{"record": {"項目": "型", …}}` | 項目の組 | Java は `Map<String, ?>`、Rust は `type_table::record` | `object` |
+| `{"record": {"項目": "型", …}}` | 項目の組。項目がなくてもよい | Java は `Map<String, ?>`、Rust は `type_table::record` | `object` |
+| `{"oneOf": ["Card", "Cash"]}` | どれか 1 つ。書けるのは、表の項目の組と、言語の `string`・`number`・`boolean` | 項目の組は `$type` に型の名前を入れる。ほかは値そのもの | `object` |
+| `{"list": "Item"}` | 並び。要素の型は 1 つ | Java は `List<?>`、Rust は `type_table::list` | `object` |
 
 - 項目の型には、表の型と、言語の `number`・`string`・`boolean`・`object` が書けます。
-- **項目の組は、自分自身を含められません**（`A > B > A` も）。組の中の組は 64 段までです。型をたどる処理は部品へ降りるだけなので、必ず止まります。
+- **項目の組は、自分自身をじかには含められません**（`A > B > A` も）。組の中の組は 64 段までです。
+- 木の形の型は、「どれか 1 つ」か「並び」をはさめば書けます（`"Tree": {"oneOf": ["Leaf", "Pair"]}`、`"Pair": {"record": {"left": "Tree", "right": "Tree"}}`）。
+  終わる値が 1 つもない型（`Pair` だけの `oneOf` など）は、表を読むときに断ります。
+- 値を調べる処理は、部品へ降りるだけで、256 段より深い値は断ります。式の側に型をたどるくり返しはないので、必ず止まります。
 - 名前は英字・数字・`_` で、数字では始まりません。言語が別の意味で読む名前は使えません。
   - 型: `number`・`string`・`Object` などの型の語で始まる名前（`$x as numberfoo` を、いまの文法は `$x as number` と `foo` に分けて読むため）
   - 候補: `default`・`if`・`else`・`match`・`external`・`call`・`internal` と、`true`・`false` で始まる名前
+  - 「どれか 1 つ」に書く項目の組: 候補と同じ
   - 項目: `in`（`.in(…)` のため）
   - 関数: 上の予約語と、組み込みの関数の名前
 
@@ -128,7 +134,8 @@ context.set_object("order", type_table::record(Record::from([
 {"name": "order", "type": "record", "value": {"rank": "gold", "total": 200, "first": {"price": 30}}}
 ```
 
-要求 JSON の項目は、文字列・数（`float`）・真偽・項目の組で、`null` は渡していないのと同じです。
+要求 JSON の項目は、文字列・数（`float`）・真偽・項目の組・並びで、`null` は渡していないのと同じです。並びの変数は
+`{"name": "ranks", "type": "list", "value": ["gold", "silver"]}` と書きます。要求の全体は 64 段までです。
 
 ### 使える実行方式
 
@@ -185,6 +192,58 @@ FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になり
 渡し忘れや、関数が返した候補の外の値で、どの場合にも合わなかったときは `CalculationException`
 （`no case of the match fits: …`）になります。最後の場合の値を黙って返すことはありません。
 
+### どれか 1 つ
+
+```json
+"Card": {"record": {"number": "string", "limit": "Yen"}},
+"Cash": {"record": {"drawer": "number"}},
+"Payment": {"oneOf": ["Card", "Cash"]}
+```
+
+どれなのかは、**型の名前と `==`・`!=`・`.in(…)` で比べて**確かめます。確かめた枝の中では、その型になります。
+
+```
+match{$pay == Card -> $pay.limit, $pay == Cash -> $pay.drawer}
+if($pay == Card){$pay.limit}else{0}
+if($note == string){$note + '!'}else{''}
+```
+
+| 式 | 知らせ |
+|---|---|
+| `match{$pay == Card -> 1}` | 0〜24: `this match has no case for Cash of Payment` |
+| `$pay.limit` | 4〜10: `Payment is one of several types; compare it with one of them first (Card, Cash)` |
+| `$pay == Cheque` | 8〜14: `Payment has no alternative Cheque (alternatives: Card, Cash)` |
+| `if($pay == Card){$pay.drawer}else{0}` | 21〜28: `Card has no field drawer (fields: number, limit)` |
+
+- `default` を省ける決まりは、候補と同じです。
+- 絞り込みは、`if`・三項・`match` の枝に効きます。`&`・`\|`・`not(…)`・括弧の中の比較も見ます。`else` と、`match` の後ろの場合では、
+  前の比較で外れた型を除き、残りが 1 つならその型になります。同じ条件の中（`$pay == Card & $pay.limit > 0`）には効きません。
+  `if` を重ねてください。
+- 値は、項目の組なら `$type` に型の名前を入れて渡します（`Map.of("$type", "Card", "limit", 300f)`）。ないとき・違う名前のときは、
+  計算を始めるときに断ります。どの型かで項目が変わるので、式が読む項目だけでなく、値の全体を調べます。
+- 項目の組の変数（`$card`、型は `Card`）を、`Payment` の場所には渡せません。値に `$type` があるとは限らないからです。
+- `Payment` どうしは比べられず、`if` で選ぶことと、メソッドから返すこともできません。変数・引数・関数の間では受け渡しできます。
+
+### 並び
+
+| 書き方 | 意味 |
+|---|---|
+| `$order.items.at(0).price` | 0 から数えた要素。番号は、式に書いた整数だけ |
+| `$order.items.size()` | 要素の数 |
+
+| 式 | 知らせ |
+|---|---|
+| `$items.at(0).prise` | 12〜18: `Item has no field prise (fields: name, price)` |
+| `$ranks.at(0) == gald` | 16〜20: `Rank has no candidate gald (candidates: gold, silver, bronze)` |
+| `$items.at(0) + 1` | 0〜12: `Item cannot be added` |
+| `total($ranks)` | 6〜12: `expected Items, found Ranks` |
+| `$items.at($i)` | 6〜13: `.at() takes a whole number written here; the first element is .at(0)` |
+
+- 範囲の外の番号は、渡していない項目と同じです。`isPresent($items.at(3))` で確かめられます。
+- 合計のように全部の要素を見る計算は、式には書けません。並びを受ける関数を `functions` に足してください（`total($order.items)`）。
+- 調べるのは、式が読む要素だけです。並びをそのまま関数へ渡す式は、全部の要素を調べます。
+- 並びどうしを比べる・足す・`if` で選ぶ・メソッドから返すことはできません。
+
 ### 項目
 
 - `$order.first.price` のように、**変数から続けて**読みます。`if` や関数の結果からは読めません。関数の結果は、いったん変数に入れます
@@ -217,6 +276,8 @@ FormulaInfo の `executionBackend` を省くと、Java は `JAVA_CODE` になり
    | `$x as Rank` | `$x as string` |
    | `discount(…)` | `external returning as number shop.Price#discount(…)` |
    | `default` のない `match` | 必ず失敗する `default` を足す |
+   | `$items.at(0).price`・`$items.size()` | 変数 `items/0/price`・`items/$size` に `as number` |
+   | `$pay == Card` | 変数 `pay/$type` に `as string` を付けて `'Card'` と比べる |
 
 3. 型を決める側と評価器は、そのまま使う。
 
@@ -230,6 +291,33 @@ Java は `RecordFields`（`AbstractCalculationContext` が使う）、Rust は `
 
 表を渡さなければ、足した書き方は**いままでと同じ位置の書き方の誤り**になります。
 
+## 文法から表を作る
+
+UBNF の文法の `@mapping` は、そのまま項目の組の定義です。`GrammarTypeTable` は、文法を読んで型の表を書き出します。
+
+```
+mvn -q exec:java -Dexec.mainClass=org.unlaxer.tinyexpression.types.GrammarTypeTable \
+  -Dexec.args="tools/tinyexpression-p4-lsp-vscode/grammar/tinyexpression-p4.ubnf --prefix Te --variable tree"
+```
+
+| 文法 | 型の表 |
+|---|---|
+| `@mapping(IfExpr, params=[condition, …])` | 項目の組 `TeIfExpr` |
+| 1 つの規則の `@名前` | その規則の項目の組。`@mapping` がなければ、読んだ文字（`string`） |
+| 選択肢のある規則の `@名前` | どれか 1 つ（`TeBranchExpressionExpr_value` のように、最初に使う項目の名前が付く） |
+| `{ … }` の中や、続けて 2 度書いた `@名前` | 並び（`TeList_of_…`） |
+| 同じ名前の `@mapping` が 2 つ | 1 つの項目の組。項目は、どちらかで取りうる型 |
+
+- `--prefix` は、すべての名前の前に付けます。`NumberCaseExpr` のように型の語で始まる名前は、型の表では使えないためです。
+- `--variable tree` は、根の規則の型の変数を足します。`--check TABLE.json` は、書き出さずに、ファイルと同じかを調べます。
+
+この文法の表は `src/test/resources/type-table/grammar/tinyexpression-p4.json` にあり（項目の組は `@mapping` と同じ 86 個）、文法を直したら
+作り直します（`GrammarTypeTableTest` が見つけます）。この表を渡しても、953 式の木は変わりません。
+
+953 式の木を値にして表と照らすと、937 式が合い、16 式は合いません。型を決める側が、文法どおりには作れない木をわざと作っている所です:
+文字列や真偽になる三項（6 式、#291 の `ternary-is-number`）と、枝に型を書いた `match`（10 式、`root-hint`）。一覧は
+`not-in-the-grammar.tsv` に固定してあり、増えると試験が落ちます。
+
 ## 確かめ方
 
 Java と Rust が、同じ表（`src/test/resources/type-table/`）を読みます。
@@ -240,6 +328,8 @@ Java と Rust が、同じ表（`src/test/resources/type-table/`）を読みま�
 | `cases.tsv` | 式と答え。Java の 4 方式と、Rust の木の評価・compile |
 | `errors.tsv` | 断る式と、その場所・文 |
 | `wrong-tables.tsv` | 読めない表と、その理由 |
+| `shapes/` | 「どれか 1 つ」と「並び」の、表・式と答え・断る式 |
+| `grammar/` | 文法から作った表と、それに合わない木の一覧 |
 
-試験は Java が `TypeTableTest`・`TypeTableAllBackendsTest`、Rust が `tests/type_table.rs`。要求 JSON の応答が Java と Rust で
+試験は Java が `TypeTableTest`・`TypeTableAllBackendsTest`・`GrammarTypeTableTest`、Rust が `tests/type_table.rs`。要求 JSON の応答が Java と Rust で
 同じことは、`eval-context-contract/` の `types-…` の行で確かめます。

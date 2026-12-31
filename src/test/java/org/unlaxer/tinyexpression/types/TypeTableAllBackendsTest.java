@@ -153,12 +153,34 @@ public class TypeTableAllBackendsTest {
     Object deep = Map.of("$type", "Leaf");
     for (int i = 0; i < 300; i++) deep = Map.of("$type", "Pair", "left", deep);
     failsOnShapes("$tree nests deeper than 256", "if($tree == Leaf){1}else{0}", "tree", deep);
+    // A value held under the name of a path does not stand for the part of the value that was checked.
+    for (ExecutionBackend backend : BACKENDS) {
+      CalculationContext context = TypeShapesHost.context();
+      context.set("cash/$type", "Card");
+      context.set("p/$type", "Card");
+      assertEquals(0f, create(backend, TypeShapesHost.table(), "if($cash == Card){1}else{0}", "number")
+          .apply(context));
+      assertEquals(0f, create(backend, TypeShapesHost.table(),
+          "call f($cash) number f($p as Payment){ if($p == Card){1}else{0} }", "number")
+          .apply(context));
+    }
     // What the formula does not read is not checked.
     for (ExecutionBackend backend : BACKENDS) {
       CalculationContext context = TypeShapesHost.context();
       context.setObject("items", secondIsWrong);
       assertEquals(2f, create(backend, TypeShapesHost.table(), first, "number").apply(context));
     }
+  }
+
+  /** A record that a value holds in many places is looked at once. */
+  @Test(timeout = 20_000)
+  public void aValueThatSharesItsPartsIsCheckedAtOnce() {
+    Object tree = Map.of("$type", "Leaf", "value", 1f);
+    for (int i = 0; i < 60; i++) tree = Map.of("$type", "Pair", "left", tree, "right", tree);
+    CalculationContext context = TypeShapesHost.context();
+    context.setObject("tree", tree);
+    assertEquals(1f, create(ExecutionBackend.AST_EVALUATOR, TypeShapesHost.table(),
+        "if($tree == Pair){1}else{0}", "number").apply(context));
   }
 
   private static void failsOnShapes(String message, String formula, String name, Object value) {

@@ -202,7 +202,7 @@ ubnfc checkout の HEAD は使わず、pin commit を `git archive` して再生
 
 `tinyexpression-neutral.ubnf` は型を気にしない P4 の文法で、`tinyexpression_rs::type_neutral` が読んだ後で型を決め、`ubnfc` の入口と同じ `Ast` に組み立てる。#290 から既定の入口で、`parse` などは何も選ばなければこれで読む。前の型つきの文法には `parse_with_engine(source, P4Engine::Ubnfc)`、CLI の `--p4-engine ubnfc`、要求 JSON と FormulaInfo の `p4Engine: ubnfc` で戻す（3.x の間は残す）。[docs/type-neutral-reading.md](../../docs/type-neutral-reading.md) を参照。
 
-利用者の型（候補・範囲つきの数・項目の組）・変数・関数は、`TypeTable::from_json` で読んで `Program::with_types`・`parse_with_types` に渡す。CLI は `--types TABLE`、要求 JSON と FormulaInfo は `typeTable`。[docs/type-tables.md](../../docs/type-tables.md) を参照。
+利用者の型（候補・範囲つきの数・項目の組・どれか 1 つ・並び）・変数・関数は、`TypeTable::from_json` で読んで `Program::with_types`・`parse_with_types` に渡す。CLI は `--types TABLE`、要求 JSON と FormulaInfo は `typeTable`。[docs/type-tables.md](../../docs/type-tables.md) を参照。
 
 `grammar/formula-info.ubnf` は Java loader（`org.unlaxer.tinyexpression.loader.FormulaInfo*Parser`）が読むブロック形式を UBNF v2 で書いた文法で、ubnfc の Rust backend 生成物を `src/generated/ubnfc_formula_info/` に vendoring している。`tinyexpression_rs::formula_info` がその typed AST を薄く変換する。
 
