@@ -59,7 +59,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   どちらでも）にもう 1 つ `if` を書くと、内側の条件に関係なく、その中の最初の文字列を返していた。内側の条件に従う。
   - 答えが変わる例: `if($c){if(false){'s'}else{'d'}}else{''}` は、`c` が true のとき `s` から `d` になる。
     文字列の `if` を比較に使う式（`'a' == if(…){if(…){'a'}else{'b'}}else{'c'}`）の答えも変わる。
-  - 真偽の `if` を条件に書いた真偽の `if`（`if(if($n > 1){true}else{false}){false}else{true}`）も、違う答えを返していた。
+  - 真偽の `if` も同じ。枝に `if` を書いた形（`if($c){if($n > 1){false}else{true}}else{false}` は、`c` が true、`n` が 0 の
+    とき false から true になる）と、条件に書いた形（`if(if($n > 1){true}else{false}){false}else{true}`）で違う答えを返していた。
     結果が数の式（`if(if($n > 1){true}else{false}){1}else{0}`）は作れずにエラーになっていたのが、計算できるようになった。
     数の `if` の入れ子は前から正しく、変わらない。
   - 文字列の `if`・`match` の条件に `external` を書いた式と、`import` した名前で文字列を返す `external` を呼ぶ式は、
