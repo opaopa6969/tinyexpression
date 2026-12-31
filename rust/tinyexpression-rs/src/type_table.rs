@@ -17,9 +17,11 @@
 //! }
 //! ```
 //!
-//! A type is only the shape of data: named candidates, a number with a range, or a group of fields.
-//! There is no inheritance, no method, and a record cannot contain itself, so every walk over a
-//! type ends. `docs/type-tables.md` has the rules.
+//! A type is only the shape of data: named candidates, a number with a range, a group of fields, one
+//! of several types (`{"oneOf": ["Card", "Cash"]}`), or a list (`{"list": "Item"}`), the last two since
+//! issue #293. There is no inheritance and no method. A type may contain itself only where a value can
+//! end (in a list, or beside another alternative), and every walk goes down the parts of a value, so
+//! it ends. `docs/type-tables.md` has the rules.
 //!
 //! How it works: [`apply`] walks the type-neutral tree once, checks it against the table, and writes
 //! what the table says into the tree in terms the language already has. `$order.total` becomes the
@@ -106,6 +108,30 @@ pub(crate) enum Shape {
         max: Option<f64>,
     },
     Record(Vec<(String, Ty)>),
+    /// Records of the table, and the language's `string`, `number` and `boolean`. A value says which
+    /// one it is: a record by its [`KIND`], any other by itself.
+    OneOf(Vec<Ty>),
+    List(Ty),
+}
+
+impl Shape {
+    /// The names a formula can compare a value of this type with, and a `match` has to cover.
+    pub(crate) fn cases(&self) -> Option<Vec<&str>> {
+        match self {
+            Self::Candidates(all) => Some(all.iter().map(String::as_str).collect()),
+            Self::OneOf(all) => Some(all.iter().map(Ty::name).collect()),
+            _ => None,
+        }
+    }
+
+    /// What a message calls a type that the language sees as an `object`.
+    pub(crate) fn called(&self) -> &'static str {
+        match self {
+            Self::OneOf(_) => "one of several types",
+            Self::List(_) => "a list",
+            _ => "a record",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -132,6 +158,9 @@ const RESERVED: [&str; 7] = [
 
 /// Records inside one another. Values are checked down the records, one call for each.
 const MAX_DEPTH: usize = 64;
+
+/// A type may contain itself through a list or `oneOf`, so a value may be deeper than its type.
+const MAX_VALUE_DEPTH: usize = 256;
 
 fn too_deep(name: &str) -> String {
     format!("type {name}: records nest deeper than {MAX_DEPTH}")
@@ -170,10 +199,12 @@ impl TypeTable {
                 .types
                 .insert(name.clone(), read_shape(shape, &what, &ty)?);
         }
+        table.check_alternatives()?;
         let mut depths = BTreeMap::new();
         for name in table.types.keys() {
             table.depth(name, &mut Vec::new(), &mut depths)?;
         }
+        table.check_ends()?;
         for (name, of) in section(json, "variables")? {
             let what = format!("variable {name}");
             check_name(name, &what)?;
@@ -192,6 +223,54 @@ impl TypeTable {
                 .insert(name.clone(), read_function(name, function, &what, &ty)?);
         }
         Ok(table)
+    }
+
+    /// A value must say which alternative it is, so only what can say so may be one.
+    fn check_alternatives(&self) -> Result<(), String> {
+        for (name, shape) in &self.types {
+            let Shape::OneOf(all) = shape else { continue };
+            for of in all {
+                let what = format!("type {name}: alternative {}", of.name());
+                match self.shape(of) {
+                    Some(Shape::Record(_)) if is_taken(of.name()) => {
+                        return Err(format!("{what}: the language already uses this name"))
+                    }
+                    Some(Shape::Record(_)) => {}
+                    None if *of != Ty::Object => {}
+                    _ => {
+                        return Err(format!(
+                            "{what}: it must be a record of the table, string, number or boolean"
+                        ))
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Every type must have a value that ends: `{"A": {"record": {"b": "B"}}, "B": {"oneOf": ["A"]}}`
+    /// has none.
+    fn check_ends(&self) -> Result<(), String> {
+        let mut open: Vec<&String> = self.types.keys().collect();
+        loop {
+            let ends = |of: &Ty| !matches!(of, Ty::User(name) if open.contains(&name));
+            let left: Vec<&String> = open
+                .iter()
+                .copied()
+                .filter(|name| match &self.types[*name] {
+                    Shape::Record(fields) => !fields.iter().all(|(_, of)| ends(of)),
+                    Shape::OneOf(all) => !all.iter().any(ends),
+                    _ => false,
+                })
+                .collect();
+            match left.first() {
+                None => return Ok(()),
+                Some(name) if left.len() == open.len() => {
+                    return Err(format!("type {name}: a value of it would never end"))
+                }
+                Some(_) => open = left,
+            }
+        }
     }
 
     /// How many records are inside one another. A record that contains itself would have no end.
@@ -273,14 +352,19 @@ impl TypeTable {
             None => of.clone(),
             Some(Shape::Candidates(_)) => Ty::String,
             Some(Shape::Number { .. }) => Ty::Number,
-            Some(Shape::Record(_)) => Ty::Object,
+            Some(Shape::Record(_) | Shape::OneOf(_) | Shape::List(_)) => Ty::Object,
         }
     }
 
     /// Checks a value that comes from outside. A missing value or field is not an error here: it
     /// is missing for the formula too, as any variable that was not given.
-    fn check(&self, value: &Value, of: &Ty, path: &str) -> Result<(), String> {
+    /// `depth` is how far `value` is inside the value that was given.
+    fn check(&self, value: &Value, of: &Ty, path: &str, depth: usize) -> Result<(), String> {
         use crate::runtime::is_number;
+        if depth > MAX_VALUE_DEPTH {
+            let root = path.split('.').next().unwrap_or(path);
+            return Err(format!("${root} nests deeper than {MAX_VALUE_DEPTH}"));
+        }
         let wrong =
             |expected: &str| Err(format!("${path} is not {expected}: {}", java_string(value)));
         match (self.shape(of), of) {
@@ -309,9 +393,30 @@ impl TypeTable {
                 fields
                     .iter()
                     .try_for_each(|(name, of)| match record.get(name) {
-                        Some(value) => self.check(value, of, &format!("{path}.{name}")),
+                        Some(value) => self.check(value, of, &format!("{path}.{name}"), depth + 1),
                         None => Ok(()),
                     })
+            }
+            (Some(Shape::OneOf(all)), _) => {
+                let names: Vec<_> = all.iter().map(Ty::name).collect();
+                let names = format!("{} ({})", of.name(), names.join(", "));
+                let Some(kind) = kind_of(value) else {
+                    return Err(format!(
+                        "${path} does not say which of {names} it is: give it {KIND}"
+                    ));
+                };
+                match all.iter().find(|one| one.name() == kind) {
+                    Some(one) => self.check(value, one, path, depth),
+                    None => Err(format!("${path} is not one of {names}: {kind}")),
+                }
+            }
+            (Some(Shape::List(element)), _) => {
+                let Some(list) = list_of(value) else {
+                    return wrong(&format!("a list ({})", of.name()));
+                };
+                list.iter().enumerate().try_for_each(|(at, value)| {
+                    self.check(value, element, &format!("{path}.at({at})"), depth + 1)
+                })
             }
             (None, Ty::Number) if !is_number(value) => wrong("a number"),
             (None, Ty::String) if !matches!(value, Value::String(_)) => wrong("a string"),
@@ -368,6 +473,43 @@ pub(crate) fn record_of(value: &Value) -> Option<&Record> {
     }
 }
 
+/// Makes the value to give a variable of a list type, with [`crate::runtime::Context::set_object`].
+pub fn list(elements: Vec<Value>) -> Value {
+    let shown: Vec<_> = elements.iter().map(java_string).collect();
+    Value::Object(
+        HostObject::new("java.util.List", format!("[{}]", shown.join(", ")))
+            .with_payload(std::sync::Arc::new(elements)),
+    )
+}
+
+pub(crate) fn list_of(value: &Value) -> Option<&Vec<Value>> {
+    match value {
+        Value::Object(object) => object.payload()?.downcast_ref::<Vec<Value>>(),
+        _ => None,
+    }
+}
+
+/// The field by which a record that is one of several types says which one it is. It cannot be a
+/// field of the table: `$` is not in a name.
+pub const KIND: &str = "$type";
+
+/// In the name of a rewritten variable, after its path: how many elements a list has, and the value
+/// itself, whatever kind it was given as.
+pub(crate) const SIZE: &str = "$size";
+pub(crate) const SELF: &str = "$self";
+
+fn kind_of(value: &Value) -> Option<&str> {
+    match value {
+        Value::String(_) => Some("string"),
+        Value::Boolean(_) => Some("boolean"),
+        value if crate::runtime::is_number(value) => Some("number"),
+        value => match record_of(value)?.get(KIND)? {
+            Value::String(kind) => Some(kind),
+            _ => None,
+        },
+    }
+}
+
 /// Between a variable and the fields read from it, in the name of a rewritten variable
 /// (`order/first/price`). A context also holds objects under class names, which have dots.
 pub(crate) const SEPARATOR: char = '/';
@@ -378,9 +520,34 @@ pub(crate) fn field(path: &str, object: impl FnOnce(&str) -> Option<Value>) -> O
     let (base, fields) = path.split_once(SEPARATOR)?;
     let mut value = object(base)?;
     for name in fields.split(SEPARATOR) {
-        value = record_of(&value)?.get(name)?.clone();
+        value = match name {
+            SELF => value,
+            KIND => Value::String(kind_of(&value)?.to_owned()),
+            SIZE => Value::Number(list_of(&value)?.len() as f32),
+            _ if reads_list(name) => list_of(&value)?.get(name.parse::<usize>().ok()?)?.clone(),
+            _ => record_of(&value)?.get(name)?.clone(),
+        };
     }
     (value != Value::Null).then_some(value)
+}
+
+/// Whether a part of a path reads from a list. The name of a field does not start with a digit.
+fn reads_list(name: &str) -> bool {
+    name == SIZE || name.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// A path as a formula writes it: `items/0/price` is `items.at(0).price`.
+fn shown(path: &str) -> String {
+    let mut parts = path.split(SEPARATOR);
+    let mut shown = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        shown.push_str(&match part {
+            SIZE => ".size()".to_owned(),
+            _ if reads_list(part) => format!(".at({part})"),
+            _ => format!(".{part}"),
+        });
+    }
+    shown
 }
 
 /// The values a formula reads from outside, and the types the table gives them. They are checked
@@ -406,14 +573,18 @@ impl Inputs {
     fn check(&self, variables: &dyn Variables) -> Result<(), EvalError> {
         let failed = |message| EvalError::new(ErrorKind::Calculation, message);
         for (path, of) in &self.paths {
-            let shown = |path: &str| path.replace(SEPARATOR, ".");
             // What a field is read from must be a record, or the field would only seem missing.
             for (end, _) in path.match_indices(SEPARATOR) {
                 let owner = &path[..end];
+                let next = path[end + 1..].split(SEPARATOR).next().unwrap_or_default();
                 if let Some(value) = given(variables, owner, &Ty::Object) {
-                    if record_of(&value).is_none() {
+                    let (fits, expected) = match reads_list(next) {
+                        true => (list_of(&value).is_some(), "a list"),
+                        false => (record_of(&value).is_some(), "a record"),
+                    };
+                    if !fits {
                         return Err(failed(format!(
-                            "${} is not a record: {}",
+                            "${} is not {expected}: {}",
                             shown(owner),
                             java_string(&value)
                         )));
@@ -421,7 +592,9 @@ impl Inputs {
                 }
             }
             if let Some(value) = given(variables, path, &self.table.plain(of)) {
-                self.table.check(&value, of, &shown(path)).map_err(failed)?;
+                self.table
+                    .check(&value, of, &shown(path), 0)
+                    .map_err(failed)?;
             }
         }
         Ok(())
@@ -512,10 +685,14 @@ pub(crate) fn starts_with_type_word(name: &str) -> bool {
     .any(|word| name.starts_with(word))
 }
 
-/// `true` and `false` have no word boundary either.
+/// Whether a bare name means something else. `true` and `false` have no word boundary either.
+fn is_taken(name: &str) -> bool {
+    RESERVED.contains(&name) || name.starts_with("true") || name.starts_with("false")
+}
+
 fn check_candidate(name: &str, what: &str) -> Result<(), String> {
     check_name(name, &format!("{what}: candidate {name}"))?;
-    if RESERVED.contains(&name) || name.starts_with("true") || name.starts_with("false") {
+    if is_taken(name) {
         return Err(format!(
             "{what}: candidate {name}: the language already uses this name"
         ));
@@ -527,7 +704,9 @@ type ReadType<'a> = dyn Fn(&Json, &str) -> Result<Ty, String> + 'a;
 
 fn read_shape(json: &Json, what: &str, ty: &ReadType) -> Result<Shape, String> {
     let [(kind, body)] = entries(json, what)? else {
-        return Err(format!("{what}: write one of candidates, number, record"));
+        return Err(format!(
+            "{what}: write one of candidates, number, record, oneOf, list"
+        ));
     };
     match kind.as_str() {
         "candidates" => {
@@ -578,13 +757,28 @@ fn read_shape(json: &Json, what: &str, ty: &ReadType) -> Result<Shape, String> {
                 }
                 fields.push((name.clone(), ty(of, &what)?));
             }
-            if fields.is_empty() {
-                return Err(format!("{what}: write at least one field"));
-            }
             Ok(Shape::Record(fields))
         }
+        "oneOf" => {
+            let Json::Arr(items) = body else {
+                return Err(format!("{what}: oneOf must be a JSON array of types"));
+            };
+            let mut all: Vec<Ty> = Vec::new();
+            for item in items {
+                let of = ty(item, what)?;
+                if all.contains(&of) {
+                    return Err(format!("{what}: {} is written twice", of.name()));
+                }
+                all.push(of);
+            }
+            if all.is_empty() {
+                return Err(format!("{what}: write at least one alternative"));
+            }
+            Ok(Shape::OneOf(all))
+        }
+        "list" => Ok(Shape::List(ty(body, what)?)),
         other => Err(format!(
-            "{what}: unknown key {other} (expected candidates, number, record)"
+            "{what}: unknown key {other} (expected candidates, number, record, oneOf, list)"
         )),
     }
 }

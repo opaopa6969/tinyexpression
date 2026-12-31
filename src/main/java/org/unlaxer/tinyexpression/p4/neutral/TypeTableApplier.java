@@ -19,8 +19,11 @@ import org.unlaxer.tinyexpression.types.RecordFields;
 import org.unlaxer.tinyexpression.types.TypeTable;
 import org.unlaxer.tinyexpression.types.TypeTable.Candidates;
 import org.unlaxer.tinyexpression.types.TypeTable.Input;
+import org.unlaxer.tinyexpression.types.TypeTable.ListShape;
+import org.unlaxer.tinyexpression.types.TypeTable.OneOf;
 import org.unlaxer.tinyexpression.types.TypeTable.Range;
 import org.unlaxer.tinyexpression.types.TypeTable.RecordShape;
+import org.unlaxer.tinyexpression.types.TypeTable.Shape;
 import org.unlaxer.tinyexpression.types.TypeTable.Type;
 
 /**
@@ -28,8 +31,13 @@ import org.unlaxer.tinyexpression.types.TypeTable.Type;
  * #292).
  *
  * <p>One walk, down the parts of the tree, so it always ends. What it writes is what the language
- * already has: a type ({@code as string}), a string for a candidate, a variable with a path for a field, an
- * {@code external} call for a function of the table. {@link TypeNeutralReader} then runs unchanged.
+ * already has: a type ({@code as string}), a string for a candidate, a variable with a path for a field or
+ * an element, an {@code external} call for a function of the table. {@link TypeNeutralReader} then runs
+ * unchanged.
+ *
+ * <p>{@code $pay == Card} asks which of several types {@code $pay} is (issue #293). Where the answer is
+ * known (the branches of an {@code if}, the values of a {@code match}), {@code $pay} has that type; see
+ * {@link #learn}.
  *
  * <p>Only what involves a type of the table is checked here. Between the language's own types nothing is
  * rejected, so a formula that can be read without the table can be read with it.
@@ -46,6 +54,9 @@ final class TypeTableApplier {
 
   /** {@code outside}: its value can come from outside ({@code var $x as Rank;}, {@code if not exists}). */
   private record Declared(Type type, boolean outside) {}
+
+  /** What is left of one of several types at a place: the type and the names of its alternatives. */
+  private record Left(Type type, List<String> names) {}
 
   private record Signature(List<Type> parameters, Type returns) {}
 
@@ -65,6 +76,8 @@ final class TypeTableApplier {
   private final Set<Input> inputs = new LinkedHashSet<>();
   /** The types of the variables rewritten so far. */
   private final Map<Object, Type> known = new IdentityHashMap<>();
+  /** What is known here of variables and paths that are one of several types. */
+  private Map<String, Left> narrowed = Map.of();
 
   private TypeTableApplier(TypeTable table, String text, Map<Object, Span> spans) {
     this.table = table;
@@ -248,6 +261,20 @@ final class TypeTableApplier {
     return table.shape(type) instanceof RecordShape;
   }
 
+  /** Whether the language sees a type of the table as an {@code object}: it cannot calculate with it. */
+  private boolean isUserObject(Type type) {
+    return table.shape(type) != null && table.plain(type).equals(Type.OBJECT);
+  }
+
+  private boolean isOneOf(Type type) {
+    return table.shape(type) instanceof OneOf;
+  }
+
+  private String compareFirst(Type type) {
+    return type.name() + " is one of several types; compare it with one of them first ("
+        + String.join(", ", table.shape(type).cases()) + ")";
+  }
+
   /** Puts an expression of type {@code got} where {@code want} is asked for; its type there. */
   private Type fit(Type got, Type want, Span at) {
     if (got == null || want == null) return got == null ? want : got;
@@ -257,6 +284,9 @@ final class TypeTableApplier {
         || isNumber(got) && isNumber(want)
         // A candidate can be used as a string, but a string is not a candidate.
         || isUserString(got) && want.equals(Type.STRING)
+        // A string says itself which alternative it is; a record of the table does not.
+        || table.shape(want) instanceof OneOf one && !isUserObject(got)
+            && one.types().contains(table.plain(got))
         || !got.isUser() && !want.isUser();
     if (!fits) {
       throw fail(at, "expected " + want.name() + ", found " + got.name());
@@ -327,14 +357,88 @@ final class TypeTableApplier {
     // A bare name (`gold == $rank`) and a literal are read as the type of the other side.
     boolean named = parts.get(0).size() == 1
         && (isName(parts.get(0).get(0)) || parts.get(0).get(0) instanceof Numeral);
-    Type known = side(parts.get(named ? 1 : 0), null);
-    // A type of the table is asked for on the other side too; records are not compared at all.
     boolean equality = op.equals("==") || op.equals("!=");
-    Type expected = known != null && known.isUser() && !isUserRecord(known)
+    List<Object> first = parts.get(named ? 1 : 0);
+    List<Object> second = parts.get(named ? 0 : 1);
+    boolean lone = second.size() == 1 && isName(second.get(0));
+    Typed asked = whole(first, lone);
+    if (asked != null) {
+      if (!equality || !lone) throw fail(at, compareFirst(asked.type()));
+      second.set(0, alternative(second.get(0), asked.type()));
+      first.set(0, askKind(asked));
+      return fit(Type.BOOLEAN, want, at);
+    }
+    Type known = side(first, null);
+    // A type of the table is asked for on the other side too; records are not compared at all.
+    Type expected = known != null && known.isUser() && !isUserObject(known)
         && (equality || !isNumber(known)) ? known : null;
-    Type other = side(parts.get(named ? 0 : 1), expected);
+    Type other = side(second, expected);
     compared(op, known, other, at);
     return fit(Type.BOOLEAN, want, at);
+  }
+
+  /**
+   * A lone variable or path that is one of several types, rewritten; null for everything else.
+   * {@code whole}: what is known of it here does not count.
+   */
+  private Typed whole(List<Object> items, boolean whole) {
+    if (items.size() != 1) return null;
+    Object one = items.get(0);
+    while (one instanceof Paren paren && paren.thenExpr().isEmpty()) one = paren.value();
+    List<Object> suffixes = List.of();
+    if (one instanceof Postfix postfix) {
+      // Its arguments are not looked at here: they would be looked at twice.
+      if (!postfix.suffixes().stream().allMatch(suffix -> suffix instanceof Field
+          || suffix instanceof MemberCall call
+              && call.args().stream().allMatch(Numeral.class::isInstance))) {
+        return null;
+      }
+      suffixes = postfix.suffixes();
+      one = postfix.base();
+    }
+    if (!(one instanceof Variable variable)) return null;
+    List<Input> before = List.copyOf(inputs);
+    Read got = variable(variable, suffixes, whole);
+    if (got.used() == suffixes.size() && isOneOf(got.typed().type())) return got.typed();
+    inputs.retainAll(before);
+    return null;
+  }
+
+  /** The name of one of several types, as the string that a value says it with. */
+  private Object alternative(Object node, Type type) {
+    if (node instanceof Paren paren) {
+      return replace(paren, new Paren(
+          alternative(paren.value(), type), paren.thenExpr(), paren.elseExpr()));
+    }
+    String name = ((Name) node).text();
+    int start = spans.get(node).start();
+    Span at = new Span(start, start + name.length());
+    List<String> all = table.shape(type).cases();
+    if (!all.contains(name)) {
+      throw fail(at, type.name() + " has no alternative " + name + " (alternatives: "
+          + String.join(", ", all) + ")");
+    }
+    return put(at, new Text("'" + name + "'"));
+  }
+
+  /** The variable that reads which of several types the value of a rewritten one is. */
+  private Variable askKind(Typed asked) {
+    Variable variable = (Variable) asked.node();
+    Variable kind = replace(variable, new Variable(
+        asked(variable.name()) + RecordFields.SEPARATOR + RecordFields.KIND,
+        plainType(variable, Type.STRING)));
+    known.put(kind, asked.type());
+    return kind;
+  }
+
+  /** The path a rewritten variable asks about, without the part that is not in the formula. */
+  private static String asked(String name) {
+    for (String end : List.of(RecordFields.KIND, RecordFields.SELF)) {
+      if (name.endsWith(RecordFields.SEPARATOR + end)) {
+        return name.substring(0, name.length() - end.length() - 1);
+      }
+    }
+    return name;
   }
 
   /** Whether values of the two types can be compared with {@code op}. */
@@ -342,6 +446,10 @@ final class TypeTableApplier {
     boolean equality = op.equals("==") || op.equals("!=");
     for (Type type : new Type[] {left, right}) {
       if (isUserRecord(type)) throw fail(at, type.name() + " is a record; compare its fields");
+      if (table.shape(type) instanceof ListShape) {
+        throw fail(at, type.name() + " is a list; compare its elements");
+      }
+      if (isOneOf(type)) throw fail(at, compareFirst(type));
       if (isUserString(type) && !equality) {
         throw fail(at, type.name() + " has no order for " + op);
       }
@@ -358,12 +466,21 @@ final class TypeTableApplier {
     while (call < items.size() && !(items.get(call) instanceof Membership)) call++;
     if (call == items.size()) return sum(items, want);
     Span at = at(items);
+    Membership membership = (Membership) items.get(call);
+    boolean names = membership.candidates().stream().allMatch(TypeTableApplier::isName);
+    Typed asked = whole(items.subList(0, call), names);
+    if (asked != null) {
+      if (!names) throw fail(at, compareFirst(asked.type()));
+      items.set(call, replace(membership, new Membership(membership.candidates().stream()
+          .map(one -> alternative(one, asked.type())).toList())));
+      items.set(0, askKind(asked));
+      return fit(Type.BOOLEAN, want, at);
+    }
     Type subject = sum(items.subList(0, call), null);
     Type candidate = subject != null && subject.isUser() ? subject : null;
     if (candidate != null && !isUserString(candidate)) {
       throw fail(at, ".in() needs a string, found " + candidate.name());
     }
-    Membership membership = (Membership) items.get(call);
     items.set(call, replace(membership,
         new Membership(rewritten(membership.candidates(), candidate))));
     return fit(Type.BOOLEAN, want, at);
@@ -381,7 +498,7 @@ final class TypeTableApplier {
         && types.stream().anyMatch(type -> Type.STRING.equals(type) || isUserString(type));
     for (int i = 0; i < types.size(); i++) {
       Type type = types.get(i);
-      if (isUserRecord(type) || isUserString(type) && !joins) {
+      if (isUserObject(type) || isUserString(type) && !joins) {
         throw fail(places.get(i), type.name() + " cannot be added");
       }
     }
@@ -417,21 +534,21 @@ final class TypeTableApplier {
       Object condition = rewritten(n.value(), Type.BOOLEAN);
       List<Object> branches =
           new ArrayList<>(List.of(n.thenExpr().get(), n.elseExpr().orElseThrow()));
-      Type type = branches(branches, want);
+      Type type = branches(branches, sides(condition), want);
       return new Typed(replace(n, new Paren(
           condition, Optional.of(branches.get(0)), Optional.of(branches.get(1)))), type);
     }
     if (node instanceof Ternary n) {
       Object condition = rewritten(n.condition(), Type.BOOLEAN);
       List<Object> branches = new ArrayList<>(List.of(n.thenExpr(), n.elseExpr()));
-      Type type = branches(branches, want);
+      Type type = branches(branches, sides(condition), want);
       return new Typed(
           replace(n, new Ternary(condition, branches.get(0), branches.get(1))), type);
     }
     if (node instanceof If n) {
       Object condition = rewritten(n.condition(), Type.BOOLEAN);
       List<Object> branches = new ArrayList<>(List.of(n.thenExpr(), n.elseExpr()));
-      Type type = branches(branches, want);
+      Type type = branches(branches, sides(condition), want);
       return new Typed(replace(n, new If(condition, branches.get(0), branches.get(1))), type);
     }
     if (node instanceof Match n) return match(n, want);
@@ -453,9 +570,9 @@ final class TypeTableApplier {
     } else if (node instanceof Name n) {
       got = name(n, want);
     } else if (node instanceof Variable n) {
-      got = variable(n, List.of());
+      got = variable(n, List.of(), isOneOf(want)).typed();
     } else if (node instanceof Postfix n) {
-      got = postfix(n);
+      got = postfix(n, isOneOf(want));
     } else if (node instanceof Function n) {
       got = function(n, at);
     } else if (node instanceof External n) {
@@ -515,65 +632,128 @@ final class TypeTableApplier {
         + (want == null ? "nothing here says so" : want.name() + " is expected here"));
   }
 
+  /** What is left of a type at a path, after the comparisons around this place; null when it is not one. */
+  private Type left(String path, Type type) {
+    Left left = narrowed.get(path);
+    if (left == null || !left.type().equals(type) || left.names().size() != 1) return null;
+    return new Type(left.names().get(0));
+  }
+
+  /** A rewritten variable, and how many of the suffixes after it belong to it. */
+  private record Read(Typed typed, int used) {}
+
   /**
-   * A variable, and the fields read from it: {@code $order.first.price} becomes the variable
-   * {@code order/first/price} with its type written at it.
+   * A variable, and the fields and elements read from it: {@code $order.items.at(0).price} becomes the
+   * variable {@code order/items/0/price} with its type written at it. {@code whole}: one of several
+   * types stays that, whatever is known of it here.
    */
-  private Typed variable(Variable node, List<Object> fields) {
+  private Read variable(Variable node, List<Object> suffixes, boolean whole) {
     Declared declared = variables.get(node.name());
     Type type = node.type().isPresent() ? typeOf(node.type().get())
         : declared != null ? declared.type() : table.variable(node.name());
     String path = node.name();
     Span span = spans.get(node);
-    for (Object one : fields) {
-      String name = ((Field) one).name().substring(1);
-      if (type == null) {
-        throw fail(at(one),
-            "the type of $" + path + " is not known, so it has no field " + name);
+    boolean oneOf = isOneOf(type);
+    // What is read as an alternative is checked as a whole: the value may be another one.
+    Input input = null;
+    int used = 0;
+    for (Object suffix : suffixes) {
+      Type left = left(path, type);
+      if (left != null) {
+        input = input == null ? new Input(path, type) : input;
+        type = left;
       }
-      if (!(table.shape(type) instanceof RecordShape record)) {
-        throw fail(at(one), type.name() + " has no fields");
+      String part;
+      if (suffix instanceof Field field) {
+        part = field.name().substring(1);
+        type = field(path, type, part, at(suffix));
+      } else if (suffix instanceof MemberCall call && table.shape(type) instanceof ListShape list) {
+        part = listMember(call, type, at(suffix));
+        type = part.equals(RecordFields.SIZE) ? Type.NUMBER : list.element();
+      } else {
+        break;
       }
-      if (!record.fields().containsKey(name)) {
-        throw fail(at(one), type.name() + " has no field " + name + " (fields: "
-            + String.join(", ", record.fields().keySet()) + ")");
-      }
-      type = record.fields().get(name);
-      path += RecordFields.SEPARATOR + name;
-      span = new Span(span.start(), spans.get(one).end());
+      path += RecordFields.SEPARATOR + part;
+      span = new Span(span.start(), spans.get(suffix).end());
+      used++;
     }
-    if (type == null) return new Typed(node, null);
+    Type left = whole ? null : left(path, type);
+    // The value itself may have been given as a string, a number or a boolean.
+    boolean anyKind = used == 0 && oneOf;
+    if (left != null) {
+      input = input == null ? new Input(path, type) : input;
+      type = left;
+    }
+    if (type == null) return new Read(new Typed(node, null), used);
     // The table's types are written where they are used, as `as string` would be. A variable the
     // formula declares has its type at the declaration.
-    boolean fromTable = !fields.isEmpty() || node.type().isEmpty() && declared == null;
+    boolean fromTable = used > 0 || anyKind || node.type().isEmpty() && declared == null;
     Optional<TypeRef> written = node.type();
     if (fromTable || written.isPresent() && type.isUser()) {
       written = plainType(written.isPresent() ? written.get() : node, type);
     }
     // `$x as number` says nothing about the table.
     if ((declared == null || declared.outside()) && (fromTable || type.isUser())) {
-      inputs.add(new Input(path, type));
+      inputs.add(input == null ? new Input(path, type) : input);
     }
+    if (anyKind) path += RecordFields.SEPARATOR + RecordFields.SELF;
     Variable rewritten = put(span, new Variable(path, written));
     known.put(rewritten, type);
-    return new Typed(rewritten, type);
+    return new Read(new Typed(rewritten, type), used);
   }
 
-  private Typed postfix(Postfix node) {
-    List<Object> suffixes = node.suffixes();
-    int fields = 0;
-    if (node.base() instanceof Variable) {
-      while (fields < suffixes.size() && suffixes.get(fields) instanceof Field) fields++;
+  /** The type of the field {@code name} of the value at {@code path}. */
+  private Type field(String path, Type owner, String name, Span at) {
+    if (owner == null) {
+      throw fail(at, "the type of $" + path + " is not known, so it has no field " + name);
     }
-    List<Object> rest = suffixes.subList(fields, suffixes.size());
+    if (isOneOf(owner)) throw fail(at, compareFirst(owner));
+    if (table.shape(owner) instanceof ListShape) {
+      throw fail(at, owner.name() + " is a list; read an element with .at(0)");
+    }
+    if (!(table.shape(owner) instanceof RecordShape record)) {
+      throw fail(at, owner.name() + " has no fields");
+    }
+    if (!record.fields().containsKey(name)) {
+      throw fail(at, owner.name() + " has no field " + name + " (fields: "
+          + String.join(", ", record.fields().keySet()) + ")");
+    }
+    return record.fields().get(name);
+  }
+
+  /** {@code .at(0)} and {@code .size()} of a list, as the part of a path. */
+  private static String listMember(MemberCall call, Type list, Span at) {
+    String name = call.name().substring(1);
+    if (name.equals("size") && call.args().isEmpty()) return RecordFields.SIZE;
+    if (!name.equals("at")) {
+      throw fail(at, list.name() + " is a list; it has .at(0) and .size()");
+    }
+    if (call.args().size() != 1 || !(call.args().get(0) instanceof Numeral index)
+        || !index.text().matches("[0-9]+")) {
+      throw fail(at,
+          ".at() takes a whole number written here; the first element is .at(0)");
+    }
+    // No list is longer than what 9 digits count.
+    String digits = index.text().replaceFirst("^0+(?=.)", "");
+    if (digits.length() > 9) throw fail(at, index.text() + " is too large for .at()");
+    return digits;
+  }
+
+  private Typed postfix(Postfix node, boolean whole) {
+    List<Object> rest = node.suffixes();
+    Span at = at(node.base());
+    Typed base = null;
+    if (node.base() instanceof Variable variable) {
+      Read read = variable(variable, rest, whole);
+      base = read.typed();
+      rest = rest.subList(read.used(), rest.size());
+    }
     for (Object suffix : rest) {
       if (suffix instanceof Field) {
         throw fail(at(suffix), "a field can only be read from a variable");
       }
     }
-    Span at = at(node.base());
-    Typed base = node.base() instanceof Variable variable
-        ? variable(variable, suffixes.subList(0, fields)) : operand(node.base(), null);
+    if (base == null) base = operand(node.base(), null);
     if (rest.isEmpty()) return base;
     Type type = base.type();
     List<Object> applied = new ArrayList<>();
@@ -599,28 +779,32 @@ final class TypeTableApplier {
   /**
    * The branches of an {@code if}, a ternary or a {@code match}, rewritten in place: one type, unless
    * only the language's own types meet. A bare name takes the type of the other branches.
+   * {@code narrowed} is what is known in each.
    */
-  private Type branches(List<Object> parts, Type want) {
+  private Type branches(List<Object> parts, List<Map<String, Left>> narrowed, Type want) {
     List<Span> places = parts.stream().map(this::at).toList();
     Type[] types = new Type[parts.size()];
     boolean[] names = new boolean[parts.size()];
     for (int i = 0; i < types.length; i++) {
       names[i] = isName(parts.get(i));
-      if (!names[i]) types[i] = branch(parts, i, want);
+      if (!names[i]) types[i] = branch(parts, i, narrowed.get(i), want);
     }
     Type known = want;
     for (Type type : types) {
       if (known == null) known = type;
     }
     for (int i = 0; i < types.length; i++) {
-      if (names[i]) types[i] = branch(parts, i, known);
+      if (names[i]) types[i] = branch(parts, i, narrowed.get(i), known);
     }
     Type joined = null;
     boolean mixed = false;
     for (int i = 0; i < types.length; i++) {
       // The language passes a number, a string or a boolean through a choice, not an object.
-      if (isUserRecord(types[i])) {
-        throw fail(places.get(i), types[i].name() + " is a record; choose one of its fields");
+      if (isUserObject(types[i])) {
+        Shape shape = table.shape(types[i]);
+        throw fail(places.get(i), types[i].name() + " is " + shape.called() + "; "
+            + (shape instanceof ListShape ? "choose one of its elements"
+                : shape instanceof OneOf ? "it cannot be chosen here" : "choose one of its fields"));
       }
     }
     for (int i = 0; i < types.length && !mixed; i++) {
@@ -641,8 +825,11 @@ final class TypeTableApplier {
     return mixed ? null : joined;
   }
 
-  private Type branch(List<Object> parts, int index, Type want) {
+  private Type branch(List<Object> parts, int index, Map<String, Left> here, Type want) {
+    Map<String, Left> outer = narrowed;
+    narrowed = here;
     Typed one = expression(parts.get(index), want);
+    narrowed = outer;
     parts.set(index, one.node());
     return one.type();
   }
@@ -654,7 +841,17 @@ final class TypeTableApplier {
     List<Object> values = new ArrayList<>();
     node.cases().forEach(one -> values.add(one.value()));
     node.defaultCase().ifPresent(one -> values.add(one.value()));
-    Type type = branches(values, want);
+    // A value is reached when its condition holds and none before it does.
+    Map<String, Left> left = new HashMap<>(narrowed);
+    List<Map<String, Left>> known = new ArrayList<>();
+    for (Object condition : conditions) {
+      Map<String, Left> here = new HashMap<>(left);
+      learn(condition, true, here);
+      learn(condition, false, left);
+      known.add(here);
+    }
+    known.add(left);
+    Type type = branches(values, known, want);
     List<Case> cases = new ArrayList<>();
     for (int i = 0; i < conditions.size(); i++) {
       cases.add(replace(node.cases().get(i), new Case(conditions.get(i), values.get(i))));
@@ -676,7 +873,7 @@ final class TypeTableApplier {
   }
 
   /** What a condition of an exhaustive {@code match} compares. */
-  private record Covered(String variable, Type type, List<String> candidates) {}
+  private record Covered(String variable, Type type, List<String> candidates, boolean equal) {}
 
   /** A {@code match} without {@code default} must have a case for every candidate of one variable. */
   private void exhaustive(Match node, List<Object> conditions) {
@@ -692,8 +889,10 @@ final class TypeTableApplier {
       subject = one;
       covered.addAll(one.candidates());
     }
-    List<String> missing = ((Candidates) table.shape(subject.type())).names().stream()
-        .filter(name -> !covered.contains(name)).toList();
+    Left left = narrowed.get(asked(subject.variable()));
+    boolean some = left != null && left.type().equals(subject.type());
+    List<String> missing = table.shape(subject.type()).cases().stream()
+        .filter(name -> !covered.contains(name) && (!some || left.names().contains(name))).toList();
     if (!missing.isEmpty()) {
       throw fail(at(node), "this match has no case for " + String.join(", ", missing) + " of "
           + subject.type().name());
@@ -708,26 +907,80 @@ final class TypeTableApplier {
     if (condition instanceof Paren paren) {
       return paren.thenExpr().isPresent() ? null : covered(paren.value());
     }
-    if (!(condition instanceof Infix infix)) return null;
-    List<Object> items = infix.items();
-    if (items.size() == 3 && "==".equals(items.get(1))) {
-      Object left = items.get(0);
-      Object right = items.get(2);
-      return left instanceof Variable
-          ? covered(left, List.of(right)) : covered(right, List.of(left));
-    }
-    return items.size() == 2 && items.get(1) instanceof Membership call
-        ? covered(items.get(0), call.candidates()) : null;
+    Covered covered = condition instanceof Infix infix ? compared(infix.items()) : null;
+    return covered != null && covered.equal() ? covered : null;
   }
 
-  private Covered covered(Object subject, Collection<Object> candidates) {
-    if (!(subject instanceof Variable variable)
-        || !candidates.stream().allMatch(Text.class::isInstance)) {
-      return null;
+  /** The same for the parts of a comparison; {@code !=} asks for any other candidate. */
+  private Covered compared(List<Object> items) {
+    if (items.size() == 3 && ("==".equals(items.get(1)) || "!=".equals(items.get(1)))) {
+      Object left = items.get(0);
+      Object right = items.get(2);
+      boolean equal = "==".equals(items.get(1));
+      return left instanceof Variable
+          ? covered(left, List.of(right), equal) : covered(right, List.of(left), equal);
+    }
+    return items.size() == 2 && items.get(1) instanceof Membership call
+        ? covered(items.get(0), call.candidates(), true) : null;
+  }
+
+  private Covered covered(Object subject, Collection<Object> candidates, boolean equal) {
+    if (!(subject instanceof Variable variable)) return null;
+    List<String> names = new ArrayList<>();
+    for (Object one : candidates) {
+      while (one instanceof Paren paren && paren.thenExpr().isEmpty()) one = paren.value();
+      if (!(one instanceof Text text)) return null;
+      names.add(text.text().replaceAll("^'|'$", ""));
     }
     Type type = known.get(variable);
-    return !isUserString(type) ? null : new Covered(variable.name(), type, candidates.stream()
-        .map(one -> ((Text) one).text().replaceAll("^'|'$", "")).toList());
+    Shape shape = table.shape(type);
+    return shape == null || shape.cases() == null ? null
+        : new Covered(variable.name(), type, names, equal);
+  }
+
+  /** What is known where a condition, already rewritten, holds, and where it does not. */
+  private List<Map<String, Left>> sides(Object condition) {
+    Map<String, Left> yes = new HashMap<>(narrowed);
+    Map<String, Left> no = new HashMap<>(narrowed);
+    learn(condition, true, yes);
+    learn(condition, false, no);
+    return List.of(yes, no);
+  }
+
+  /** Adds to {@code known} which of several types a variable is, when {@code condition} is {@code holds}. */
+  private void learn(Object condition, boolean holds, Map<String, Left> known) {
+    if (condition instanceof Paren paren && paren.thenExpr().isEmpty()) {
+      learn(paren.value(), holds, known);
+    } else if (condition instanceof Function call && call.name().equals("not")
+        && call.args().size() == 1) {
+      learn(call.args().get(0), !holds, known);
+    } else if (condition instanceof Infix infix) {
+      learnFrom(infix.items(), holds, known);
+    }
+  }
+
+  private void learnFrom(List<Object> items, boolean holds, Map<String, Left> known) {
+    // Every part of `a & b` holds when it does; no part of `a | b` holds when it does not.
+    for (Set<String> operator : LOGIC) {
+      List<List<Object>> parts = split(items, operator);
+      if (parts.size() == 1) continue;
+      if (operator.contains("&") && holds || operator.contains("|") && !holds) {
+        parts.forEach(part -> learnFrom(part, holds, known));
+      }
+      return;
+    }
+    if (items.size() == 1) {
+      learn(items.get(0), holds, known);
+      return;
+    }
+    Covered asked = compared(items);
+    if (asked == null || !isOneOf(asked.type())) return;
+    String path = asked(asked.variable());
+    Left before = known.get(path);
+    List<String> all = before != null && before.type().equals(asked.type())
+        ? before.names() : table.shape(asked.type()).cases();
+    known.put(path, new Left(asked.type(), all.stream()
+        .filter(one -> asked.candidates().contains(one) == (asked.equal() == holds)).toList()));
   }
 
   private Typed function(Function node, Span at) {
@@ -749,7 +1002,7 @@ final class TypeTableApplier {
       Type want = function.args().get(i);
       Typed got = expression(node.args().get(i), want);
       // The table says what the function takes, so the language's own types count too.
-      if (got.type() != null && !want.equals(Type.OBJECT)
+      if (got.type() != null && !want.equals(Type.OBJECT) && !isOneOf(want)
           && !table.plain(got.type()).equals(table.plain(want))) {
         throw fail(at(node.args().get(i)),
             "expected " + want.name() + ", found " + got.type().name());
@@ -805,9 +1058,10 @@ final class TypeTableApplier {
     if (returns == null) {
       Span at = wordIn(node, 0, node.type());
       returns = written(node.type(), at);
-      if (isUserRecord(returns)) {
+      if (isUserObject(returns)) {
         // The language reads what a method gives as a number, a string or a boolean.
-        throw fail(at, returns.name() + " is a record; a method cannot return it");
+        throw fail(at, returns.name() + " is " + table.shape(returns).called()
+            + "; a method cannot return it");
       }
     }
     List<Type> types = new ArrayList<>();

@@ -38,7 +38,6 @@ Rust の `parse_formula_root` は、名前のとおり型つきの文法の根�
 `P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`。
 
 **残す期間**: `ubnfc` は 3.x の間は残し、外すのは早くても 4.0 にする。外す前に、
-型の表の残り（段 5、[#293](https://github.com/opaopa6969/tinyexpression/issues/293)）を終え、
 外す版を CHANGELOG で前もって知らせる。残している間は、文法を変えるときに `tinyexpression-p4.ubnf` と
 `tinyexpression-neutral.ubnf` の両方を直す（片方だけでは、下の試験が落ちる）。
 

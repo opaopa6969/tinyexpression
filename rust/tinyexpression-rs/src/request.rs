@@ -23,7 +23,8 @@
 //!   `string`, `boolean`, `object`) and defaults to the map of the kind. `value` may be a JSON
 //!   string, number or boolean; numbers are read with Java's `Float.parseFloat` rules.
 //! - `typeTable` gives the user's types ([`crate::type_table`], issue #292). A variable of a record
-//!   type is `{"name": "order", "type": "record", "value": {"rank": "gold", "total": 100}}`.
+//!   type is `{"name": "order", "type": "record", "value": {"rank": "gold", "total": 100}}`, one of a
+//!   list type `{"name": "ranks", "type": "list", "value": ["gold", "silver"]}` (issue #293).
 //! - `externals[]` stands in for Java's reflection: a class is loadable when any entry names
 //!   it (otherwise `Class.forName` fails as in Java); a method is found by name and, when
 //!   `arity` is given, argument count; `registered: false` models a class with no instance in
@@ -331,6 +332,9 @@ fn typed_value(kind: &str, value: Option<&Json>, what: &str) -> Result<Value, St
     if kind == "null" {
         return Ok(Value::Null);
     }
+    if kind == "list" {
+        return list_value(value, what);
+    }
     if kind == "record" {
         return record_value(value, what);
     }
@@ -356,25 +360,43 @@ fn typed_value(kind: &str, value: Option<&Json>, what: &str) -> Result<Value, St
 }
 
 /// `{"type": "record", "value": {"rank": "gold", "total": 100, "first": {...}}}` (issue #292): a
-/// field is a string, a `float`, a boolean, or a record again; `null` is a missing field.
+/// field is a string, a `float`, a boolean, a record, or a list; `null` is a missing field. A record
+/// that is one of several types names its own in the field `$type` (issue #293).
 fn record_value(value: Option<&Json>, what: &str) -> Result<Value, String> {
     let Some(Json::Obj(fields)) = value else {
         return Err(format!("{what}: a record value must be a JSON object"));
     };
     let mut record = type_table::Record::new();
     for (name, field) in fields {
-        let what = format!("{what}.{name}");
-        let kind = match field {
-            Json::Null => continue,
-            Json::Str(_) => "string",
-            Json::Num(_) => "float",
-            Json::Bool(_) => "boolean",
-            Json::Obj(_) => "record",
-            Json::Arr(_) => return Err(format!("{what}: a field cannot be an array")),
-        };
-        record.insert(name.clone(), typed_value(kind, Some(field), &what)?);
+        let part = part_value(field, &format!("{what}.{name}"))?;
+        if part != Value::Null {
+            record.insert(name.clone(), part);
+        }
     }
     Ok(type_table::record(record))
+}
+
+/// `{"type": "list", "value": ["gold", {"rank": "gold"}]}` (issue #293): the elements are written as
+/// the fields of a record are; `null` is a missing element.
+fn list_value(value: Option<&Json>, what: &str) -> Result<Value, String> {
+    let Some(Json::Arr(elements)) = value else {
+        return Err(format!("{what}: a list value must be a JSON array"));
+    };
+    let elements = elements.iter().enumerate();
+    let elements = elements.map(|(at, element)| part_value(element, &format!("{what}[{at}]")));
+    Ok(type_table::list(elements.collect::<Result<_, _>>()?))
+}
+
+fn part_value(part: &Json, what: &str) -> Result<Value, String> {
+    let kind = match part {
+        Json::Null => return Ok(Value::Null),
+        Json::Str(_) => "string",
+        Json::Num(_) => "float",
+        Json::Bool(_) => "boolean",
+        Json::Obj(_) => "record",
+        Json::Arr(_) => "list",
+    };
+    typed_value(kind, Some(part), what)
 }
 
 fn set_variable(context: &mut Context, variable: &Json) -> Result<(), String> {

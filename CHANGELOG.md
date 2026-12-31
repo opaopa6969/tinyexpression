@@ -6,6 +6,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- **型の表に「どれか 1 つ」と「並び」（#293、#284 の段 5）**: `{"oneOf": ["Card", "Cash"]}` と `{"list": "Item"}` が書ける。
+  `match{$pay == Card -> $pay.limit, $pay == Cash -> $pay.drawer}` のように、型の名前と比べた枝の中では、その型の項目が読める。並びは
+  `$order.items.at(0).price` と `$order.items.size()` で読む。`match` の書き漏れと、要素の型の誤りは、計算の前に場所つきで知らせる。
+  - 値は、Java は `List<?>` と、`$type` に型の名前を入れた `Map`、Rust は `type_table::list` と `type_table::KIND`、要求 JSON は `"type":"list"`。
+    要求 JSON の項目の組は、項目に配列も書ける（これまでは断った）。項目のない項目の組も書ける。
+  - 文法の `@mapping` から型の表を作る道具 `GrammarTypeTable` を足した。tinyexpression の文法の木（86 種類）を、式から読める。
+  - 文法は変えていない。`oneOf` と `list` を使わない表と式は、これまでと同じ。詳しくは [docs/type-tables.md](docs/type-tables.md)。
 - **型の表（#292、#284 の段 4）**: 利用者が、文法と言語の実装を直さずに、型（候補・範囲つきの数・項目の組）・変数・関数を JSON の表で
   渡せる。`$order.total`（項目）・`$order.rank == gold`（候補の名前）・`default` のない `match` が書ける。表にない型・候補・項目の名前と
   `match` の書き漏れは、計算の前に場所つきで知らせる。範囲の外の値は、式に書いた数なら計算の前、渡した値なら計算を始めるときに断り、

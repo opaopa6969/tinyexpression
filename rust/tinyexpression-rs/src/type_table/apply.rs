@@ -1,8 +1,12 @@
 //! Checks a type-neutral tree against a [`TypeTable`] and writes the table's types into it.
 //!
 //! One walk, down the parts of the tree, so it always ends. What it writes is what the language
-//! already has: a type (`as string`), a string for a candidate, a dotted variable for a field, an
-//! `external` call for a function of the table. `type_neutral::retype` then runs unchanged.
+//! already has: a type (`as string`), a string for a candidate, a variable with a path for a field or
+//! an element, an `external` call for a function of the table. `type_neutral::retype` then runs
+//! unchanged.
+//!
+//! `$pay == Card` asks which of several types `$pay` is (issue #293). Where the answer is known (the
+//! branches of an `if`, the values of a `match`), `$pay` has that type; see [`Applier::learn`].
 //!
 //! Only what involves a type of the table is checked here. Between the language's own types nothing
 //! is rejected, so a formula that can be read without the table can be read with it.
@@ -14,7 +18,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use super::{in_range, range, Shape, Ty, TypeTable, NO_MATCHING_CASE, SEPARATOR};
+use super::{in_range, range, Shape, Ty, TypeTable, KIND, NO_MATCHING_CASE, SELF, SEPARATOR, SIZE};
 use crate::generated::ubnfc_type_neutral::ast as neutral;
 use crate::type_neutral::{function_type, member_type};
 use crate::{FrontendError, Span};
@@ -200,6 +204,7 @@ pub(crate) fn apply(
         methods: HashMap::new(),
         inputs: Vec::new(),
         known: HashMap::new(),
+        narrowed: Narrowed::new(),
     };
     applier.formula(tree)?;
     let mut inputs = applier.inputs;
@@ -215,6 +220,10 @@ struct Declared {
     outside: bool,
 }
 
+/// What is known here of variables and paths that are one of several types: the type, and the names
+/// of the alternatives that are left.
+type Narrowed = HashMap<String, (Ty, Vec<String>)>;
+
 struct Applier<'t> {
     table: &'t TypeTable,
     source: Vec<char>,
@@ -225,6 +234,7 @@ struct Applier<'t> {
     inputs: Vec<(String, Ty)>,
     /// The types of the variables rewritten so far, by where they stand.
     known: HashMap<usize, Ty>,
+    narrowed: Narrowed,
 }
 
 const OR: &[&str] = &["|"];
@@ -302,6 +312,21 @@ impl Applier<'_> {
         self.table.plain(of) == Ty::Number
     }
 
+    /// `a record`, `a list` or `one of several types`; `None` for what the language can calculate with.
+    fn object(&self, of: &Ty) -> Option<&'static str> {
+        self.table
+            .shape(of)
+            .filter(|_| self.table.plain(of) == Ty::Object)
+            .map(Shape::called)
+    }
+
+    fn alternatives(&self, of: Option<&Ty>) -> Option<&Vec<Ty>> {
+        match self.table.shape(of?)? {
+            Shape::OneOf(all) => Some(all),
+            _ => None,
+        }
+    }
+
     /// Puts an expression of type `got` where `want` is asked for. Returns its type there.
     fn fit(&self, got: Known, want: Option<&Ty>, at: [usize; 2]) -> Checked<Known> {
         let (Some(from), Some(to)) = (&got, want) else {
@@ -315,6 +340,14 @@ impl Applier<'_> {
                 _ if self.is_number(from) && self.is_number(to) => true,
                 // A candidate can be used as a string, but a string is not a candidate.
                 (Ty::User(_), Ty::String) => self.table.plain(from) == Ty::String,
+                // A string says itself which alternative it is; a record of the table does not.
+                _ if self.alternatives(want).is_some() => {
+                    let plain = self.table.plain(from);
+                    plain != Ty::Object
+                        && self
+                            .alternatives(want)
+                            .is_some_and(|all| all.contains(&plain))
+                }
                 (Ty::User(_), _) | (_, Ty::User(_)) => false,
                 _ => true,
             };
@@ -391,6 +424,15 @@ impl Applier<'_> {
             true => (right, left),
             false => (left, right),
         };
+        if let Some(of) = self.whole(items, first, is_lone_name(items, second))? {
+            let one = &mut items[second.start];
+            if !matches!(operators[0].as_str(), "==" | "!=") || !is_name(one) || second.len() != 1 {
+                return fail(at, self.compare_first(&of));
+            }
+            self.alternative(one, &of)?;
+            ask_kind(&mut items[first.start]);
+            return self.fit(Some(Ty::Boolean), want, at);
+        }
         let known = self.side(items, first.clone(), None)?;
         // A type of the table is asked for on the other side too; records are not compared at all.
         let expected = known
@@ -403,6 +445,84 @@ impl Applier<'_> {
         self.fit(Some(Ty::Boolean), want, at)
     }
 
+    fn compare_first(&self, of: &Ty) -> String {
+        let all = self.table.shape(of).and_then(Shape::cases);
+        format!(
+            "{} is one of several types; compare it with one of them first ({})",
+            of.name(),
+            all.unwrap_or_default().join(", ")
+        )
+    }
+
+    /// The type of a lone variable or path that is one of several types; it is rewritten then.
+    /// `None` leaves everything else as it was. `whole`: what is known of it here does not count.
+    fn whole(
+        &mut self,
+        items: &mut [Node],
+        part: &Range<usize>,
+        whole: bool,
+    ) -> Checked<Option<Ty>> {
+        if part.len() != 1 {
+            return Ok(None);
+        }
+        let mut one = &items[part.start];
+        while let Paren(paren) = one {
+            if paren.g_thenExpr.is_some() {
+                return Ok(None);
+            }
+            one = &paren.g_value;
+        }
+        let (mut variable, suffixes) = match one {
+            Variable(_) => (one.clone(), Vec::new()),
+            Postfix(postfix) if matches!(*postfix.g_base, Variable(_)) => {
+                // Its arguments are not looked at here: they would be looked at twice.
+                let parts = |one: &Node| match one {
+                    Field(_) => true,
+                    MemberCall(call) => call.g_args.iter().all(|one| matches!(one, Numeral(_))),
+                    _ => false,
+                };
+                if !postfix.g_suffixes.iter().all(parts) {
+                    return Ok(None);
+                }
+                ((*postfix.g_base).clone(), postfix.g_suffixes.clone())
+            }
+            _ => return Ok(None),
+        };
+        let inputs = self.inputs.len();
+        let (got, used) = self.variable(&mut variable, &suffixes, whole)?;
+        if used < suffixes.len() || self.alternatives(got.as_ref()).is_none() {
+            self.inputs.truncate(inputs);
+            return Ok(None);
+        }
+        items[part.start] = variable;
+        Ok(got)
+    }
+
+    /// The name of one of several types, as the string that a value says it with.
+    fn alternative(&self, node: &mut Node, of: &Ty) -> Checked<()> {
+        let name = match node {
+            Paren(paren) => return self.alternative(&mut paren.g_value, of),
+            Name(name) => name,
+            _ => unreachable!("called for a name"),
+        };
+        let all = self.table.shape(of).and_then(Shape::cases);
+        let all = all.unwrap_or_default();
+        let text = name.g_text.clone();
+        let at = [name.span[0], name.span[0] + text.chars().count()];
+        if !all.contains(&text.as_str()) {
+            return fail(
+                at,
+                format!(
+                    "{} has no alternative {text} (alternatives: {})",
+                    of.name(),
+                    all.join(", ")
+                ),
+            );
+        }
+        *node = text_node(at, &text);
+        Ok(())
+    }
+
     /// Whether values of the two types can be compared with `op`.
     fn compared(&self, op: &str, left: &Known, right: &Known, at: [usize; 2]) -> Checked<()> {
         let equality = matches!(op, "==" | "!=");
@@ -411,6 +531,10 @@ impl Applier<'_> {
                 Some(Shape::Record(_)) => {
                     return fail(at, format!("{} is a record; compare its fields", of.name()))
                 }
+                Some(Shape::List(_)) => {
+                    return fail(at, format!("{} is a list; compare its elements", of.name()))
+                }
+                Some(Shape::OneOf(_)) => return fail(at, self.compare_first(of)),
                 Some(Shape::Candidates(_)) if !equality => {
                     return fail(at, format!("{} has no order for {op}", of.name()))
                 }
@@ -444,7 +568,25 @@ impl Applier<'_> {
             return self.sum(items, within, want);
         };
         let at = self.at(items, &within);
-        let subject = self.sum(items, within.start..call, None)?;
+        let before = within.start..call;
+        let Membership(membership) = &items[call] else {
+            unreachable!("found above")
+        };
+        let names = membership.g_candidates.iter().all(is_name);
+        if let Some(of) = self.whole(items, &before, names)? {
+            if !names {
+                return fail(at, self.compare_first(&of));
+            }
+            let Membership(membership) = &mut items[call] else {
+                unreachable!("found above")
+            };
+            for one in &mut membership.g_candidates {
+                self.alternative(one, &of)?;
+            }
+            ask_kind(&mut items[within.start]);
+            return self.fit(Some(Ty::Boolean), want, at);
+        }
+        let subject = self.sum(items, before, None)?;
         let candidate = subject.filter(|of| matches!(of, Ty::User(_)));
         let Membership(membership) = &mut items[call] else {
             unreachable!("found above")
@@ -545,17 +687,22 @@ impl Applier<'_> {
             Paren(paren) => match (&mut paren.g_thenExpr, &mut paren.g_elseExpr) {
                 (Some(then), Some(other)) => {
                     self.expression(&mut paren.g_value, Some(&Ty::Boolean))?;
-                    return self.branches(vec![&mut **then, &mut **other], want);
+                    let (yes, no) = self.sides(&paren.g_value);
+                    return self.branches(vec![(&mut **then, yes), (&mut **other, no)], want);
                 }
                 _ => return self.expression(&mut paren.g_value, want),
             },
             Ternary(node) => {
                 self.expression(&mut node.g_condition, Some(&Ty::Boolean))?;
-                return self.branches(vec![&mut *node.g_thenExpr, &mut *node.g_elseExpr], want);
+                let (yes, no) = self.sides(&node.g_condition);
+                let parts = vec![(&mut *node.g_thenExpr, yes), (&mut *node.g_elseExpr, no)];
+                return self.branches(parts, want);
             }
             If(node) => {
                 self.expression(&mut node.g_condition, Some(&Ty::Boolean))?;
-                return self.branches(vec![&mut *node.g_thenExpr, &mut *node.g_elseExpr], want);
+                let (yes, no) = self.sides(&node.g_condition);
+                let parts = vec![(&mut *node.g_thenExpr, yes), (&mut *node.g_elseExpr, no)];
+                return self.branches(parts, want);
             }
             Match(_) => return self.match_(node, want),
             Numeral(numeral) => {
@@ -573,8 +720,14 @@ impl Applier<'_> {
                 Some(Ty::String)
             }
             Name(_) => self.name(node, want, at)?,
-            Variable(_) => self.variable(node, &[])?,
-            Postfix(_) => self.postfix(node)?,
+            Variable(_) => {
+                let whole = self.alternatives(want).is_some();
+                self.variable(node, &[], whole)?.0
+            }
+            Postfix(_) => {
+                let whole = self.alternatives(want).is_some();
+                self.postfix(node, whole)?
+            }
             Function(_) => self.function(node, at)?,
             External(call) => {
                 for argument in &mut call.g_args {
@@ -653,11 +806,7 @@ impl Applier<'_> {
                     ),
                 );
             }
-            *node = Text(neutral::g_TinyExpressionNeutralAST_2e_Text {
-                span: at,
-                node_id: 0,
-                g_text: format!("'{text}'"),
-            });
+            *node = text_node(at, &text);
             return Ok(Some(of.clone()));
         }
         let owners = self.table.types_with_candidate(&text);
@@ -677,9 +826,28 @@ impl Applier<'_> {
         )
     }
 
-    /// A variable, and the fields read from it: `$order.first.price` becomes the variable
-    /// `order.first.price` with its type written at it.
-    fn variable(&mut self, node: &mut Node, fields: &[Node]) -> Checked<Known> {
+    /// What is left of a type at a path, after the comparisons around this place.
+    fn left(&self, path: &str, of: &Known) -> Known {
+        let all = self.alternatives(of.as_ref())?;
+        let (_, left) = self
+            .narrowed
+            .get(path)
+            .filter(|(known, _)| Some(known) == of.as_ref())?;
+        match left.as_slice() {
+            [one] => all.iter().find(|of| of.name() == one).cloned(),
+            _ => None,
+        }
+    }
+
+    /// A variable, and the fields and elements read from it: `$order.items.at(0).price` becomes the
+    /// variable `order/items/0/price` with its type written at it. Returns how many of `suffixes`
+    /// belong to it. `whole`: one of several types stays that, whatever is known of it here.
+    fn variable(
+        &mut self,
+        node: &mut Node,
+        suffixes: &[Node],
+        whole: bool,
+    ) -> Checked<(Known, usize)> {
         let Variable(variable) = node else {
             unreachable!("called for a variable")
         };
@@ -693,80 +861,127 @@ impl Applier<'_> {
             (None, Some(declared)) => (declared.ty.clone(), declared.outside),
             (None, None) => (self.table.variable(&root).cloned(), true),
         };
-        for field in fields {
-            let Field(field) = field else {
-                unreachable!("the caller passes fields")
+        let any_kind = self.alternatives(of.as_ref()).is_some();
+        // What is read as an alternative is checked as a whole: the value may be another one.
+        let mut input: Option<(String, Ty)> = None;
+        let mut used = 0;
+        for suffix in suffixes {
+            let at = trimmed(
+                &self.source,
+                suffix.span().expect("a suffix has a position"),
+            );
+            if let Some(left) = self.left(&variable.g_name, &of) {
+                input = input.or(of.map(|of| (variable.g_name.clone(), of)));
+                of = Some(left);
+            }
+            let (part, next) = match suffix {
+                Field(field) => {
+                    let name = field.g_name.trim_start_matches('.');
+                    let next = self.field(&variable.g_name, &of, name, at)?;
+                    (name.to_owned(), next)
+                }
+                MemberCall(call) => match of.as_ref().and_then(|of| self.table.shape(of)) {
+                    Some(Shape::List(element)) => {
+                        list_member(call, element, of.as_ref().map_or("", Ty::name), at)?
+                    }
+                    _ => break,
+                },
+                _ => break,
             };
-            let name = field.g_name.trim_start_matches('.');
-            let at = trimmed(&self.source, field.span);
-            let Some(owner) = of else {
+            of = Some(next);
+            variable.g_name = format!("{}{SEPARATOR}{part}", variable.g_name);
+            variable.span[1] = suffix.span().expect("a suffix has a position")[1];
+            used += 1;
+        }
+        let left = match whole {
+            true => None,
+            false => self.left(&variable.g_name, &of),
+        };
+        // The value itself may have been given as a string, a number or a boolean.
+        let any_kind = used == 0 && any_kind;
+        if left.is_some() {
+            input = input.or(of.map(|of| (variable.g_name.clone(), of)));
+            of = left;
+        }
+        let Some(known) = &of else {
+            return Ok((None, used));
+        };
+        self.known.insert(variable.span[0], known.clone());
+        // The table's types are written where they are used, as `as string` would be. A variable the
+        // formula declares has its type at the declaration.
+        let from_table = used > 0 || any_kind || (variable.g_type.is_none() && declared.is_none());
+        if from_table {
+            variable.g_type = Some(self.plain_type(variable.span, known));
+        }
+        // `$x as number` says nothing about the table.
+        if outside && (from_table || matches!(known, Ty::User(_))) {
+            let read = input.unwrap_or_else(|| (variable.g_name.clone(), known.clone()));
+            self.inputs.push(read);
+        }
+        if any_kind {
+            variable.g_name = format!("{}{SEPARATOR}{SELF}", variable.g_name);
+        }
+        Ok((of, used))
+    }
+
+    /// The type of the field `name` of the value at `path`.
+    fn field(&self, path: &str, owner: &Known, name: &str, at: [usize; 2]) -> Checked<Ty> {
+        let Some(owner) = owner else {
+            return fail(
+                at,
+                format!("the type of ${path} is not known, so it has no field {name}"),
+            );
+        };
+        let all = match self.table.shape(owner) {
+            Some(Shape::Record(all)) => all,
+            Some(Shape::OneOf(_)) => return fail(at, self.compare_first(owner)),
+            Some(Shape::List(_)) => {
                 return fail(
                     at,
-                    format!(
-                        "the type of ${} is not known, so it has no field {name}",
-                        variable.g_name
-                    ),
-                );
-            };
-            let Some(Shape::Record(all)) = self.table.shape(&owner) else {
-                return fail(at, format!("{} has no fields", owner.name()));
-            };
-            let Some((_, next)) = all.iter().find(|(one, _)| one == name) else {
+                    format!("{} is a list; read an element with .at(0)", owner.name()),
+                )
+            }
+            _ => return fail(at, format!("{} has no fields", owner.name())),
+        };
+        match all.iter().find(|(one, _)| one == name) {
+            Some((_, next)) => Ok(next.clone()),
+            None => {
                 let known: Vec<_> = all.iter().map(|(one, _)| one.as_str()).collect();
-                return fail(
+                fail(
                     at,
                     format!(
                         "{} has no field {name} (fields: {})",
                         owner.name(),
                         known.join(", ")
                     ),
-                );
-            };
-            of = Some(next.clone());
-            variable.g_name = format!("{}{SEPARATOR}{name}", variable.g_name);
-            variable.span[1] = field.span[1];
+                )
+            }
         }
-        let Some(known) = &of else { return Ok(None) };
-        self.known.insert(variable.span[0], known.clone());
-        // The table's types are written where they are used, as `as string` would be. A variable the
-        // formula declares has its type at the declaration.
-        let from_table = !fields.is_empty() || (variable.g_type.is_none() && declared.is_none());
-        if from_table {
-            variable.g_type = Some(self.plain_type(variable.span, known));
-        }
-        // `$x as number` says nothing about the table.
-        if outside && (from_table || matches!(known, Ty::User(_))) {
-            self.inputs.push((variable.g_name.clone(), known.clone()));
-        }
-        Ok(of)
     }
 
-    fn postfix(&mut self, node: &mut Node) -> Checked<Known> {
+    fn postfix(&mut self, node: &mut Node, whole: bool) -> Checked<Known> {
         let Postfix(postfix) = node else {
             unreachable!("called for a postfix")
         };
-        let is_field = |suffix: &Node| matches!(suffix, Field(_));
-        let fields = match *postfix.g_base {
-            Variable(_) => postfix
-                .g_suffixes
-                .iter()
-                .take_while(|one| is_field(one))
-                .count(),
-            _ => 0,
+        let base = postfix.g_base.span().expect("a primary has a position");
+        let (mut got, used) = match *postfix.g_base {
+            Variable(_) => self.variable(&mut postfix.g_base, &postfix.g_suffixes, whole)?,
+            _ => (None, 0),
         };
-        let rest = postfix.g_suffixes.split_off(fields);
-        if let Some(Field(field)) = rest.iter().find(|one| is_field(one)) {
+        postfix.g_suffixes.drain(..used);
+        if let Some(Field(field)) = postfix
+            .g_suffixes
+            .iter()
+            .find(|one| matches!(one, Field(_)))
+        {
             return fail(
                 trimmed(&self.source, field.span),
                 "a field can only be read from a variable".to_owned(),
             );
         }
-        let base = postfix.g_base.span().expect("a primary has a position");
-        let mut got = match *postfix.g_base {
-            Variable(_) => self.variable(&mut postfix.g_base, &postfix.g_suffixes)?,
-            _ => self.operand(&mut postfix.g_base, None)?,
-        };
-        postfix.g_suffixes = rest;
+        if !matches!(*postfix.g_base, Variable(_)) {
+            got = self.operand(&mut postfix.g_base, None)?;
+        }
         for suffix in &mut postfix.g_suffixes {
             self.fit(got, Some(&Ty::String), base)?;
             got = match suffix {
@@ -797,28 +1012,42 @@ impl Applier<'_> {
 
     /// The branches of an `if`, a ternary or a `match`: one type, unless only the language's own
     /// types meet. A bare name takes the type of the other branches.
-    fn branches(&mut self, mut parts: Vec<&mut Node>, want: Option<&Ty>) -> Checked<Known> {
+    /// With each branch comes what is known in it.
+    fn branches(
+        &mut self,
+        mut parts: Vec<(&mut Node, Narrowed)>,
+        want: Option<&Ty>,
+    ) -> Checked<Known> {
         let mut types: Vec<(usize, Known)> = Vec::new();
         for names in [false, true] {
             let known = want
                 .cloned()
                 .or_else(|| types.iter().find_map(|(_, of)| of.clone()));
-            for (index, part) in parts.iter_mut().enumerate() {
+            for (index, (part, narrowed)) in parts.iter_mut().enumerate() {
                 if is_name(part) == names {
                     let expected = if names { known.as_ref() } else { want };
-                    types.push((index, self.expression(part, expected)?));
+                    let outer = std::mem::replace(&mut self.narrowed, std::mem::take(narrowed));
+                    let of = self.expression(part, expected);
+                    self.narrowed = outer;
+                    types.push((index, of?));
                 }
             }
         }
         types.sort_by_key(|(index, _)| *index);
         // The language passes a number, a string or a boolean through a choice, not an object.
-        let record =
-            |of: &Known| matches!(of, Some(of @ Ty::User(_)) if self.table.plain(of) == Ty::Object);
-        if let Some((index, Some(of))) = types.iter().find(|(_, of)| record(of)) {
-            let at = parts[*index].span().expect("branches have positions");
+        for (index, of) in &types {
+            let Some((of, called)) = of.as_ref().and_then(|of| Some((of, self.object(of)?))) else {
+                continue;
+            };
+            let advice = match self.table.shape(of) {
+                Some(Shape::List(_)) => "choose one of its elements",
+                Some(Shape::OneOf(_)) => "it cannot be chosen here",
+                _ => "choose one of its fields",
+            };
+            let at = parts[*index].0.span().expect("branches have positions");
             return fail(
                 trimmed(&self.source, at),
-                format!("{} is a record; choose one of its fields", of.name()),
+                format!("{} is {called}; {advice}", of.name()),
             );
         }
         let mut joined: Known = None;
@@ -833,7 +1062,7 @@ impl Applier<'_> {
             let (l, r) = (self.table.plain(before), self.table.plain(next));
             let user = matches!(before, Ty::User(_)) || matches!(next, Ty::User(_));
             if user && l != r {
-                let at = parts[index].span().expect("branches have positions");
+                let at = parts[index].0.span().expect("branches have positions");
                 return fail(
                     trimmed(&self.source, at),
                     format!("the branches give {} and {}", before.name(), next.name()),
@@ -860,16 +1089,25 @@ impl Applier<'_> {
         if source.g_defaultCase.is_none() {
             self.exhaustive(&source.g_cases, source.span)?;
         }
-        let values = source
+        // A value is reached when its condition holds and none before it does.
+        let mut left = self.narrowed.clone();
+        let mut values = Vec::new();
+        for one in source
             .g_cases
             .iter_mut()
             .chain(source.g_defaultCase.as_deref_mut())
-            .map(|one| match one {
-                Case(case) => &mut *case.g_value,
-                Default_(default) => &mut *default.g_value,
+        {
+            match one {
+                Case(case) => {
+                    let mut here = left.clone();
+                    self.learn(&case.g_condition, true, &mut here);
+                    self.learn(&case.g_condition, false, &mut left);
+                    values.push((&mut *case.g_value, here));
+                }
+                Default_(default) => values.push((&mut *default.g_value, left.clone())),
                 _ => unreachable!("a match holds cases"),
-            })
-            .collect();
+            }
+        }
         let got = self.branches(values, want)?;
         if source.g_defaultCase.is_none() {
             let of = got.as_ref().or(want).unwrap_or(&Ty::Number);
@@ -900,16 +1138,18 @@ impl Applier<'_> {
             subject = Some((name, of));
             covered.extend(candidates);
         }
-        let Some((_, of)) = subject else {
+        let Some((name, of)) = subject else {
             return Ok(());
         };
-        let Some(Shape::Candidates(all)) = self.table.shape(&of) else {
-            return Ok(());
-        };
+        let all = self.table.shape(&of).and_then(Shape::cases);
+        let left = self.narrowed.get(asked(&name));
         let missing: Vec<_> = all
-            .iter()
-            .filter(|one| !covered.contains(one))
-            .map(String::as_str)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|one| !covered.iter().any(|covered| covered == one))
+            .filter(|one| {
+                left.is_none_or(|(known, left)| *known != of || left.iter().any(|left| left == one))
+            })
             .collect();
         if !missing.is_empty() {
             return fail(
@@ -933,26 +1173,38 @@ impl Applier<'_> {
                 .is_none()
                 .then(|| self.candidates_of(&paren.g_value))?;
         }
-        let Infix(infix) = condition else { return None };
+        match condition {
+            Infix(infix) => self.compared_with(&infix.g_items).filter(|one| one.3),
+            _ => None,
+        }
+        .map(|(name, of, all, _)| (name, of, all))
+    }
+
+    /// The same for the parts of a comparison, and whether it asks for one of these candidates
+    /// (`==`) or for any other (`!=`).
+    fn compared_with(&self, items: &[Node]) -> Option<(String, Ty, Vec<String>, bool)> {
         let subject = |node: &Node| match node {
             Variable(variable) => {
                 let of = self.known.get(&variable.span[0])?.clone();
-                matches!(self.table.shape(&of), Some(Shape::Candidates(_)))
-                    .then(|| (variable.g_name.clone(), of))
+                self.table.shape(&of)?.cases()?;
+                Some((variable.g_name.clone(), of))
             }
             _ => None,
         };
-        let candidate = |node: &Node| match node {
-            Text(text) => Some(text.g_text.trim_matches('\'').to_owned()),
-            _ => None,
-        };
-        match infix.g_items.as_slice() {
-            [left, Node::Text(op), right] if op == "==" => {
+        fn candidate(node: &Node) -> Option<String> {
+            match node {
+                Text(text) => Some(text.g_text.trim_matches('\'').to_owned()),
+                Paren(paren) if paren.g_thenExpr.is_none() => candidate(&paren.g_value),
+                _ => None,
+            }
+        }
+        match items {
+            [left, Node::Text(op), right] if op == "==" || op == "!=" => {
                 let (variable, named) = match subject(left) {
                     Some(variable) => (variable, right),
                     None => (subject(right)?, left),
                 };
-                Some((variable.0, variable.1, vec![candidate(named)?]))
+                Some((variable.0, variable.1, vec![candidate(named)?], op == "=="))
             }
             [variable, Membership(call)] => {
                 let (name, of) = subject(variable)?;
@@ -961,10 +1213,61 @@ impl Applier<'_> {
                     .iter()
                     .map(candidate)
                     .collect::<Option<_>>()?;
-                Some((name, of, all))
+                Some((name, of, all, true))
             }
             _ => None,
         }
+    }
+
+    /// What is known where a condition, already rewritten, holds, and where it does not.
+    fn sides(&self, condition: &Node) -> (Narrowed, Narrowed) {
+        let (mut yes, mut no) = (self.narrowed.clone(), self.narrowed.clone());
+        self.learn(condition, true, &mut yes);
+        self.learn(condition, false, &mut no);
+        (yes, no)
+    }
+
+    /// Adds to `known` which of several types a variable is, when `condition` is `holds`.
+    fn learn(&self, condition: &Node, holds: bool, known: &mut Narrowed) {
+        match condition {
+            Paren(paren) if paren.g_thenExpr.is_none() => self.learn(&paren.g_value, holds, known),
+            Function(call) if call.g_name == "not" && call.g_args.len() == 1 => {
+                self.learn(&call.g_args[0], !holds, known)
+            }
+            Infix(infix) => self.learn_from(&infix.g_items, holds, known),
+            _ => {}
+        }
+    }
+
+    fn learn_from(&self, items: &[Node], holds: bool, known: &mut Narrowed) {
+        // Every part of `a & b` holds when it does; no part of `a | b` holds when it does not.
+        for (operator, all) in [(OR, false), (AND, true), (XOR, true)] {
+            let (parts, _) = split(items, 0..items.len(), operator);
+            if parts.len() > 1 {
+                if operator != XOR && holds == all {
+                    for part in parts {
+                        self.learn_from(&items[part], holds, known);
+                    }
+                }
+                return;
+            }
+        }
+        if let [one] = items {
+            return self.learn(one, holds, known);
+        }
+        let Some((name, of, named, equal)) = self.compared_with(items) else {
+            return;
+        };
+        let Some(all) = self.alternatives(Some(&of)) else {
+            return;
+        };
+        let path = asked(&name).to_owned();
+        let mut left = match known.remove(&path) {
+            Some((before, left)) if before == of => left,
+            _ => all.iter().map(|one| one.name().to_owned()).collect(),
+        };
+        left.retain(|one| named.contains(one) == (equal == holds));
+        known.insert(path, (of, left));
     }
 
     fn function(&mut self, node: &mut Node, at: [usize; 2]) -> Checked<Known> {
@@ -992,8 +1295,9 @@ impl Applier<'_> {
             let at = argument.span().expect("arguments have positions");
             let got = self.expression(argument, Some(of))?;
             // The table says what the function takes, so the language's own types count too.
+            let any = *of == Ty::Object || self.alternatives(Some(of)).is_some();
             if let Some(got) =
-                got.filter(|got| *of != Ty::Object && self.table.plain(got) != self.table.plain(of))
+                got.filter(|got| !any && self.table.plain(got) != self.table.plain(of))
             {
                 return fail(
                     trimmed(&self.source, at),
@@ -1077,11 +1381,11 @@ impl Applier<'_> {
             None => {
                 let at = word_in(&self.source, method.span, 0, &method.g_type);
                 let of = self.written(&method.g_type, at)?;
-                if self.table.plain(&of) == Ty::Object {
+                if let Some(called) = self.object(&of) {
                     // The language reads what a method gives as a number, a string or a boolean.
                     return fail(
                         at,
-                        format!("{} is a record; a method cannot return it", of.name()),
+                        format!("{} is {called}; a method cannot return it", of.name()),
                     );
                 }
                 method.g_type = self.table.plain(&of).name().to_owned();
@@ -1133,6 +1437,62 @@ impl Applier<'_> {
         self.variables = outer;
         result.map(drop)
     }
+}
+
+fn is_lone_name(items: &[Node], part: &Range<usize>) -> bool {
+    part.len() == 1 && is_name(&items[part.start])
+}
+
+/// Makes a rewritten variable read which of several types its value is.
+fn ask_kind(node: &mut Node) {
+    if let Variable(variable) = node {
+        variable.g_name = format!("{}{SEPARATOR}{KIND}", asked(&variable.g_name));
+        if let Some(TypeRef(of)) = variable.g_type.as_deref_mut() {
+            of.g_name = Ty::String.name().to_owned();
+        }
+    }
+}
+
+/// The path a rewritten variable asks about, without the part that is not in the formula.
+fn asked(name: &str) -> &str {
+    match name.rsplit_once(SEPARATOR) {
+        Some((path, KIND | SELF)) => path,
+        _ => name,
+    }
+}
+
+/// `.at(0)` and `.size()` of a list: the part of the path, and the type there.
+fn list_member(
+    call: &neutral::g_TinyExpressionNeutralAST_2e_MemberCall,
+    element: &Ty,
+    list: &str,
+    at: [usize; 2],
+) -> Checked<(String, Ty)> {
+    match (call.g_name.trim_start_matches('.'), call.g_args.as_slice()) {
+        ("size", []) => Ok((SIZE.to_owned(), Ty::Number)),
+        ("at", [Numeral(index)]) if index.g_text.chars().all(|c| c.is_ascii_digit()) => {
+            // No list is longer than what 9 digits count.
+            let digits = index.g_text.trim_start_matches('0');
+            match digits.len() {
+                0 => Ok(("0".to_owned(), element.clone())),
+                1..=9 => Ok((digits.to_owned(), element.clone())),
+                _ => fail(at, format!("{} is too large for .at()", index.g_text)),
+            }
+        }
+        ("at", _) => fail(
+            at,
+            ".at() takes a whole number written here; the first element is .at(0)".to_owned(),
+        ),
+        _ => fail(at, format!("{list} is a list; it has .at(0) and .size()")),
+    }
+}
+
+fn text_node(at: [usize; 2], text: &str) -> Node {
+    Text(neutral::g_TinyExpressionNeutralAST_2e_Text {
+        span: at,
+        node_id: 0,
+        g_text: format!("'{text}'"),
+    })
 }
 
 /// A name that is not `true` or `false`, alone or in parentheses.

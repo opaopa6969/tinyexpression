@@ -15,7 +15,11 @@ pub fn texts(path: &Path) -> Vec<(String, bool)> {
 /// The value of the `text` field (the corpora are written by Python's `json.dumps`).
 fn json_text(line: &str) -> String {
     let start = line.find("\"text\":").expect("a text field") + 7;
-    let mut chars = line[start..].trim_start().chars();
+    string(&mut line[start..].trim_start().chars())
+}
+
+/// Reads a JSON string, from its opening quote to its closing one.
+pub fn string(chars: &mut std::str::Chars) -> String {
     assert_eq!(chars.next(), Some('"'));
     let mut units: Vec<u16> = Vec::new();
     loop {
