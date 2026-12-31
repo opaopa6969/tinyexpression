@@ -5,7 +5,7 @@ use crate::generated::ast::Ast;
 use crate::generated::compat;
 use crate::generated::ubnfc::{self, ParseOptions, ParseResult};
 use crate::generated::ubnfc_type_neutral as neutral;
-use crate::type_neutral::{self, HiddenRule};
+use crate::type_neutral::{self, HiddenRule, TypeNote};
 use crate::{FrontendError, Span};
 
 #[cfg(test)]
@@ -56,15 +56,16 @@ impl P4Engine {
 pub(crate) fn parse_root(source: &str, engine: P4Engine) -> Result<Ast, FrontendError> {
     match engine {
         P4Engine::Ubnfc => parse_entry(None, source),
-        P4Engine::TypeNeutral => parse_neutral(source, None),
+        P4Engine::TypeNeutral => parse_neutral(source, &[]).map(|(ast, _)| ast),
     }
 }
 
-/// The type-neutral reading; `without` switches one hidden rule off, for comparisons only.
+/// The type-neutral reading, and the types it had to assume. `old` rules work as the typed grammar
+/// had them, for comparisons only.
 pub(crate) fn parse_neutral(
     source: &str,
-    without: Option<HiddenRule>,
-) -> Result<Ast, FrontendError> {
+    old: &[HiddenRule],
+) -> Result<(Ast, Vec<TypeNote>), FrontendError> {
     #[cfg(test)]
     RECOGNITIONS.with(|count| count.set(count.get() + 1));
     let result = neutral::parse_entry_with_options(
@@ -93,7 +94,7 @@ pub(crate) fn parse_neutral(
     let tree = result
         .ast
         .ok_or_else(|| FrontendError::Mapping("the parser produced no AST".to_owned()))?;
-    type_neutral::retype(&tree, without)
+    type_neutral::retype(&tree, old)
 }
 
 pub(crate) fn options() -> ParseOptions {

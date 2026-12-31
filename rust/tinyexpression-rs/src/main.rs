@@ -25,6 +25,7 @@ fn help() -> String {
 Commands (input is FILE, or stdin when FILE is `-` or omitted):
   parse   parse a formula and print its typed AST        {{\"ok\":true,\"ast\":...}}
   check   parse, map and type-check a formula            {{\"ok\":true}}
+                                                         (+ \"notes\" where a type was assumed)
   eval    evaluate a formula with the context-free evaluator
                                                          {{\"ok\":true,\"value\":...}}
   load    load a FormulaInfo document                    {{\"ok\":true,\"formulas\":[{{\"info\":...}}]}}

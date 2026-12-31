@@ -15,8 +15,8 @@ use crate::runtime::{
     Host, NoExternals, Options, Program, TraceRecorder, XorShiftRandom,
 };
 use crate::{
-    evaluate_with_engine, json_string, parse_with_engine, EvaluationError, FrontendError, P4Engine,
-    Value,
+    evaluate_with_engine, json_string, parse_with_engine, type_neutral::type_notes,
+    EvaluationError, FrontendError, P4Engine, Value,
 };
 
 /// Success.
@@ -126,12 +126,31 @@ pub fn check_json(source: &str) -> Response {
     check_json_with_engine(source, P4Engine::default())
 }
 
-/// `check --p4-engine NAME`.
+/// `check --p4-engine NAME`: `{"ok":true}`, with `"notes"` where the type-neutral reading had to
+/// assume a type the formula does not say (#291).
 pub fn check_json_with_engine(source: &str, engine: P4Engine) -> Response {
-    match parse_with_engine(source, engine) {
-        Ok(_) => Response::ok("{\"ok\":true}".to_owned()),
-        Err(error) => frontend_failure(error),
+    if let Err(error) = parse_with_engine(source, engine) {
+        return frontend_failure(error);
     }
+    let notes = match engine {
+        P4Engine::TypeNeutral => type_notes(source).unwrap_or_default(),
+        P4Engine::Ubnfc => Vec::new(),
+    };
+    if notes.is_empty() {
+        return Response::ok("{\"ok\":true}".to_owned());
+    }
+    let notes: Vec<_> = notes
+        .iter()
+        .map(|note| {
+            format!(
+                "{{\"span\":[{},{}],\"message\":{}}}",
+                note.span.start,
+                note.span.end,
+                json_string(&note.message)
+            )
+        })
+        .collect();
+    Response::ok(format!("{{\"ok\":true,\"notes\":[{}]}}", notes.join(",")))
 }
 
 /// `eval`: the context-free evaluator, `{"ok":true,"value":...}`.
