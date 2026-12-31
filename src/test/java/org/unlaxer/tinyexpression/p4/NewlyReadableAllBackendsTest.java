@@ -27,12 +27,11 @@ import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
  * {@code tests/default_engine.rs}).
  *
  * <ul>
- *   <li>{@code AST_EVALUATOR} and {@code P4_AST_EVALUATOR} read every one of them with the default
- *       engine and answer right; the previous default ({@code ubnfc}) rejects them.</li>
- *   <li>{@code DSL_JAVA_CODE} and {@code P4_DSL_JAVA_CODE} also read the formula with the
- *       {@code JAVA_CODE} grammar before they emit Java from the P4 tree, and their emitter reads
- *       an untyped variable in a comparison inside a boolean branch as a boolean. So they answer
- *       only part of the table; the rest fails, with either engine, as before (#300).</li>
+ *   <li>The four backends of the P4 grammar ({@code AST_EVALUATOR}, {@code P4_AST_EVALUATOR},
+ *       {@code DSL_JAVA_CODE} and {@code P4_DSL_JAVA_CODE}) read every one of them with the default
+ *       engine and answer right; the previous default ({@code ubnfc}) rejects them. Until #300 the
+ *       DSL backends also read the formula with the {@code JAVA_CODE} grammar and answered only
+ *       four.</li>
  *   <li>{@code JAVA_CODE} and {@code JAVA_CODE_LEGACY_ASTCREATOR} have a grammar of their own and
  *       do not depend on the engine.</li>
  * </ul>
@@ -43,17 +42,15 @@ import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
 public class NewlyReadableAllBackendsTest {
 
   /** The backends that read the table with the default engine and answer all of it. */
-  static final ExecutionBackend[] AST_BACKENDS = {
+  static final ExecutionBackend[] P4_BACKENDS = {
       ExecutionBackend.AST_EVALUATOR,
       ExecutionBackend.P4_AST_EVALUATOR,
+      ExecutionBackend.DSL_JAVA_CODE,
+      ExecutionBackend.P4_DSL_JAVA_CODE,
   };
 
-  /** The cases each backend answers with the default engine; it fails on the others. */
+  /** The cases each backend with a grammar of its own answers; it fails on the others. */
   static final Map<ExecutionBackend, Set<String>> ANSWERED = Map.of(
-      ExecutionBackend.DSL_JAVA_CODE,
-      Set.of("concat-same", "concat-other", "check-in", "check-out"),
-      ExecutionBackend.P4_DSL_JAVA_CODE,
-      Set.of("concat-same", "concat-other", "check-in", "check-out"),
       ExecutionBackend.JAVA_CODE,
       Set.of("concat-same", "concat-other", "range-in", "range-out", "range-not-vip", "check-in",
           "check-out"),
@@ -123,10 +120,10 @@ public class NewlyReadableAllBackendsTest {
   }
 
   @Test
-  public void theAstBackendsReadTheTableWithTheDefaultEngineAndAnswerRight() throws IOException {
+  public void theP4BackendsReadTheTableWithTheDefaultEngineAndAnswerRight() throws IOException {
     List<String> wrong = new ArrayList<>();
     for (Case c : cases()) {
-      for (ExecutionBackend backend : AST_BACKENDS) {
+      for (ExecutionBackend backend : P4_BACKENDS) {
         String actual = answer(backend, null, c);
         if (!actual.equals(c.expected())) {
           wrong.add(c.id() + " [" + backend + "] " + c.formula() + " -> " + actual);
@@ -140,7 +137,7 @@ public class NewlyReadableAllBackendsTest {
   public void thePreviousDefaultStillRejectsThem() throws IOException {
     List<String> read = new ArrayList<>();
     for (Case c : cases()) {
-      for (ExecutionBackend backend : AST_BACKENDS) {
+      for (ExecutionBackend backend : P4_BACKENDS) {
         String actual = answer(backend, P4ParserEngine.UBNFC, c);
         if (!actual.startsWith("failed: ")) {
           read.add(c.id() + " [" + backend + "] " + actual);
@@ -158,10 +155,8 @@ public class NewlyReadableAllBackendsTest {
         ExecutionBackend backend = entry.getKey();
         for (P4ParserEngine engine : new P4ParserEngine[] {null, P4ParserEngine.UBNFC}) {
           String actual = answer(backend, engine, c);
-          // Before #290 the DSL emitters could not emit any of them; the JAVA_CODE grammar does
-          // not depend on the engine.
-          boolean answered = entry.getValue().contains(c.id())
-              && (engine == null || !CalculatorCreatorRegistry.usesP4Parser(backend));
+          // The JAVA_CODE grammar does not depend on the engine.
+          boolean answered = entry.getValue().contains(c.id());
           boolean ok = answered ? actual.equals(c.expected()) : actual.startsWith("failed: ");
           if (!ok) {
             differences.add(c.id() + " [" + backend + ", " + (engine == null ? "default" : engine.id())

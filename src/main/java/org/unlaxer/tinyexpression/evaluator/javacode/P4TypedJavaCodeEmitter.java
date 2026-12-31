@@ -2,6 +2,7 @@ package org.unlaxer.tinyexpression.evaluator.javacode;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
@@ -23,6 +24,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   private final ExpressionType resultType;
   private final ExpressionType numberType;
+  /**
+   * What a variable without a type of its own is read as: the result type of the formula, or the
+   * number type inside the operands of a number comparison (#300).
+   */
+  private ExpressionType valueType;
   private final P4SourceText sourceText;
   private final java.util.Map<String, TinyExpressionP4AST> methods = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, TinyExpressionP4AST> declarations = new java.util.LinkedHashMap<>();
@@ -52,8 +58,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   /** The resolver must belong to the AST being emitted; slice indices retain their lexical meaning. */
   public P4TypedJavaCodeEmitter(SpecifiedExpressionTypes types, String sourceFormula,
       P4SourceText sourceText) {
-    this.resultType = types.resultType() != null ? types.resultType() : ExpressionTypes.object;
+    ExpressionType written = types.resultType() != null ? types.resultType() : ExpressionTypes.object;
+    // `_string` is the same type under another name, but its isString() is false (#300).
+    this.resultType = written.javaType() == String.class ? ExpressionTypes.string : written;
     this.numberType = resolveNumberType(types);
+    this.valueType = this.resultType;
     this.sourceText = java.util.Objects.requireNonNull(sourceText, "sourceText");
   }
 
@@ -86,38 +95,48 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return eval(node.expression());
   }
 
+  /**
+   * A name declared twice is rejected: the emitter keeps one declaration per name, so it cannot give
+   * the first one its effect. The {@code JAVA_CODE} grammar used to reject these for us (#300).
+   */
+  private static <T> void declareOnce(java.util.Map<String, T> declared, String kind, String name, T node) {
+    if (declared.putIfAbsent(name, node) != null) {
+      throw new UnsupportedOperationException("Duplicate " + kind + " declaration: " + name);
+    }
+  }
+
   @Override
   protected String evalNumberVariableDeclarationExpr(NumberVariableDeclarationExpr node) {
-    declarations.put(node.varName(), node);
+    declareOnce(declarations, "variable", node.varName(), node);
     declaredVariableTypes.put(node.varName(), numberType);
     return "";
   }
 
   @Override
   protected String evalStringVariableDeclarationExpr(StringVariableDeclarationExpr node) {
-    declarations.put(node.varName(), node);
+    declareOnce(declarations, "variable", node.varName(), node);
     declaredVariableTypes.put(node.varName(), ExpressionTypes.string);
     return "";
   }
 
   @Override
   protected String evalBooleanVariableDeclarationExpr(BooleanVariableDeclarationExpr node) {
-    declarations.put(node.varName(), node);
+    declareOnce(declarations, "variable", node.varName(), node);
     declaredVariableTypes.put(node.varName(), ExpressionTypes._boolean);
     return "";
   }
 
   @Override
   protected String evalObjectVariableDeclarationExpr(ObjectVariableDeclarationExpr node) {
-    declarations.put(node.varName(), node);
+    declareOnce(declarations, "variable", node.varName(), node);
     declaredVariableTypes.put(node.varName(), ExpressionTypes.object);
     return "";
   }
   @Override protected String evalArgumentsExpr(ArgumentsExpr n) { return n.values().stream().map(this::eval).collect(java.util.stream.Collectors.joining(", ")); }
-  @Override protected String evalNumberMethodDeclarationExpr(NumberMethodDeclarationExpr n) { methods.put(n.methodName(), n); return ""; }
-  @Override protected String evalStringMethodDeclarationExpr(StringMethodDeclarationExpr n) { methods.put(n.methodName(), n); return ""; }
-  @Override protected String evalBooleanMethodDeclarationExpr(BooleanMethodDeclarationExpr n) { methods.put(n.methodName(), n); return ""; }
-  @Override protected String evalObjectMethodDeclarationExpr(ObjectMethodDeclarationExpr n) { methods.put(n.methodName(), n); return ""; }
+  @Override protected String evalNumberMethodDeclarationExpr(NumberMethodDeclarationExpr n) { declareOnce(methods, "method", n.methodName(), n); return ""; }
+  @Override protected String evalStringMethodDeclarationExpr(StringMethodDeclarationExpr n) { declareOnce(methods, "method", n.methodName(), n); return ""; }
+  @Override protected String evalBooleanMethodDeclarationExpr(BooleanMethodDeclarationExpr n) { declareOnce(methods, "method", n.methodName(), n); return ""; }
+  @Override protected String evalObjectMethodDeclarationExpr(ObjectMethodDeclarationExpr n) { declareOnce(methods, "method", n.methodName(), n); return ""; }
   @Override protected String evalMethodParametersExpr(MethodParametersExpr n) { return ""; }
   @Override protected String evalMethodParameterExpr(MethodParameterExpr n) { return n.paramName(); }
   @Override protected String evalOnlyIfAbsentExpr(OnlyIfAbsentExpr n) { return "true"; }
@@ -133,7 +152,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
         return renderVariableAccess(name, explicit.isNumber() ? numberType : explicit);
       }
       ExpressionType declared = declaredVariableTypes.get(name);
-      return renderVariableAccess(name, declared != null ? declared : resultType);
+      return renderVariableAccess(name, declared != null ? declared : valueType);
     }
     return node.value() instanceof TinyExpressionP4AST ast ? eval(ast) : String.valueOf(node.value());
   }
@@ -231,6 +250,10 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return local;
     }
     ExpressionType explicitType = node.type().map(this::parseType).orElse(null);
+    if (explicitType != null && explicitType.isObject()) {
+      // `as object` holds whatever kind was passed (#300).
+      return "((Object)" + renderUntypedVariableValue(varName) + ")";
+    }
     if (explicitType != null) {
       ExpressionType resolvedExplicitType = explicitType == ExpressionTypes.number ? numberType : explicitType;
       ExpressionType declaredType = declaredVariableTypes.get(varName);
@@ -242,13 +265,13 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (declaredType != null) {
       return renderVariableAccess(varName, declaredType);
     }
-    if (resultType.isNumber()) {
+    if (valueType.isNumber()) {
       return renderVariableAccess(varName, numberType);
     }
-    if (resultType.isBoolean()) {
+    if (valueType.isBoolean()) {
       return "calculateContext.getBoolean(\"" + escapeJava(varName) + "\").orElse(false)";
     }
-    if (resultType.isString()) {
+    if (valueType.isString()) {
       return "calculateContext.getString(\"" + escapeJava(varName) + "\").orElse(\"\")";
     }
     return "calculateContext.getObject(\"" + escapeJava(varName) + "\", Object.class).orElse(null)";
@@ -389,6 +412,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       }
       return renderVariableAccess(name, ExpressionTypes.string);
     }
+    if (P4EqualityOperands.isComputed(P4EqualityOperands.withoutParentheses(value))) {
+      // The text of whatever the branches hold, not of what the result type reads (#300).
+      return "java.util.Objects.toString("
+          + renderOperandValue(P4EqualityOperands.withoutParentheses(value)) + ",\"\")";
+    }
     if (value instanceof TinyExpressionP4AST ast) {
       return eval(ast);
     }
@@ -485,8 +513,9 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalComparisonExpr(ComparisonExpr node) {
-    String left = evalBinaryExpr(node.left());
-    String right = evalBinaryExpr(node.right());
+    // Whatever the formula returns, both operands are numbers (#300).
+    String left = readingVariablesAs(numberType, () -> evalBinaryExpr(node.left()));
+    String right = readingVariablesAs(numberType, () -> evalBinaryExpr(node.right()));
     String op = node.op() == null ? "==" : node.op().strip();
     if (numberType.isBigDecimal() || numberType.isBigInteger()) {
       String compareExpr = "new java.math.BigDecimal(String.valueOf(" + left + ")).compareTo(new java.math.BigDecimal(String.valueOf(" + right + ")))";
@@ -501,6 +530,17 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       };
     }
     return "(" + left + op + right + ")";
+  }
+
+  /** Renders with {@link #valueType} set to {@code type}. */
+  private String readingVariablesAs(ExpressionType type, Supplier<String> render) {
+    ExpressionType previous = valueType;
+    valueType = type;
+    try {
+      return render.get();
+    } finally {
+      valueType = previous;
+    }
   }
 
   @Override
@@ -762,7 +802,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
         return renderVariableAccess(name, parameterType.isNumber() ? numberType : parameterType);
       }
     }
-    return eval(argument);
+    return readingVariablesAs(resultType, () -> eval(argument));
   }
 
   private static java.util.Optional<MethodParametersExpr> methodParameters(TinyExpressionP4AST method) {
@@ -821,7 +861,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       throw new UnsupportedOperationException("Generated AST external target is incomplete: " + name);
     }
     String args = arguments.map(ArgumentsExpr::values).orElseGet(List::of).stream()
-        .map(this::eval).collect(java.util.stream.Collectors.joining(","));
+        .map(argument -> readingVariablesAs(resultType, () -> eval(argument)))
+        .collect(java.util.stream.Collectors.joining(","));
     String separator = args.isEmpty() ? "" : ",";
     String escapedClass = escapeJava(className);
     return "((" + className + ")calculateContext.getObject(\"" + escapedClass
@@ -917,9 +958,9 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return castToNumberType("Math.exp((double)" + eval(node.arg()) + ")");
   }
 
-  /** Wraps a double-producing expression with a cast to the result number type (e.g., float). */
+  /** Wraps a double-producing expression with a cast to the number type read here (e.g., float). */
   private String castToNumberType(String expression) {
-    if (resultType != null && resultType.isFloat()) {
+    if (valueType.isFloat()) {
       return "((float) " + expression + ")";
     }
     return expression;
@@ -1345,7 +1386,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       int dot = className.lastIndexOf('.');
       alias = node.method().orElse(dot < 0 ? className : className.substring(dot + 1));
     }
-    imports.put(alias, new ImportTarget(className, node.method().orElse(null)));
+    declareOnce(imports, "import", alias, new ImportTarget(className, node.method().orElse(null)));
     return "";
   }
 
