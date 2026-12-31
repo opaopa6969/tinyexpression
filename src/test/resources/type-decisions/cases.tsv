@@ -35,3 +35,10 @@ unknown-numbers	$a + $b	float	c:boolean=true,a:number=1,b:number=2	3	=	=	=
 unknown-strings	$a + $b	float	c:boolean=true,a:string=x,b:string=y	failed	0	0	=
 unknown-missing	$a + $b	float	-	0	=	=	=
 unknown-digit-strings	$a + $b	float	a:string=1,b:string=2	3	0	0	=
+declared-digits	var $x as string set '1'; $x + $x	string	-	11	failed	failed	2.0
+typed-digits	$a as string + $b	string	a:string=1,b:string=2	12	=	=	3.0
+if-digits	if($c){'1'}else{'2'} + $a	string	c:boolean=true,a:string=2	12	=	=	3.0
+returned-digits	call s() + call s() string s(){'1'}	string	-	11	failed	=	2.0
+if-digits-times	if($c){'5'}else{'2'} * 2	float	c:boolean=true	10	failed	failed	=
+ternary-digits-unknown	($c ? '1' : '2') + $a	string	c:boolean=true,a:string=2	12	failed	failed	3.0
+ternary-text-equals-digits	if(($c ? '1' : '2') == $a){1}else{0}	float	c:boolean=true,a:string=1.0	0	failed	failed	1

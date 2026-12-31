@@ -6,6 +6,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- **計算の答えが変わる変更（#291、#284 の段 3）**: 型を書いていないところの型の決め方を直した。`AST_EVALUATOR` 系・
+  `DSL_JAVA_CODE` 系と Rust に効く。読めなくなる式はない。
+  - **枝と引数の中の `$a == $b` / `$a != $b` を、`if($a == $b){…}` と同じく値の種類で比べる**（#282 の決まり）。
+    これまでは数の比較だった。`if($c){$a == $b}else{false}` は次のように変わる。
+
+    | 渡した値 | 前 | いま |
+    |---|---|---|
+    | 文字列の `x` と `y` | 例外（`DSL_JAVA_CODE` 系は true） | false |
+    | 数の 1 と 2 | false（`DSL_JAVA_CODE` 系は true） | false |
+    | 数の 0 と、渡し忘れ | true | false |
+    | 数の 1 と文字列の `'1'` | true | false |
+    | 文字列の `'1'` と `'1.0'` | true | false |
+
+    数として比べたいときは、`$a as number == $b as number` と書いて数を渡す。`$a + 0 == $b + 0` なら、数の文字列も数に直して比べる。
+  - **書いてある型を、数より先に見る。** 変数の宣言・メソッドの引数と戻り値・`as` に文字列と書いてあれば、`+` は文字列をつなぐ。
+    `var $x as string set 'p'; $x + $x` は `pp`、`call s() + call s() string s(){'v'}` は `vv`。これまでは数の足し算とみなして
+    例外になっていた。何も書いていない `$a + $b` は、これまでどおり数の足し算。
+    **数として読める文字列は、答えの値が変わる**: 文字列の `'1'` と `'2'` を渡した `$a as string + $b` は、3 から `12` になる
+    （`JAVA_CODE` 系は前から `12`）。数として足したいときは、型を書かないか、`as number` と書いて数を渡す。`$a * 2` や `$a + 1`
+    のように相手が数の計算は変わらない。
+  - **`if` と三項は、枝の型の式になる。** `if($c){'x'}else{'y'} + $a` は文字列をつなぐ（これまでは例外。枝も
+    `$a` も数として読める文字列なら、足した数だった）。三項の結果が文字列なら、`==` も文字列として比べる。
+    `($c ? 'a' : 'b') + 'c'`・`toUpperCase(($c ? 'a' : 'b'))`・`if(($c ? true : false)){1}else{0}` は、新しく読める。
+  - **型を仮定した場所がわかる。** `tinyexpression check`（と C ABI・wasm の check）は、手掛かりがなく数とみなした場所を
+    `"notes"` で返す（`$a + $b` → `+ of unknown types adds numbers`）。なければ、これまでどおり `{"ok":true}`。Java は
+    `TypeNeutralReader.read(…)` の `notes()`、Rust は `type_neutral::type_notes`。
+  - テストで使っている 953 式では、木が変わるのは 15 式、答えが変わるのは 3 式で、どれも例外だったものが値になる。
+    でたらめな式を含めた一覧は `rust/tinyexpression-rs/tests/type-neutral/changed-291.jsonl`、決まりごとの理由は
+    [docs/type-neutral-reading.md](docs/type-neutral-reading.md)。
+  - **前の答えに戻す方法**: 前の入口を選ぶ（`p4Engine:ubnfc`、`-Dtinyexpression.p4.engine=ubnfc`、`--p4-engine ubnfc`）。
+  - Rust の `type_neutral::parse_without` は `parse_with_old_rules` に変わった（比べるための関数）。
 - **既定の入口を `type-neutral` にした（#290、#284 の段 2）**: P4 の文法を使う 4 方式（`AST_EVALUATOR`・`DSL_JAVA_CODE`・
   `P4_AST_EVALUATOR`・`P4_DSL_JAVA_CODE`）と Rust（ライブラリ・CLI・要求 JSON・FormulaInfo・C ABI・wasm）は、何も選ばなければ
   型を後から決める読み方で読む。
