@@ -9,9 +9,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.Test;
 import org.unlaxer.tinyexpression.p4.P4ParserEngine;
 import org.unlaxer.tinyexpression.p4.P4PreferredAstMapper;
@@ -23,10 +25,12 @@ import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Span;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
 
 /**
- * The type-neutral reading (issue #289) against the default parser: the same tree - nodes, fields,
- * values and code-point spans - for every formula the default accepts, and still a rejection for
- * what it rejects, except the formulas {@code corpus.jsonl} marks as newly readable. The Rust test
- * {@code tests/type_neutral.rs} reads the same files.
+ * The type-neutral reading (issue #289) against the typed parser ({@code ubnfc}). With the hidden
+ * rules as that parser had them: the same tree - nodes, fields, values and code-point spans - for
+ * every formula it accepts, and still a rejection for what it rejects, except the formulas
+ * {@code corpus.jsonl} marks as newly readable. The rules issue #291 changed change exactly the
+ * formulas listed in {@code changed-291.jsonl}. The Rust test {@code tests/type_neutral.rs} reads
+ * the same files and writes that list.
  *
  * <p>{@code -Dtinyexpression.type.neutral.corpus=<file.jsonl>} adds a larger corpus
  * ({@code experiments/type-neutral/run.sh}).
@@ -35,6 +39,8 @@ public class TypeNeutralReaderTest {
   private static final Path TESTS = Path.of("rust/tinyexpression-rs/tests");
   private static final Path GOLDEN = TESTS.resolve("java-diff/golden/formulas.jsonl");
   private static final Path CORPUS = TESTS.resolve("type-neutral/corpus.jsonl");
+
+  private static final Path CHANGED = TESTS.resolve("type-neutral/changed-291.jsonl");
 
   private record Formula(String text, boolean marked) {}
 
@@ -53,16 +59,22 @@ public class TypeNeutralReaderTest {
         new ParseOptions(true, false, false, true, Map.of()));
     return result.ok() && result.consumedCp() == text.codePointCount(0, text.length())
         ? Optional.of(new TypeNeutralReader.Reading(
-            (TinyExpressionP4AST.FormulaExpr) result.ast().orElseThrow(), result.nodeSpans()))
+            (TinyExpressionP4AST.FormulaExpr) result.ast().orElseThrow(), result.nodeSpans(),
+            List.of()))
         : Optional.empty();
   }
 
-  private static Optional<TypeNeutralReader.Reading> later(String text) {
+  /** The type-neutral reading with some rules as the typed parser had them. */
+  private static Optional<TypeNeutralReader.Reading> with(Set<HiddenRule> old, String text) {
     try {
-      return TypeNeutralReader.read(text);
+      return TypeNeutralReader.retype(TypeNeutralReader.recognize(text), old);
     } catch (TypeNeutralReader.TypeDecisionException wrongType) {
       return Optional.empty();
     }
+  }
+
+  private static Optional<TypeNeutralReader.Reading> oldRules(String text) {
+    return with(EnumSet.allOf(HiddenRule.class), text);
   }
 
   /** Every node with its span, in tree order. */
@@ -106,14 +118,17 @@ public class TypeNeutralReaderTest {
     assertEquals(953, golden.size());
     for (Formula formula : golden) {
       assertEquals(formula.text(), show(today(formula.text()).orElseThrow(), true),
-          show(later(formula.text()).orElseThrow(), true));
+          show(oldRules(formula.text()).orElseThrow(), true));
     }
   }
 
   /** The same through the public facade: candidate selection and root-hint projection included. */
   @Test
   public void theFacadeSelectsTheSameRootForEveryResultType() throws Exception {
+    Set<String> changed = new HashSet<>();
+    formulas(CHANGED).forEach(formula -> changed.add(formula.text()));
     for (Formula formula : formulas(GOLDEN)) {
+      if (changed.contains(formula.text())) continue;
       for (var type : List.of(ExpressionTypes._float, ExpressionTypes.string,
           ExpressionTypes._boolean, ExpressionTypes.object)) {
         assertEquals(type + " " + formula.text(), facade(P4ParserEngine.UBNFC, formula.text(), type),
@@ -145,7 +160,7 @@ public class TypeNeutralReaderTest {
     List<String> problems = new ArrayList<>();
     for (Formula formula : formulas) {
       var expected = today(formula.text());
-      var actual = later(formula.text());
+      var actual = oldRules(formula.text());
       if (expected.isPresent()) {
         same++;
         if (actual.isEmpty()) {
@@ -167,34 +182,36 @@ public class TypeNeutralReaderTest {
         + String.join("\n", problems.subList(0, Math.min(20, problems.size()))), problems.isEmpty());
   }
 
-  /** Every named rule decides some trees; the counts are those of the Rust test and issue #284. */
+  /** Issue #291: every formula whose tree changed, how, and through which rules. */
   @Test
-  public void eachHiddenRuleDecidesSomeTrees() throws Exception {
-    // These are the trees before the root-hint projection, which UbnfcP4Parse runs after the
-    // reader: ROOT_HINT changes none of them, and NUMBER_FIRST also counts the formulas whose
-    // projected tree issue #284 found unchanged (386 there).
-    Map<HiddenRule, Integer> expected = Map.of(
-        HiddenRule.NUMBER_FIRST, 421,
-        HiddenRule.IF_IS_ANY, 15,
-        HiddenRule.TERNARY_IS_NUMBER, 8,
-        HiddenRule.CONDITION_EQUALITY_IS_BOOLEAN, 7,
-        HiddenRule.BARE_COMPARISON, 5,
-        HiddenRule.ROOT_HINT, 0);
-    List<Formula> golden = formulas(GOLDEN);
-    for (HiddenRule rule : HiddenRule.values()) {
-      int changed = 0;
-      for (Formula formula : golden) {
-        String without;
-        try {
-          without = show(TypeNeutralReader.retype(TypeNeutralReader.recognize(formula.text()),
-              EnumSet.complementOf(EnumSet.of(rule))).orElseThrow(), false);
-        } catch (TypeNeutralReader.TypeDecisionException wrongType) {
-          without = "";
+  public void theRulesOf291ChangeExactlyTheListedFormulas() throws Exception {
+    List<String> actual = new ArrayList<>();
+    for (Path file : List.of(GOLDEN, CORPUS)) {
+      for (Formula formula : formulas(file)) {
+        var now = with(Set.of(), formula.text());
+        String kind = change(oldRules(formula.text()), now);
+        if (kind == null) continue;
+        List<String> rules = new ArrayList<>();
+        for (HiddenRule rule : HiddenRule.values()) {
+          if (change(with(EnumSet.of(rule), formula.text()), now) != null) rules.add(rule.id());
         }
-        if (!without.equals(show(today(formula.text()).orElseThrow(), false))) changed++;
+        actual.add(kind + " " + rules + " " + formula.text());
       }
-      assertEquals(rule.id(), (int) expected.get(rule), changed);
     }
+    List<String> expected = new ArrayList<>();
+    for (String line : Files.readString(CHANGED).split("\n")) {
+      Map<String, Object> row = Json.object(Json.read(line));
+      expected.add(row.get("change") + " " + row.get("rules") + " " + row.get("text"));
+    }
+    assertEquals(String.join("\n", expected), String.join("\n", actual));
+  }
+
+  private static String change(Optional<TypeNeutralReader.Reading> before,
+      Optional<TypeNeutralReader.Reading> after) {
+    if (before.isEmpty() || after.isEmpty()) {
+      return before.isPresent() ? "rejected" : after.isPresent() ? "readable" : null;
+    }
+    return show(before.get(), true).equals(show(after.get(), true)) ? null : "tree";
   }
 
   /**

@@ -10,11 +10,13 @@
 //! Two steps, neither of which backtracks:
 //! 1. `expression_types` and friends compute which of number / string / boolean an expression can
 //!    be, from its literals, operators and functions;
-//! 2. the builders pick one of them - the type the position asks for, else a named
-//!    [`HiddenRule`] - and build the tree once.
+//! 2. the builders pick one of them - the type the position asks for, else the type the formula
+//!    gives away (`hint`: a declaration, a parameter, a method's return type, `as`, the branches) -
+//!    and build the tree once. What nothing gives away is read as a number, and reported ([`TypeNote`]).
 //!
-//! The rules the old order of alternatives implied are named in [`HiddenRule`]. They are kept
-//! as they are here; issue #291 changes them one at a time.
+//! The rules the old order of alternatives implied are named in [`HiddenRule`]. Issue #291 decided
+//! for each whether it stays (`docs/type-neutral-reading.md`); [`parse_with_old_rules`] still reads
+//! the old way, to compare.
 //!
 //! The Java twin is `org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader`.
 
@@ -38,21 +40,28 @@ use neutral::Ast::{
     g_TinyExpressionNeutralAST_2e_Text as Text, g_TinyExpressionNeutralAST_2e_Variable as Variable,
 };
 
-/// A decision the default entry makes only through the order in which it tries alternatives.
+/// A decision the typed grammar (`ubnfc`) makes only through the order in which it tries
+/// alternatives, and what issue #291 made of it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HiddenRule {
-    /// An expression that can be any type (a variable, a method call, an `if`) is a number.
+    /// Old: an expression that can be any type (a variable, a method call) is a number.
+    /// Now: the type written for it decides what `+`, `==`, `match` and a declaration do with it;
+    /// only without one is it read as a number. Alone it is passed on as the value it has.
     NumberFirst,
-    /// An `if` can stand where any type is expected, whatever its branches are.
+    /// An `if` can stand where any type is expected; that stays, because `'x' + if(…){1}else{2}`
+    /// answers. Now its branches decide where the position leaves the choice.
     IfIsAny,
-    /// A parenthesized ternary is a number expression, whatever its branches are.
+    /// Old: a parenthesized ternary is a number expression only. Now also what its branches are,
+    /// and that where the position leaves the choice.
     TernaryIsNumber,
-    /// `==` between two operands of unknown type compares booleans inside a condition.
+    /// Kept: `==` between two operands of unknown type is a `BooleanEqualityExpr`, which compares
+    /// the kinds of the values (#282).
     ConditionEqualityIsBoolean,
-    /// A branch or argument that is a single comparison omits the boolean wrapper (shape only).
+    /// The shape is kept: a branch or argument that is a single comparison omits the boolean
+    /// wrapper. Old: `==` between unknown operands compares numbers there. Now: as in a condition.
     BareComparison,
-    /// A formula that is only a variable with a written type is projected to that type. The
-    /// projection itself is shared with the default entry (`select_explicit_result_family`).
+    /// Kept: a formula that is only a variable with a written type is projected to that type. The
+    /// projection itself is shared with the typed entry (`select_explicit_result_family`).
     RootHint,
 }
 
@@ -79,15 +88,26 @@ impl HiddenRule {
     }
 }
 
-/// [`crate::parse`] through this entry with one rule switched off, to measure which formulas
-/// depend on it. The evaluators only support trees built with every rule.
-pub fn parse_without(source: &str, rule: HiddenRule) -> Result<Ast, FrontendError> {
-    let ast = crate::frontend::parse_neutral(source, Some(rule))?;
-    if rule == HiddenRule::RootHint {
-        Ok(ast)
-    } else {
-        crate::select_explicit_result_family(source, ast)
-    }
+/// [`crate::parse`] through this entry with some rules as the typed grammar had them. With all of
+/// them the tree is the one `ubnfc` returns. For comparisons only.
+pub fn parse_with_old_rules(source: &str, old: &[HiddenRule]) -> Result<Ast, FrontendError> {
+    let (ast, _) = crate::frontend::parse_neutral(source, old)?;
+    crate::select_explicit_result_family(source, ast)
+}
+
+/// A place where the type was assumed rather than known, and the answer depends on it (#291):
+/// nothing in the formula says what the expression is, so it is read as a number; or an `if` gives
+/// one type where another is expected. Writing a type (`$a as string`, `var $a as string;`)
+/// settles the first.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TypeNote {
+    pub span: Span,
+    pub message: String,
+}
+
+/// The assumptions made about the types of `source`, in source order; empty when none was needed.
+pub fn type_notes(source: &str) -> Result<Vec<TypeNote>, FrontendError> {
+    crate::frontend::parse_neutral(source, &[]).map(|(_, notes)| notes)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -143,6 +163,17 @@ impl Types {
 
     fn and(self, other: Self) -> Self {
         Self(self.0 & other.0)
+    }
+
+    fn or(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// The type, when there is only one.
+    fn single(self) -> Option<Type> {
+        [Type::Number, Type::String, Type::Boolean]
+            .into_iter()
+            .find(|of| Self::only(*of) == self)
     }
 
     fn describe(self) -> String {
@@ -381,25 +412,45 @@ fn member_type(name: &str) -> Option<Type> {
 }
 
 /// Decides the types of a type-neutral tree and builds the typed one (without the root-hint
-/// projection, exactly like the default grammar's root rule).
-pub(crate) fn retype(tree: &Node, without: Option<HiddenRule>) -> Built<Ast> {
-    Retyper {
-        without,
+/// projection, exactly like the typed grammar's root rule).
+pub(crate) fn retype(tree: &Node, old: &[HiddenRule]) -> Built<(Ast, Vec<TypeNote>)> {
+    let retyper = Retyper {
+        old,
         seen: RefCell::default(),
-    }
-    .formula(tree)
+        hints: RefCell::default(),
+        variables: RefCell::default(),
+        methods: formula_(tree)
+            .g_methods
+            .iter()
+            .map(method_)
+            .map(|method| (method.g_name.as_str(), Type::named(&method.g_type)))
+            .collect(),
+        notes: RefCell::default(),
+    };
+    let ast = retyper.formula(tree)?;
+    let mut notes = retyper.notes.into_inner();
+    notes.sort_by_key(|one| (one.span.start, one.span.end));
+    notes.dedup();
+    Ok((ast, notes))
 }
 
-struct Retyper {
-    without: Option<HiddenRule>,
-    /// Types of the expressions inside parentheses and match cases: they are asked for again
-    /// at every enclosing level.
+struct Retyper<'a> {
+    /// The rules that work as the typed grammar had them.
+    old: &'a [HiddenRule],
+    /// Types of the expressions inside parentheses, branches and match cases: they are asked for
+    /// again at every enclosing level.
     seen: RefCell<HashMap<*const Node, Types>>,
+    hints: RefCell<HashMap<*const Node, Option<Type>>>,
+    /// The type written for each variable in scope, or the one of its declared value.
+    variables: RefCell<HashMap<String, Option<Type>>>,
+    methods: HashMap<&'a str, Type>,
+    notes: RefCell<Vec<TypeNote>>,
 }
 
-impl Retyper {
-    fn applies(&self, rule: HiddenRule) -> bool {
-        self.without != Some(rule)
+impl Retyper<'_> {
+    /// Whether a rule works as the typed grammar had it.
+    fn old(&self, rule: HiddenRule) -> bool {
+        self.old.contains(&rule)
     }
 
     // ── Step 1: which types can this be? ────────────────────────────────────────────────
@@ -471,17 +522,17 @@ impl Retyper {
             Numeral(_) => Types::only(Type::Number),
             Text(_) | Cast(_) => Types::only(Type::String),
             Variable(_) | Call(_) => Types::ANY,
-            If(_) if self.applies(HiddenRule::IfIsAny) => Types::ANY,
-            If(node) => self
-                .expression_types(&node.g_thenExpr)
-                .and(self.expression_types(&node.g_elseExpr)),
+            If(_) => Types::ANY,
             Paren(node) => match (&node.g_thenExpr, &node.g_elseExpr) {
-                (Some(_), Some(_)) if self.applies(HiddenRule::TernaryIsNumber) => {
-                    Types::only(Type::Number)
+                (Some(then), Some(other)) => {
+                    // A number, as the typed grammar had it, or what its branches are.
+                    let branches = if self.old(HiddenRule::TernaryIsNumber) {
+                        None
+                    } else {
+                        self.join(then, other)
+                    };
+                    Types::only(Type::Number).or(branches.map_or(Types::NONE, Types::only))
                 }
-                (Some(then), Some(other)) => self
-                    .expression_types(then)
-                    .and(self.expression_types(other)),
                 _ => self.expression_types(&node.g_value),
             },
             Match(node) => node
@@ -499,6 +550,147 @@ impl Retyper {
             }
             _ => Types::NONE,
         }
+    }
+
+    // ── What the formula gives away about an expression that can be several types ───────
+
+    /// The type written for the parts of an expression. It only chooses among the possible types
+    /// and rejects nothing: `$x * 2` stays readable when `$x` is declared a string.
+    fn hint(&self, expression: &Node) -> Option<Type> {
+        if self.old(HiddenRule::NumberFirst) {
+            return None;
+        }
+        let key: *const Node = expression;
+        if let Some(hint) = self.hints.borrow().get(&key) {
+            return *hint;
+        }
+        let hint = match lone_comparison(expression) {
+            Some(comparison) if comparison.rest.is_empty() => self.side_hint(comparison.first),
+            _ => Some(Type::Boolean),
+        };
+        self.hints.borrow_mut().insert(key, hint);
+        hint
+    }
+
+    fn side_hint(&self, side: &Items) -> Option<Type> {
+        if self.old(HiddenRule::NumberFirst) {
+            return None;
+        }
+        if let Some(only) = self.side_types(side).single() {
+            return Some(only);
+        }
+        let sum = Parts::of(side, ADD);
+        let first = self.term_hint(sum.first);
+        if sum.rest.is_empty() {
+            return first;
+        }
+        // One string makes `+` a concatenation, as in `'a' + $b`.
+        sum.rest
+            .iter()
+            .map(|(_, term)| self.term_hint(term))
+            .fold(first, |known, next| match (known, next) {
+                (Some(Type::String), _) | (_, Some(Type::String)) => Some(Type::String),
+                (known, next) => known.or(next),
+            })
+            .filter(|of| *of != Type::Boolean)
+    }
+
+    fn term_hint(&self, term: &Items) -> Option<Type> {
+        // A product and a postfix have one type, which `side_hint` has asked for.
+        let operand = lone_operand(term)?;
+        match operand {
+            Variable(variable) => match variable.g_type.as_deref() {
+                Some(written) => value_type(Type::named(&type_ref_(written).g_name)),
+                None => self
+                    .variables
+                    .borrow()
+                    .get(&variable.g_name)
+                    .copied()
+                    .flatten(),
+            },
+            Call(call) => self
+                .methods
+                .get(call.g_name.as_str())
+                .copied()
+                .and_then(value_type),
+            If(_) if self.old(HiddenRule::IfIsAny) => None,
+            If(node) => self.join(&node.g_thenExpr, &node.g_elseExpr),
+            Paren(node) => match (&node.g_thenExpr, &node.g_elseExpr) {
+                (Some(then), Some(other)) => self.join(then, other),
+                _ => self.hint(&node.g_value),
+            },
+            Match(node) => join(
+                node.g_cases
+                    .iter()
+                    .map(|case| &case_(case).g_value)
+                    .chain([&default_(&node.g_defaultCase).g_value])
+                    .map(|value| self.hint(value)),
+            ),
+            base => self.operand_types(base).single(),
+        }
+    }
+
+    fn join(&self, then: &Node, other: &Node) -> Option<Type> {
+        join([self.hint(then), self.hint(other)].into_iter())
+    }
+
+    /// The type of an expression whose position accepts any: the written one, else the first
+    /// possible one of `order`.
+    fn decide(&self, expression: &Node, order: [Type; 3]) -> Option<Type> {
+        let types = self.expression_types(expression);
+        let known = if passes_value_on(expression) {
+            self.certain(expression)
+        } else {
+            self.hint(expression)
+        };
+        if let Some(of) = known.filter(|of| types.has(*of)) {
+            return Some(of);
+        }
+        if types.has(Type::Number) && types.has(Type::String) {
+            self.report(expression);
+        }
+        order.into_iter().find(|of| types.has(*of))
+    }
+
+    /// The type every value of the expression has. A variable has none, even with a type written
+    /// for it: it may hold a value of another kind, and that is the answer (#282).
+    fn certain(&self, expression: &Node) -> Option<Type> {
+        if self.old(HiddenRule::NumberFirst) {
+            return None;
+        }
+        let both = |then, other| {
+            self.certain(then)
+                .filter(|of| self.certain(other) == Some(*of))
+        };
+        match bare(expression) {
+            Some(Variable(_)) => None,
+            Some(If(_)) if self.old(HiddenRule::IfIsAny) => None,
+            Some(If(node)) => both(&node.g_thenExpr, &node.g_elseExpr),
+            Some(Paren(node)) => match (&node.g_thenExpr, &node.g_elseExpr) {
+                (Some(then), Some(other)) => both(then, other),
+                _ => self.certain(&node.g_value),
+            },
+            _ => self.hint(expression),
+        }
+    }
+
+    /// Records that nothing says whether `expression` is a number, where that changes the answer.
+    /// A variable, a call or an `if` alone is passed on as the value it has, so it does not.
+    fn report(&self, expression: &Node) {
+        let at = span_of(items(expression));
+        match bare(expression) {
+            None => self.note(at, "+ of unknown types adds numbers"),
+            Some(Match(_)) => self.note(at, "this match of unknown types gives a number"),
+            Some(Paren(paren)) if paren.g_thenExpr.is_none() => self.report(&paren.g_value),
+            _ => {}
+        }
+    }
+
+    fn note(&self, at: Span, message: impl Into<String>) {
+        self.notes.borrow_mut().push(TypeNote {
+            span: at,
+            message: message.into(),
+        });
     }
 
     // ── Step 2: build the tree, once ────────────────────────────────────────────────────
@@ -705,16 +897,9 @@ impl Retyper {
     fn boolean_factor(&self, factor: &Items) -> Built<Ast> {
         let comparison = Parts::of(factor, COMPARE);
         if !comparison.rest.is_empty() {
-            const CONDITION: [Type; 3] = [Type::Boolean, Type::Number, Type::String];
-            const NUMBER_FIRST: [Type; 3] = [Type::Number, Type::String, Type::Boolean];
-            let order = if self.applies(HiddenRule::ConditionEqualityIsBoolean) {
-                &CONDITION
-            } else {
-                &NUMBER_FIRST
-            };
             return Ok(Ast::BooleanFactorExpr {
                 span: span_of(factor),
-                value: node(self.compare(&comparison, order)?),
+                value: node(self.compare(&comparison, &BY_VALUE)?),
             });
         }
         let at = lone_operand(factor).map_or(span_of(factor), operand_span);
@@ -732,6 +917,12 @@ impl Retyper {
         let both = self
             .side_types(comparison.first)
             .and(self.side_types(right));
+        if is_equality(op) && !both.has(Type::Boolean) {
+            let hint = join([self.side_hint(comparison.first), self.side_hint(right)].into_iter());
+            if let Some(written) = hint.filter(|of| both.has(*of)) {
+                return Some(written);
+            }
+        }
         order
             .iter()
             .copied()
@@ -767,12 +958,22 @@ impl Retyper {
                 op,
                 right: Box::new(self.side(right, Type::String)?),
             }),
-            Some(_) => Ok(Ast::ComparisonExpr {
-                span: at,
-                left: Box::new(self.side(left, Type::Number)?),
-                op,
-                right: Box::new(self.side(right, Type::Number)?),
-            }),
+            Some(_) => {
+                if equality
+                    && self.side_types(left).has(Type::String)
+                    && self.side_types(right).has(Type::String)
+                    && self.side_hint(left).is_none()
+                    && self.side_hint(right).is_none()
+                {
+                    self.note(at, "this comparison of unknown types compares numbers");
+                }
+                Ok(Ast::ComparisonExpr {
+                    span: at,
+                    left: Box::new(self.side(left, Type::Number)?),
+                    op,
+                    right: Box::new(self.side(right, Type::Number)?),
+                })
+            }
             None => {
                 let (l, r) = (self.side_types(left), self.side_types(right));
                 if l == Types::NONE {
@@ -854,11 +1055,7 @@ impl Retyper {
     }
 
     fn object(&self, expression: &Node) -> Built<Ast> {
-        let types = self.expression_types(expression);
-        let value = match [Type::Number, Type::String, Type::Boolean]
-            .into_iter()
-            .find(|of| types.has(*of))
-        {
+        let value = match self.decide(expression, [Type::Number, Type::String, Type::Boolean]) {
             Some(of) => self.typed(expression, of)?,
             None => match object_external(expression) {
                 Some(base) => self.primary(base, Type::Object)?,
@@ -893,12 +1090,24 @@ impl Retyper {
                 name: call.g_name.clone(),
                 args: self.call_arguments(&call.g_args)?,
             }),
-            If(node) if self.primary_types(base).has(wanted) => Ok(Ast::IfExpr {
-                span: at,
-                condition: Box::new(self.boolean(&node.g_condition)?),
-                thenExpr: Box::new(self.branch(&node.g_thenExpr)?),
-                elseExpr: Box::new(self.branch(&node.g_elseExpr)?),
-            }),
+            If(node) => {
+                if let Some(found) = self.hint(base).filter(|found| *found != wanted) {
+                    self.note(
+                        at,
+                        format!(
+                            "this if gives a {}, read as a {}",
+                            found.word(),
+                            wanted.word()
+                        ),
+                    );
+                }
+                Ok(Ast::IfExpr {
+                    span: at,
+                    condition: Box::new(self.boolean(&node.g_condition)?),
+                    thenExpr: Box::new(self.branch(&node.g_thenExpr)?),
+                    elseExpr: Box::new(self.branch(&node.g_elseExpr)?),
+                })
+            }
             Paren(paren) => match (&paren.g_thenExpr, &paren.g_elseExpr) {
                 (Some(then), Some(other)) if self.primary_types(base).has(wanted) => {
                     self.ternary(at, &paren.g_value, then, other)
@@ -1242,22 +1451,22 @@ impl Retyper {
 
     /// The type of an expression whose position accepts any.
     fn open(&self, expression: &Node) -> Option<Type> {
-        let order = if self.applies(HiddenRule::NumberFirst) {
-            [Type::Number, Type::Boolean, Type::String]
-        } else {
-            [Type::String, Type::Boolean, Type::Number]
-        };
-        let types = self.expression_types(expression);
-        order
-            .into_iter()
-            .find(|of| types.has(*of))
+        self.decide(expression, [Type::Number, Type::Boolean, Type::String])
             .or_else(|| object_external(expression).map(|_| Type::Object))
     }
 
-    fn bare_comparison(&self, expression: &Node, order: &[Type]) -> Built<Option<Ast>> {
+    /// A single comparison without the boolean wrapper, when it compares as one of `shapes`.
+    fn bare_comparison(&self, expression: &Node, shapes: &[Type]) -> Built<Option<Ast>> {
+        let order = if self.old(HiddenRule::BareComparison) {
+            shapes
+        } else {
+            &BY_VALUE
+        };
         lone_comparison(expression)
-            .filter(|_| self.applies(HiddenRule::BareComparison))
-            .filter(|comparison| self.compared_as(comparison, order).is_some())
+            .filter(|comparison| {
+                self.compared_as(comparison, order)
+                    .is_some_and(|of| shapes.contains(&of))
+            })
             .map(|comparison| self.compare(&comparison, order))
             .transpose()
     }
@@ -1284,6 +1493,7 @@ impl Retyper {
             Ternary(node) => {
                 self.ternary(at, &node.g_condition, &node.g_thenExpr, &node.g_elseExpr)?
             }
+            // `==` between unknown types is wrapped here, like every boolean expression.
             _ => match self.bare_comparison(argument, &[Type::Number, Type::String])? {
                 Some(comparison) => comparison,
                 None => self.expression(argument)?,
@@ -1307,8 +1517,8 @@ impl Retyper {
     }
 
     fn branch(&self, expression: &Node) -> Built<Ast> {
-        let order = [Type::Number, Type::String, Type::Boolean];
-        let value = match self.bare_comparison(expression, &order)? {
+        let shapes = [Type::Number, Type::String, Type::Boolean];
+        let value = match self.bare_comparison(expression, &shapes)? {
             Some(comparison) => comparison,
             None => match self.open(expression) {
                 Some(of) => self.typed(expression, of)?,
@@ -1343,10 +1553,16 @@ impl Retyper {
             (Some(written), _) => Type::named(&type_ref_(written).g_name),
             (None, None) => Type::Number,
             (None, Some(value)) => {
+                if self.expression_types(value) == Types::ANY && self.hint(value).is_none() {
+                    self.note(
+                        span(source.span),
+                        "a variable declared without a type is a number",
+                    );
+                }
                 let types = self.expression_types(value);
-                [Type::Number, Type::String, Type::Boolean]
-                    .into_iter()
-                    .find(|of| types.has(*of))
+                self.hint(value)
+                    .filter(|of| types.has(*of))
+                    .or_else(|| self.decide(value, [Type::Number, Type::String, Type::Boolean]))
                     .unwrap_or(Type::Object)
             }
         };
@@ -1363,6 +1579,9 @@ impl Retyper {
             .map(|value| self.typed(value, of).map(Box::new))
             .transpose()?;
         let desc = source.g_description.as_deref().map(text_of);
+        self.variables
+            .borrow_mut()
+            .insert(name.clone(), value_type(of));
         macro_rules! build {
             ($kind:ident) => {
                 Ast::$kind {
@@ -1405,7 +1624,22 @@ impl Retyper {
                     .collect(),
             })
         });
-        let body = Box::new(self.typed(&source.g_expression, of)?);
+        // A parameter hides a variable of the same name; without a type it hides that one's too.
+        let outer = self.variables.borrow().clone();
+        for parameter in source
+            .g_parameters
+            .iter()
+            .flat_map(|all| &method_parameters_(all).g_values)
+            .map(method_parameter_)
+        {
+            let written = parameter.g_type.as_deref().map(Type::named);
+            self.variables
+                .borrow_mut()
+                .insert(parameter.g_name.clone(), written.and_then(value_type));
+        }
+        let body = self.typed(&source.g_expression, of).map(Box::new);
+        self.variables.replace(outer);
+        let body = body?;
         macro_rules! build {
             ($kind:ident) => {
                 Ast::$kind {
@@ -1421,6 +1655,18 @@ impl Retyper {
             Type::String => build!(StringMethodDeclarationExpr),
             Type::Boolean => build!(BooleanMethodDeclarationExpr),
             Type::Object => build!(ObjectMethodDeclarationExpr),
+        })
+    }
+
+    /// The whole formula. A `match` with a type written in a case is left to the projection of
+    /// [`HiddenRule::RootHint`], which knows the result type asked for and rejects another one.
+    fn root(&self, expression: &Node) -> Built<Ast> {
+        if !(self.expression_types(expression).has(Type::Number) && typed_match(expression)) {
+            return self.expression(expression);
+        }
+        Ok(Ast::ExpressionExpr {
+            span: span_of(items(expression)),
+            value: Box::new(self.typed(expression, Type::Number)?),
         })
     }
 
@@ -1441,7 +1687,7 @@ impl Retyper {
             span: span(source.span),
             imports: source.g_imports.iter().map(import).collect(),
             declarations,
-            expression: Box::new(self.expression(&source.g_expression)?),
+            expression: Box::new(self.root(&source.g_expression)?),
             methods: source
                 .g_methods
                 .iter()
@@ -1460,6 +1706,54 @@ impl Retyper {
                 .collect(),
         })
     }
+}
+
+/// A comparison asks the values first; literals and operators leave one type anyway.
+const BY_VALUE: [Type; 3] = [Type::Boolean, Type::Number, Type::String];
+
+/// A variable, a method call, an `if` or a ternary alone is the value it has; no operator reads it
+/// as a type.
+fn passes_value_on(expression: &Node) -> bool {
+    match bare(expression) {
+        Some(Variable(_) | Call(_) | If(_)) => true,
+        Some(Paren(paren)) => paren.g_thenExpr.is_some() || passes_value_on(&paren.g_value),
+        _ => false,
+    }
+}
+
+/// A `match` alone with a case that is a variable with a type written at it.
+fn typed_match(expression: &Node) -> bool {
+    match bare(expression) {
+        Some(Match(node)) => node
+            .g_cases
+            .iter()
+            .map(|case| &case_(case).g_value)
+            .chain([&default_(&node.g_defaultCase).g_value])
+            .any(typed_variable),
+        Some(Paren(paren)) => paren.g_thenExpr.is_none() && typed_match(&paren.g_value),
+        _ => false,
+    }
+}
+
+fn typed_variable(value: &Node) -> bool {
+    match bare(value) {
+        Some(Variable(one)) => one.g_type.is_some(),
+        Some(Paren(paren)) => paren.g_thenExpr.is_none() && typed_variable(&paren.g_value),
+        _ => false,
+    }
+}
+
+/// `object` says nothing about the value it holds.
+fn value_type(written: Type) -> Option<Type> {
+    (written != Type::Object).then_some(written)
+}
+
+/// The one type of several parts; `None` when they differ or nothing is known. Unknown parts
+/// follow the known ones.
+fn join(parts: impl Iterator<Item = Option<Type>>) -> Option<Type> {
+    let mut known = parts.flatten();
+    let first = known.next()?;
+    known.all(|next| next == first).then_some(first)
 }
 
 fn node(ast: Ast) -> AstValue {

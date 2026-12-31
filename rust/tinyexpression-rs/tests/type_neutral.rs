@@ -1,7 +1,12 @@
 //! The type-neutral reading (issue #289, the default since #290) against the typed one (`ubnfc`,
-//! the default before): the same tree - nodes, fields, values and positions - for every formula
-//! the typed reading accepts, and still a rejection for what it rejects, except the formulas
-//! `corpus.jsonl` marks as newly readable.
+//! the default before).
+//!
+//! - With the hidden rules as the typed grammar had them ([`parse_with_old_rules`]) it gives the
+//!   same tree - nodes, fields, values and positions - for every formula the typed reading accepts,
+//!   and still rejects what that rejects, except the formulas `corpus.jsonl` marks as newly
+//!   readable.
+//! - The rules issue #291 changed change exactly the formulas listed in `changed-291.jsonl`.
+//!   `TYPE_NEUTRAL_WRITE=1` rewrites the list.
 //!
 //! `TYPE_NEUTRAL_CORPUS=<file.jsonl>` adds a larger corpus (`experiments/type-neutral/run.sh`).
 
@@ -15,7 +20,7 @@ use tinyexpression_rs::formula_info::{self, LoaderOptions};
 use tinyexpression_rs::runtime::{
     Context, ContextClock, Host, NoExternals, Options, Program, ResultType, XorShiftRandom,
 };
-use tinyexpression_rs::type_neutral::{parse_without, HiddenRule};
+use tinyexpression_rs::type_neutral::{parse_with_old_rules, type_notes, HiddenRule};
 use tinyexpression_rs::{api, parse_with_engine, Ast, FrontendError, P4Engine, Value};
 
 /// The typed reading, the default before #290.
@@ -25,6 +30,11 @@ fn today(source: &str) -> Result<Ast, FrontendError> {
 
 fn neutral(source: &str) -> Option<Ast> {
     parse_with_engine(source, P4Engine::TypeNeutral).ok()
+}
+
+/// The type-neutral reading before issue #291.
+fn old_rules(source: &str) -> Option<Ast> {
+    parse_with_old_rules(source, &HiddenRule::ALL).ok()
 }
 
 fn file(relative: &str) -> std::path::PathBuf {
@@ -40,11 +50,11 @@ fn every_formula_of_the_java_golden_reads_as_the_same_tree() {
     let mut typed_errors = 0;
     for (source, _) in &formulas {
         match today(source) {
-            Ok(expected) => assert_eq!(difference(source, neutral(source), &expected), None),
+            Ok(expected) => assert_eq!(difference(source, old_rules(source), &expected), None),
             // Mixed explicit hints: both readings end in the same type error.
             Err(expected) => {
                 typed_errors += 1;
-                let error = parse_with_engine(source, P4Engine::TypeNeutral).unwrap_err();
+                let error = parse_with_old_rules(source, &HiddenRule::ALL).unwrap_err();
                 assert_eq!(error, expected, "{source}");
             }
         }
@@ -83,7 +93,7 @@ fn compare(formulas: &[(String, bool)], marked: bool) -> [usize; 3] {
     let mut counts = [0; 3];
     let mut problems = Vec::new();
     for (source, new) in formulas {
-        let kind = match (today(source).ok(), neutral(source)) {
+        let kind = match (today(source).ok(), old_rules(source)) {
             (Some(expected), later) => {
                 problems.extend(difference(source, later, &expected));
                 0
@@ -125,36 +135,76 @@ fn generated_mixed_and_rejected_formulas_agree() {
     }
 }
 
-/// The tree without its positions.
-fn shape(tree: Ast) -> String {
-    let json = tree.canonical_json();
-    let mut parts = json.split("\"span\":[");
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        out.push_str(part.split_once(']').expect("a closed span").1);
+/// What a change of rules does to one formula.
+fn change(before: &Option<Ast>, after: &Option<Ast>) -> Option<&'static str> {
+    match (before, after) {
+        (Some(before), Some(after)) => (before != after).then_some("tree"),
+        (Some(_), None) => Some("rejected"),
+        (None, Some(_)) => Some("readable"),
+        (None, None) => None,
     }
+}
+
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 32 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
     out
 }
 
+/// Issue #291: every formula whose tree changed, how, and through which rules.
 #[test]
-fn each_hidden_rule_decides_the_trees_issue_284_counted() {
-    let formulas = texts(&file("java-diff/golden/formulas.jsonl"));
-    // Issue #284 counts 386 for number-first. Here 18 more change: the root-hint projection is the
-    // default entry's own code, which starts from the number tree this rule builds, so
-    // `$b as boolean` and typed matches fail without it.
-    let expected = [386 + 18, 15, 8, 7, 5, 36];
-    for (rule, expected) in HiddenRule::ALL.into_iter().zip(expected) {
-        let changed = formulas
-            .iter()
-            .filter(|(source, _)| {
-                today(source).ok().map(shape) != parse_without(source, rule).ok().map(shape)
-            })
-            .count();
-        assert_eq!(changed, expected, "{}", rule.name());
+fn the_rules_of_291_change_exactly_the_listed_formulas() {
+    let mut lines = Vec::new();
+    for from in [
+        "java-diff/golden/formulas.jsonl",
+        "type-neutral/corpus.jsonl",
+    ] {
+        for (source, _) in texts(&file(from)) {
+            let now = neutral(&source);
+            let Some(kind) = change(&old_rules(&source), &now) else {
+                continue;
+            };
+            let rules: Vec<_> = HiddenRule::ALL
+                .into_iter()
+                .filter(|rule| {
+                    change(&parse_with_old_rules(&source, &[*rule]).ok(), &now).is_some()
+                })
+                .map(|rule| format!("\"{}\"", rule.name()))
+                .collect();
+            // #291 rejects nothing that was readable.
+            assert_ne!(kind, "rejected", "{source}");
+            lines.push(format!(
+                "{{\"text\":{},\"change\":\"{kind}\",\"golden\":{},\"rules\":[{}]}}\n",
+                quoted(&source),
+                from.contains("golden"),
+                rules.join(",")
+            ));
+        }
     }
+    let list = file("type-neutral/changed-291.jsonl");
+    let lines = lines.concat();
+    if std::env::var_os("TYPE_NEUTRAL_WRITE").is_some() {
+        std::fs::write(&list, &lines).unwrap();
+    }
+    let expected = std::fs::read_to_string(&list).unwrap();
+    for (line, expected) in lines.lines().zip(expected.lines()) {
+        assert_eq!(line, expected);
+    }
+    assert_eq!(lines.lines().count(), expected.lines().count());
 }
 
-/// The evaluators start from the root [`Program`] selects, so equal roots mean equal answers.
+/// The evaluators start from the root [`Program`] selects, so equal roots mean equal answers. The
+/// formulas `changed-291.jsonl` lists are compared by their answers (`java_differential.rs`,
+/// `type_decisions.rs`).
 #[test]
 fn programs_select_the_same_root_for_every_result_type() {
     let root = |source: &str, result_type, engine| {
@@ -162,7 +212,11 @@ fn programs_select_the_same_root_for_every_result_type() {
             .map(|program| program.root().cloned())
             .map_err(|error| (error.kind, error.message))
     };
+    let changed = texts(&file("type-neutral/changed-291.jsonl"));
     for (source, _) in texts(&file("java-diff/golden/formulas.jsonl")) {
+        if changed.iter().any(|(text, _)| *text == source) {
+            continue;
+        }
         for of in [
             ResultType::Float,
             ResultType::String,
