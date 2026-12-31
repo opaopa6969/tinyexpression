@@ -1,0 +1,63 @@
+# 型の表（table.json）を渡しても断る式（#292）: 式、位置（code point）、理由
+$order.rank == gald	15-19	Rank has no candidate gald (candidates: gold, silver, bronze)
+gald == $order.rank	0-4	Rank has no candidate gald (candidates: gold, silver, bronze)
+$order.totl + 1	6-11	Order has no field totl (fields: rank, total, first, paid)
+$order.total.name	12-17	Yen has no fields
+$order.first.prise * 2	12-18	Item has no field prise (fields: name, price, count)
+$nobody.total	7-13	the type of $nobody is not known, so it has no field total
+match{$rank == gold -> 3, $rank == silver -> 2}	0-47	this match has no case for bronze of Rank
+match{$rank == gold -> 3, $order.total > 10 -> 2}	26-48	a match without default needs cases that compare one variable with its candidates; add default -> ...
+match{$rank == gold -> 3, $color == red -> 2}	26-44	a match without default needs cases that compare one variable with its candidates; add default -> ...
+match{$order.paid -> 1}	6-22	a match without default needs cases that compare one variable with its candidates; add default -> ...
+discount(-1, silver)	9-11	-1 is not in the range of Yen (0 or more)
+discount('100', silver)	9-14	expected Yen, found string
+discount(100, 'silver')	14-22	expected Rank, found string
+discount(100, $memo)	14-19	expected Rank, found string
+discount(100)	0-13	discount takes 2 arguments, found 1
+$order.rank + 1	0-15	Rank cannot be added to a number
+$order + 1	0-6	Order cannot be added
+$order.rank - 1	0-11	Rank cannot be added
+if($order.paid){gold}else{0}	16-20	gold is a candidate of Color, Rank, but number is expected here
+if($order.paid){$rank}else{$order.total}	27-39	the branches give Rank and Yen
+if($order.paid){gold}else{silver}	16-20	gold is a candidate of Color, Rank, but nothing here says so
+if($rank){1}else{0}	3-8	expected boolean, found Rank
+var $r as Lank set 1; $r	10-14	unknown type Lank (types of the table: Color, Item, Order, Rank, Rate, Yen)
+var $r as Rank set 'gold'; $r	19-25	expected Rank, found string
+var $r as Rank set gald; $r	19-23	Rank has no candidate gald (candidates: gold, silver, bronze)
+var $y as Yen set -5; $y	18-20	-5 is not in the range of Yen (0 or more)
+$x as Lank	6-10	unknown type Lank (types of the table: Color, Item, Order, Rank, Rate, Yen)
+$rank == 'gold'	9-15	expected Rank, found string
+$rank == $color	9-15	expected Rank, found Color
+$rank == 1	9-10	expected Rank, found number
+$rank < gold	0-12	Rank has no order for <
+$rate == 2	9-10	2 is not in the range of Rate (0 to 1.5)
+$rate as Rate == 1.6	17-20	1.6 is not in the range of Rate (0 to 1.5)
+$order == $other	0-16	Order is a record; compare its fields
+$order.total == 'a'	16-19	expected Yen, found string
+'gold' == $rank	0-15	== cannot compare string with Rank
+$rank.in(gold, gald)	15-19	Rank has no candidate gald (candidates: gold, silver, bronze)
+$rank.in('gold')	9-15	expected Rank, found string
+$order.total.in('a')	0-20	.in() needs a string, found Yen
+toUpperCase($order.total)	12-24	expected string, found Yen
+toUpperCase(gold)	12-16	gold is a candidate of Color, Rank, but string is expected here
+$order.total.trim()	0-6	expected string, found Yen
+$order.trim()	0-6	expected string, found Order
+gold == silver	8-14	silver is a candidate of Rank, but nothing here says so
+$x == gold	6-10	gold is a candidate of Color, Rank, but nothing here says so
+$memo == gold	9-13	gold is a candidate of Color, Rank, but nothing here says so
+call f(gald) number f($r as Rank){1}	7-11	Rank has no candidate gald (candidates: gold, silver, bronze)
+call f($order) number f($r as Rank){1}	7-13	expected Rank, found Order
+call f() Rank f(){'gold'}	18-24	expected Rank, found string
+call f() Lank f(){1}	9-13	unknown type Lank (types of the table: Color, Item, Order, Rank, Rate, Yen)
+call f(1) number f($r as Lank){1}	25-29	unknown type Lank (types of the table: Color, Item, Order, Rank, Rate, Yen)
+external returning as Lank a.B#f(1)	22-26	unknown type Lank (types of the table: Color, Item, Order, Rank, Rate, Yen)
+call f() Order f(){$order}	9-14	Order is a record; a method cannot return it
+find(1).total	7-13	a field can only be read from a variable
+var $o as Order set if($order.paid){$other}else{$order}; $o.total	36-42	Order is a record; choose one of its fields
+$order.first.name.trim().total	24-30	a field can only be read from a variable
+'a'.total	3-9	a field can only be read from a variable
+max($rank, 1)	4-9	expected number, found Rank
+$rank * 2	0-5	expected number, found Rank
+unknown(1)	0-10	unknown function unknown
+$order.paid == gold	15-19	gold is a candidate of Color, Rank, but nothing here says so
+/* 注 */ $order.rank == gald // 後ろ	23-27	Rank has no candidate gald (candidates: gold, silver, bronze)

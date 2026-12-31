@@ -22,6 +22,8 @@
 //!   `byte`, `boolean`, `string`); `map` is the `CalculationContext` map it goes into (`number`,
 //!   `string`, `boolean`, `object`) and defaults to the map of the kind. `value` may be a JSON
 //!   string, number or boolean; numbers are read with Java's `Float.parseFloat` rules.
+//! - `typeTable` gives the user's types ([`crate::type_table`], issue #292). A variable of a record
+//!   type is `{"name": "order", "type": "record", "value": {"rank": "gold", "total": 100}}`.
 //! - `externals[]` stands in for Java's reflection: a class is loadable when any entry names
 //!   it (otherwise `Class.forName` fails as in Java); a method is found by name and, when
 //!   `arity` is given, argument count; `registered: false` models a class with no instance in
@@ -37,6 +39,7 @@
 
 use crate::runtime::{java, Angle, Context, ExternalCall, ExternalError, ExternalHost, Variables};
 use crate::runtime::{NumberType, ResultType};
+use crate::type_table::{self, TypeTable};
 use crate::{P4Engine, Value};
 
 // ------------------------------------------------------------------ JSON reader
@@ -256,6 +259,7 @@ pub(crate) struct Request {
     pub result_type: ResultType,
     pub number_type: NumberType,
     pub engine: P4Engine,
+    pub types: Option<TypeTable>,
     pub context: Context,
     pub externals: StubExternals,
     pub seed: u64,
@@ -276,6 +280,12 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
     let engine = match json.str_field("p4Engine") {
         None => P4Engine::default(),
         Some(name) => P4Engine::parse(name).ok_or(format!("unknown p4Engine {name:?}"))?,
+    };
+    let types = match json.get("typeTable") {
+        None | Some(Json::Null) => None,
+        Some(table) => {
+            Some(TypeTable::from_value(table).map_err(|error| format!("typeTable: {error}"))?)
+        }
     };
     let angle = match json.str_field("angle") {
         None | Some("degree") => Angle::Degree,
@@ -309,6 +319,7 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
         result_type,
         number_type,
         engine,
+        types,
         context,
         externals,
         seed,
@@ -319,6 +330,9 @@ pub(crate) fn read_request(json: &Json) -> Result<Request, String> {
 fn typed_value(kind: &str, value: Option<&Json>, what: &str) -> Result<Value, String> {
     if kind == "null" {
         return Ok(Value::Null);
+    }
+    if kind == "record" {
+        return record_value(value, what);
     }
     let raw = value
         .and_then(Json::scalar_text)
@@ -341,6 +355,28 @@ fn typed_value(kind: &str, value: Option<&Json>, what: &str) -> Result<Value, St
     })
 }
 
+/// `{"type": "record", "value": {"rank": "gold", "total": 100, "first": {...}}}` (issue #292): a
+/// field is a string, a `float`, a boolean, or a record again; `null` is a missing field.
+fn record_value(value: Option<&Json>, what: &str) -> Result<Value, String> {
+    let Some(Json::Obj(fields)) = value else {
+        return Err(format!("{what}: a record value must be a JSON object"));
+    };
+    let mut record = type_table::Record::new();
+    for (name, field) in fields {
+        let what = format!("{what}.{name}");
+        let kind = match field {
+            Json::Null => continue,
+            Json::Str(_) => "string",
+            Json::Num(_) => "float",
+            Json::Bool(_) => "boolean",
+            Json::Obj(_) => "record",
+            Json::Arr(_) => return Err(format!("{what}: a field cannot be an array")),
+        };
+        record.insert(name.clone(), typed_value(kind, Some(field), &what)?);
+    }
+    Ok(type_table::record(record))
+}
+
 fn set_variable(context: &mut Context, variable: &Json) -> Result<(), String> {
     let name = variable
         .str_field("name")
@@ -353,7 +389,7 @@ fn set_variable(context: &mut Context, variable: &Json) -> Result<(), String> {
     let default_map = match &value {
         Value::Boolean(_) => "boolean",
         Value::String(_) => "string",
-        Value::Null => "object",
+        Value::Null | Value::Object(_) => "object",
         _ => "number",
     };
     match (variable.str_field("map").unwrap_or(default_map), value) {

@@ -1,0 +1,25 @@
+# 読めない型の表と、その理由（#292）
+[]	the type table must be a JSON object
+{"type":{}}	the type table: unknown key type (expected types, variables, functions)
+{"types":{"numberish":{"number":{}}}}	type numberish: a type name cannot start with a type word (number, string, ...)
+{"types":{"A-B":{"number":{}}}}	type A-B: a name is letters, digits and _, and does not start with a digit
+{"types":{"A":{}}}	type A: write one of candidates, number, record
+{"types":{"A":{"list":"number"}}}	type A: unknown key list (expected candidates, number, record)
+{"types":{"A":{"candidates":[]}}}	type A: write at least one candidate
+{"types":{"A":{"candidates":["x","x"]}}}	type A: x is written twice
+{"types":{"A":{"candidates":["default"]}}}	type A: candidate default: the language already uses this name
+{"types":{"A":{"candidates":["trueish"]}}}	type A: candidate trueish: the language already uses this name
+{"types":{"A":{"number":{"min":2,"max":1}}}}	type A: min is greater than max
+{"types":{"A":{"number":{"min":"0"}}}}	type A: min must be a number
+{"types":{"A":{"number":{"from":0}}}}	type A: unknown key from (expected min, max)
+{"types":{"A":{"record":{}}}}	type A: write at least one field
+{"types":{"A":{"record":{"in":"number"}}}}	type A: field in: the language already uses this name
+{"types":{"A":{"record":{"x":"B"}}}}	type A: field x: unknown type B
+{"types":{"A":{"record":{"x":"B"}},"B":{"record":{"y":"A"}}}}	type A: a record cannot contain itself (A > B > A)
+{"variables":{"x":"Rank"}}	variable x: unknown type Rank
+{"variables":{"x":1}}	variable x: a type is written as its name
+{"functions":{"max":{"args":[],"returns":"number","class":"A"}}}	function max: the language already uses this name
+{"functions":{"f":{"args":[],"returns":"number"}}}	function f: class is required
+{"functions":{"f":{"args":[],"class":"A"}}}	function f: returns is required
+{"functions":{"f":{"returns":"number","class":"A"}}}	function f: args must be a JSON array of types
+{"functions":{"f":{"args":[],"returns":"number","class":"a b"}}}	function f: class and method must be Java names

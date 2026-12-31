@@ -31,6 +31,7 @@ pub mod runtime;
 #[cfg(feature = "runtime-bundle")]
 pub mod runtime_bundle;
 pub mod type_neutral;
+pub mod type_table;
 
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
@@ -85,6 +86,14 @@ pub fn parse(source: &str) -> Result<Ast, FrontendError> {
 /// formula both accept (`docs/type-neutral-reading.md`).
 pub fn parse_with_engine(source: &str, engine: P4Engine) -> Result<Ast, FrontendError> {
     select_explicit_result_family(source, frontend::parse_root(source, engine)?)
+}
+
+/// [`parse`] for a formula that uses the user's types (issue #292). What the formula says about them
+/// is checked here: unknown types, fields and candidates, and a `match` that misses a candidate are
+/// [`FrontendError::TypeMismatch`] with their position.
+pub fn parse_with_types(source: &str, table: &type_table::TypeTable) -> Result<Ast, FrontendError> {
+    let read = frontend::parse_neutral(source, &[], Some(table))?;
+    select_explicit_result_family(source, read.ast)
 }
 
 fn normalize_direct_match_root(ast: Ast, source: &str) -> Ast {

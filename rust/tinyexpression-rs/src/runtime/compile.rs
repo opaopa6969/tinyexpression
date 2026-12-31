@@ -50,6 +50,7 @@ type BoolCode = Box<dyn Fn(&mut Exec<'_, '_, '_>, &Env) -> Result<bool, EvalErro
 pub struct Compiled {
     root: Option<Code>,
     env: Env,
+    inputs: std::sync::Arc<crate::type_table::Inputs>,
 }
 
 impl Compiled {
@@ -58,6 +59,7 @@ impl Compiled {
         let Some(root) = &self.root else {
             return Ok(Value::Null);
         };
+        self.inputs.check_context(context)?;
         let mut exec = Exec {
             scope: Scope {
                 base: context,
@@ -95,6 +97,7 @@ pub(crate) fn compile_program(program: &Program) -> Compiled {
             methods: compiler.methods,
             max_call_depth: program.options.max_call_depth,
         },
+        inputs: program.inputs.clone(),
     }
 }
 

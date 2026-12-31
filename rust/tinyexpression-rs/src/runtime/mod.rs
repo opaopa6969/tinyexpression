@@ -33,7 +33,9 @@ use std::fmt::{self, Display, Formatter};
 use std::sync::Arc;
 
 use crate::generated::ast::Ast;
+use crate::type_table::{Inputs, TypeTable};
 use crate::{FrontendError, P4Engine, ParseDiagnostic, Value};
+pub(crate) use ops::{double_value as to_double, is_number, Scope};
 
 pub use compile::Compiled;
 pub use trace::{TraceHook, TraceNode, TraceRecorder, TraceSite};
@@ -604,20 +606,40 @@ pub struct Program {
     /// Classes the source's ```` ```java:Class ```` blocks declare (issue #216, [`code_block`]).
     code_block_classes: Vec<String>,
     code_blocks: Vec<crate::code_blocks::CodeBlock>,
+    /// What the formula reads from outside with a type of the user's table; checked first.
+    inputs: Arc<Inputs>,
+    /// Whether it was read with a type table.
+    uses_types: bool,
 }
 
 impl Program {
     /// Parses `source` and selects the evaluation root (Java: the `AstEvaluatorCalculator`
     /// constructor). A rejection is an [`ErrorKind::Parse`] error.
     pub fn new(source: &str, options: Options) -> Result<Self, EvalError> {
-        Self::new_inner(source, options, false)
+        Self::new_inner(source, options, false, None)
+    }
+
+    /// [`Program::new`] for a formula that uses the user's types (issue #292). Before each
+    /// evaluation the values the formula reads are checked against the table; one that does not fit
+    /// is an [`ErrorKind::Calculation`] error.
+    pub fn with_types(
+        source: &str,
+        options: Options,
+        types: &TypeTable,
+    ) -> Result<Self, EvalError> {
+        Self::new_inner(source, options, false, Some(types))
     }
 
     fn new_linked(source: &str, options: Options) -> Result<Self, EvalError> {
-        Self::new_inner(source, options, true)
+        Self::new_inner(source, options, true, None)
     }
 
-    fn new_inner(source: &str, options: Options, linked: bool) -> Result<Self, EvalError> {
+    fn new_inner(
+        source: &str,
+        options: Options,
+        linked: bool,
+        types: Option<&TypeTable>,
+    ) -> Result<Self, EvalError> {
         let stripped = select::strip_comments(source);
         if source.chars().all(java::is_whitespace) {
             return Ok(Self {
@@ -626,9 +648,17 @@ impl Program {
                 options,
                 code_block_classes: Vec::new(),
                 code_blocks: Vec::new(),
+                inputs: Arc::default(),
+                uses_types: false,
             });
         }
-        let root = select::select_root(source, &stripped, options.result_type, options.engine)?;
+        let (root, inputs) = select::select_root(
+            source,
+            &stripped,
+            options.result_type,
+            options.engine,
+            types,
+        )?;
         let code_blocks = crate::code_blocks::from_ast(&root)?;
         if let Some(diagnostic) =
             crate::code_blocks::uncompiled_rust(&code_blocks).filter(|_| !linked)
@@ -650,6 +680,8 @@ impl Program {
             options,
             code_block_classes,
             code_blocks,
+            inputs: Arc::new(inputs),
+            uses_types: types.is_some(),
         })
     }
 
@@ -696,6 +728,7 @@ impl Program {
         context: &mut Context,
         host: &mut Host<'_>,
     ) -> Result<Value, EvalError> {
+        self.inputs.check_context(context)?;
         match &self.root {
             Some(root) => walk::Walker::new(self, context, host).run(root),
             None => Ok(Value::Null),
@@ -710,6 +743,7 @@ impl Program {
         host: &mut Host<'_>,
         hook: &mut dyn TraceHook,
     ) -> Result<Value, EvalError> {
+        self.inputs.check_context(context)?;
         match &self.root {
             Some(root) => walk::Walker::new(self, context, host)
                 .with_trace(hook)

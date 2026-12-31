@@ -12,7 +12,7 @@ use tinyexpression_rs::formula_info::{ExecutionBackend, LoaderOptions};
 use tinyexpression_rs::P4Engine;
 
 fn usage() -> &'static str {
-    "usage: tinyexpression <parse|check|eval> [--p4-engine NAME] [FILE|-]\n       tinyexpression eval --trace [FILE|-]\n       tinyexpression <load|run> [--default-backend NAME] [FILE|-]\n       tinyexpression eval-context [--trace] [FILE|-]\n       tinyexpression run-context [FILE|-]"
+    "usage: tinyexpression <parse|check|eval> [--p4-engine NAME] [FILE|-]\n       tinyexpression <parse|check> --types TABLE [FILE|-]\n       tinyexpression eval --trace [FILE|-]\n       tinyexpression <load|run> [--default-backend NAME] [--types TABLE] [FILE|-]\n       tinyexpression eval-context [--trace] [FILE|-]\n       tinyexpression run-context [FILE|-]"
 }
 
 fn help() -> String {
@@ -43,6 +43,8 @@ Commands (input is FILE, or stdin when FILE is `-` or omitted):
 Options:
   --p4-engine NAME         parse/check/eval: how the formula is read, type-neutral (default)
                            or ubnfc (the typed grammar, the previous default)
+  --types TABLE            parse/check, load/run: a JSON file with the user's types, variables and
+                           functions (docs/type-tables.md)
   --default-backend NAME   load/run: the backend for formulas without an explicit one
   --trace                  eval/eval-context: include the evaluation trace
   --help                   print this help
@@ -119,6 +121,14 @@ fn run(arguments: &[String]) -> Result<Response, u8> {
                         return usage_error();
                     };
                     options.default_backend = backend;
+                } else if argument == "--types" {
+                    let Some(file) = rest.next() else {
+                        return usage_error();
+                    };
+                    match source(Some(file)).and_then(|text| api::read_types(&text)) {
+                        Ok(types) => options.type_table = Some(types),
+                        Err(response) => return Ok(response),
+                    }
                 } else if path.is_none() {
                     path = Some(argument.as_str());
                 } else {
@@ -145,6 +155,20 @@ fn run(arguments: &[String]) -> Result<Response, u8> {
             Ok(match source(arguments.get(1).map(String::as_str)) {
                 Ok(input) if command == Some("eval-context") => api::eval_context_json(&input),
                 Ok(input) => api::formula_info_context_json(&input, &LoaderOptions::java_tests()),
+                Err(response) => response,
+            })
+        }
+        Some("parse" | "check")
+            if arguments.get(1).map(String::as_str) == Some("--types")
+                && (3..=4).contains(&arguments.len()) =>
+        {
+            let read = source(Some(&arguments[2]))
+                .and_then(|types| Ok((types, source(arguments.get(3).map(String::as_str))?)));
+            Ok(match read {
+                Ok((types, input)) if command == Some("parse") => {
+                    api::parse_json_with_types(&input, &types)
+                }
+                Ok((types, input)) => api::check_json_with_types(&input, &types),
                 Err(response) => response,
             })
         }

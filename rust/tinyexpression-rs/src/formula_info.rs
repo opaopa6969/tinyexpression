@@ -35,8 +35,10 @@ use crate::generated::ubnfc_formula_info::{
     self as generated, ast::Ast as Node, DiagnosticKind, ParseOptions, ParseResult,
 };
 use crate::runtime::{
-    calculator_result, java, Context, EvalError, Host, NumberType, Options, Program, ResultType,
+    calculator_result, java, Context, ErrorKind, EvalError, Host, NumberType, Options, Program,
+    ResultType,
 };
+use crate::type_table::TypeTable;
 use crate::{json_string, P4Engine, Span, Value};
 
 /// The end mark that closes a block (`FormulaInfo.END_MARK`).
@@ -272,6 +274,8 @@ pub struct LoaderOptions {
     /// The `nameExtractor`: the name is this extra attribute when present, else the
     /// `calculatorName` (Java tests: `checkKind`). `None` always uses `calculatorName`.
     pub name_attribute: Option<String>,
+    /// The types of a block without `typeTable` (issue #292).
+    pub type_table: Option<TypeTable>,
     /// The backend of a block without `executionBackend`/`backend` (Java: `JAVA_CODE`).
     pub default_backend: ExecutionBackend,
 }
@@ -285,6 +289,7 @@ impl LoaderOptions {
             additional_attributes: Vec::new(),
             name_attribute: Some("checkKind".to_owned()),
             default_backend: ExecutionBackend::JavaCode,
+            type_table: None,
         }
     }
 }
@@ -707,12 +712,28 @@ fn load_block(block: &Block, options: &LoaderOptions) -> Result<LoadedFormula, L
     info.class_name_with_hash = format!("{}_{}", info.class_name, info.hash);
     info.formula_text = formula_text;
     info.formula_span = formula_span;
-    let program = Program::new(&info.formula_text, runtime_options(&info)?).map_err(|error| {
-        LoadError::Formula {
-            calculator_name: info.calculator_name.clone(),
-            error: Box::new(error),
-        }
-    })?;
+    let failed = |error| LoadError::Formula {
+        calculator_name: info.calculator_name.clone(),
+        error: Box::new(error),
+    };
+    let written = match info
+        .extra("typeTable")
+        .filter(|text| !text.trim().is_empty())
+    {
+        Some(text) => Some(TypeTable::from_json(text).map_err(|message| {
+            failed(EvalError::new(
+                ErrorKind::IllegalArgument,
+                format!("typeTable: {message}"),
+            ))
+        })?),
+        None => None,
+    };
+    let program_options = runtime_options(&info)?;
+    let program = match written.as_ref().or(options.type_table.as_ref()) {
+        Some(types) => Program::with_types(&info.formula_text, program_options, types),
+        None => Program::new(&info.formula_text, program_options),
+    }
+    .map_err(failed)?;
     Ok(LoadedFormula { info, program })
 }
 

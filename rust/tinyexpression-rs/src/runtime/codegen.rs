@@ -42,6 +42,16 @@ pub struct Unsupported {
 /// with the contract of [`super::Program::eval_tree`] (the raw evaluator result, before
 /// [`super::calculator_result`]).
 pub fn generate(program: &Program) -> Result<String, Unsupported> {
+    if program.uses_types {
+        // The check of the values before the evaluation would be missing (#292).
+        return Err(Unsupported {
+            message: "a formula with a type table".to_owned(),
+            span: program
+                .root
+                .as_ref()
+                .map_or(Span { start: 0, end: 0 }, Ast::span),
+        });
+    }
     let mut generator = Generator {
         program,
         number_type: program.options.number_type,
