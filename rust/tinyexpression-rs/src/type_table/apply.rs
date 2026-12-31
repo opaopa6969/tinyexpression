@@ -505,7 +505,7 @@ impl Applier<'_> {
                     .iter()
                     .flatten()
                     .find(|of| matches!(of, Ty::User(_)) && self.table.plain(of) == Ty::String);
-                let strings = types.iter().any(|of| *of == Some(Ty::String));
+                let strings = types.contains(&Some(Ty::String));
                 let number = types.iter().flatten().any(|of| self.is_number(of));
                 if let (Some(of), false, true) = (candidate, strings, number) {
                     return fail(
