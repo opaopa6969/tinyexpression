@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **型の表（#292、#284 の段 4）**: 利用者が、文法と言語の実装を直さずに、型（候補・範囲つきの数・項目の組）・変数・関数を JSON の表で
+  渡せる。`$order.total`（項目）・`$order.rank == gold`（候補の名前）・`default` のない `match` が書ける。表にない型・候補・項目の名前と
+  `match` の書き漏れは、計算の前に場所つきで知らせる。範囲の外の値は、式に書いた数なら計算の前、渡した値なら計算を始めるときに断り、
+  計算した値は調べない。
+  - 渡し方: FormulaInfo の `typeTable:`、Java の `TypeTable`、Rust の `TypeTable`・`Program::with_types`・`parse_with_types`、
+    CLI の `--types TABLE`、要求 JSON の `"typeTable"`（項目の組の値は `"type":"record"`）。
+  - 使えるのは、`AST_EVALUATOR`・`P4_AST_EVALUATOR`・`DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` と Rust。`JAVA_CODE` 系・前の入口（`ubnfc`）・
+    AOT に渡すと断る。
+  - 表を渡さなければ何も変わらない。詳しくは [docs/type-tables.md](docs/type-tables.md)。
+
 ### Changed
 - **計算の答えが変わる変更（#291、#284 の段 3）**: 型を書いていないところの型の決め方を直した。`AST_EVALUATOR` 系・
   `DSL_JAVA_CODE` 系と Rust に効く。読めなくなる式はない。

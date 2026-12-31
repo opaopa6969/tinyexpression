@@ -38,9 +38,17 @@ Rust の `parse_formula_root` は、名前のとおり型つきの文法の根�
 `P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`。
 
 **残す期間**: `ubnfc` は 3.x の間は残し、外すのは早くても 4.0 にする。外す前に、
-型の表（段 4・5）を終え、
+型の表の残り（段 5、[#293](https://github.com/opaopa6969/tinyexpression/issues/293)）を終え、
 外す版を CHANGELOG で前もって知らせる。残している間は、文法を変えるときに `tinyexpression-p4.ubnf` と
 `tinyexpression-neutral.ubnf` の両方を直す（片方だけでは、下の試験が落ちる）。
+
+## 型の表
+
+型中立の文法は、利用者の型の書き方（`$order.total`・`$x as Rank`・`default` のない `match`）も読む
+（[#292](https://github.com/opaopa6969/tinyexpression/issues/292)）。意味があるのは、型の表を渡したときだけで、
+[type-tables.md](type-tables.md) に書いてある。`ubnfc` の文法にはない。表がなければ、これまでと同じ位置の書き方の誤りになる。
+953 式・でたらめな式など・それぞれを途中で切ったもの、合わせて 14,224 個を #292 の前後の CLI で読むと、`offset` か `expected` が変わるのは
+でたらめな式か、それを途中で切ったものの 6 個だけで、木はどれも同じだった（`farthestExpected` はパーサーの言葉なので、足した規則の分だけ変わる）。
 
 ## 新しく読める式
 
@@ -271,7 +279,7 @@ TE020 になる 4 式。
   Rust の診断の `expected` では、これを `ubnfc` と同じ語に直す（`frontend::spell_neutral`）。`inDayTimeRange(` の中では
   曜日（`MONDAY` … `SUNDAY`）も並べる。playground は `expected` にある語だけを補完に出すので、直さないと関数・`true`・曜日の候補が
   消えていた。`farthestExpected` は、パーサーの言葉のまま。
-  - 型で絞らないので、`1 + ` の後にも文字列の関数が並ぶ（候補が増える側）。型に合うものだけに絞るのは、型の表（段 4）の後。
+  - 型で絞らないので、`1 + ` の後にも文字列の関数が並ぶ（候補が増える側）。
 - **書きかけの語には続きを言う。** `ubnfc` は `sqrt` の後に `(`、`var` の後に `$` がいると言った。`type-neutral` は名前として読むので、
   型の誤り `unknown name sqrt` に、`(a function call is written sqrt(...))`、`var`・`variable`・`import` にも書き方を添える
   （Java の `TypeNeutralReader.unknownName`、Rust の `type_neutral::unknown_name`）。

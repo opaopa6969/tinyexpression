@@ -179,8 +179,8 @@ fn earlier_table_syntax(source: &str, failed: usize) -> Option<ParseDiagnostic> 
                 places.push((TableSyntax::Field(end), "("));
             }
         } else if c == '{' {
-            let before: String = chars[..at].iter().collect();
-            braces.push((at, before.trim_end().ends_with("match")));
+            let blanks = chars[..at].iter().rev().take_while(|c| blank(c)).count();
+            braces.push((at, chars[..at - blanks].ends_with(&['m', 'a', 't', 'c', 'h'])));
         } else if c == '}' {
             if let Some((open, true)) = braces.pop() {
                 let body: String = chars[open..at].iter().collect();

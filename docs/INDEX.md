@@ -63,6 +63,7 @@ the primary guides or backend contract, the primary documents are authoritative.
 | [TINYEXPRESSION-P4-LSP-DAP-TASKS.md](./TINYEXPRESSION-P4-LSP-DAP-TASKS.md) | P4 LSP/DAP tasks |
 | [TINYEXPRESSION-P4-PIPELINE-GUIDE.md](./TINYEXPRESSION-P4-PIPELINE-GUIDE.md) | P4 pipeline guide |
 | [TINYEXPRESSION-P4-UBNF-EXTENSION-SPEC.md](./TINYEXPRESSION-P4-UBNF-EXTENSION-SPEC.md) | P4 UBNF extension specification |
+| [type-tables.md](./type-tables.md) | User-defined types, variables and functions as a table (Japanese) |
 | [TINYEXPRESSION-UNLAXERDSL-HANDBOOK.md](./TINYEXPRESSION-UNLAXERDSL-HANDBOOK.md) | Unlaxer DSL handbook |
 | [TINYEXPRESSION-UNLAXERDSL-MIGRATION-GUIDE.md](./TINYEXPRESSION-UNLAXERDSL-MIGRATION-GUIDE.md) | Unlaxer DSL migration guide |
 | [TINYEXPRESSION-VSCODE-PLUGIN-NOTES.md](./TINYEXPRESSION-VSCODE-PLUGIN-NOTES.md) | VSCode plugin notes |
