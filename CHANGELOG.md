@@ -12,7 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - これまで読めた式は、同じ木と同じ答えになる（Java の差分 golden の 953 式と、でたらめな式など 7,102 式で確かめた）。
   - 変数で始まる式を、枝・引数・条件の中に書ける（`if($vip){$name + '様'}else{$name}`、`if($a == $b.trim()){1}else{0}`、
     `external greet($first + ' ' + $last)` など）。`AST_EVALUATOR`・`P4_AST_EVALUATOR` と Rust は #284 の表のすべてを
-    正しく答える。`DSL_JAVA_CODE` 系は、作る前に `JAVA_CODE` の文法でも読むので、一部はこれまでどおり断る（#300）。
+    正しく答える。`DSL_JAVA_CODE` 系も同じ（#300、下の Fixed）。
     `JAVA_CODE` 系は自分の文法で読むので変わらない（docs/type-neutral-reading.md の「6 つの実行方式」）。
   - **前の既定に戻す方法**: `p4Engine:ubnfc`（FormulaInfo のブロック）、`-Dtinyexpression.p4.engine=ubnfc`（JVM 全体）、
     `P4ParserEngine.UBNFC`（Java）、`P4Engine::Ubnfc`・`--p4-engine ubnfc`・`"p4Engine": "ubnfc"`（Rust）。
@@ -28,6 +28,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - Rust の `P4Engine::default()` は `TypeNeutral` になった。`parse_formula_root` は、これまでどおり型つきの文法の根を返す。
 
 ### Fixed
+- **`DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` が、既定の入口で読める式を断らない（#300）**: P4 の木を 1 回だけ読み、コードブロックも
+  Java のクラスもその木から作る。前は、コードブロックを取り出すために `JAVA_CODE` の文法でも読み、そこで断っていた。
+  - `if($vip){$name + '様'}else{$name}`、`if($a == $b.trim()){1}else{0}`、`$x as string == $y.toLowerCase()`、
+    `if($vip){$price > 0 & $price < 10}else{false}` などを計算できる。#284 の表の 14 個は、すべて AST 系と同じ答えになる。
+  - 数の比較の両辺では、型の書いていない変数を、式の結果の型に関係なく数として読む。文字列の比較・連結の中の `if`・`match`・
+    メソッドの呼び出しは、値の文字になる（`'2.0' == if(true){2}else{3}`）。`$x as object` は、渡した値の種類のまま読む。
+  - これまで計算できた式の答えは変わらない（差分 golden の 953 式・12,609 行で、変わったのは `random()` だけ）。
+  - 断り方の変化: P4 が読めない式は `ParseException`（前は、`JAVA_CODE` だけが読める式で `CompileError`）。宣言のないメソッドの
+    呼び出しは `CompileError`（前は `ParseException`）。同じ名前を 2 回宣言した式は `CompileError`
+    （前は、変数だけ `ParseException`）。
+  - この 2 方式の計算機では、公開フィールド `rootToken`（`JAVA_CODE` の文法の木）が null になる。呼び出し側の `ParseDeadline` も
+    効かない（AST 系と同じ。P4 の期限は `-Dtinyexpression.p4.parse.timeout.millis`）。
 - **計算の答えが変わる修正（#282）**: 型が書いていないものどうしの `==` / `!=` が、中身が違っても「同じ」と答えることが
   あった。変数どうし（`if($a == $b){…}`、`match` の条件、`not($a == $b)`）、括弧で囲んだ変数（`($a) == ($b)`）、
   `if`・メソッドの呼び出しとの比較（`$a == if(…){10}else{20}`、`$a == call f($b)`）で起きる。6 つの実行方式と
