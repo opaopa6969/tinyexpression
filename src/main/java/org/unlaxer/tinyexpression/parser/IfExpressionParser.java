@@ -98,6 +98,9 @@ public abstract class IfExpressionParser extends JavaStyleDelimitedLazyChain {
   
   @TokenExtractor(timings = {Timing.CreateOperatorOperandTree,Timing.UseOperatorOperandTree})
   public static Token getBooleanExpression(Token thisParserParsed) {
+    if (isOperatorOperandShape(thisParserParsed)) {
+      return thisParserParsed.filteredChildren.get(0);
+    }
     return thisParserParsed.getChild(
         TokenPredicators.parserImplements(BooleanExpression.class , VariableParser.class)
     );
@@ -106,6 +109,9 @@ public abstract class IfExpressionParser extends JavaStyleDelimitedLazyChain {
   @TokenExtractor(timings = {Timing.CreateOperatorOperandTree,Timing.UseOperatorOperandTree})
   public static Token getThenExpression(Token thisParserParsed , 
       Class<? extends ExpressionInterface> expressionInterfaceClass , Token conditionToken) {
+    if (isOperatorOperandShape(thisParserParsed)) {
+      return thisParserParsed.filteredChildren.get(1);
+    }
     Predicate<Token> expressionFilter = token ->
         token != null && token.parser != null
             && TokenPredicators.parserImplements(expressionInterfaceClass, VariableParser.class).test(token);
@@ -137,6 +143,9 @@ public abstract class IfExpressionParser extends JavaStyleDelimitedLazyChain {
   @TokenExtractor(timings = {Timing.CreateOperatorOperandTree,Timing.UseOperatorOperandTree})
   public static Token getElseExpression(Token thisParserParsed , 
       Class<? extends ExpressionInterface> expressionInterfaceClass, Token conditionToken) {
+    if (isOperatorOperandShape(thisParserParsed)) {
+      return thisParserParsed.filteredChildren.get(2);
+    }
     Predicate<Token> expressionFilter = token ->
         token != null && token.parser != null
             && TokenPredicators.parserImplements(expressionInterfaceClass, VariableParser.class).test(token);
@@ -199,21 +208,20 @@ public abstract class IfExpressionParser extends JavaStyleDelimitedLazyChain {
         .orElse(null);
   }
 
+  /**
+   * 演算子の木に組み直した後の形 {@code [条件, then, else]} か。この形では子の位置だけで決まる。
+   * 枝の式を型で選び直すと、文字列の枝にある {@code if}・{@code match} など（{@code StringExpression} を名乗らない式）を
+   * 飛ばして、その中の最初の文字列を枝の値としてしまう（#303）。
+   */
+  private static boolean isOperatorOperandShape(Token ifToken) {
+    return ifToken != null && ifToken.filteredChildren != null && ifToken.filteredChildren.size() == 3;
+  }
+
   private static Token structuralBranchExpression(Token root, int indexInChoice) {
     if (root == null || root.filteredChildren == null) {
       return null;
     }
-    // New parser shape: [condition, thenExpr, elseExpr]
-    if (root.filteredChildren.size() == 3) {
-      if (indexInChoice == 0) {
-        return root.filteredChildren.get(1);
-      }
-      if (indexInChoice == 4) {
-        return root.filteredChildren.get(2);
-      }
-      return null;
-    }
-    // Legacy parser shape: [..., choiceNode, ...] with branches inside choice.
+    // 読んだままの形: [..., choiceNode, ...] with branches inside choice.
     if (root.filteredChildren.size() <= 5) {
       return null;
     }
