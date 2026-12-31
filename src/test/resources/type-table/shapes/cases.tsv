@@ -1,0 +1,80 @@
+# 「どれか 1 つ」と「並び」（#293）の式の答え。求める型、答え（! は例外）、式。渡す値と関数は、Java の TypeShapesHost と
+# Rust の tests/type_table.rs に同じものを書いてある
+boolean	true	$pay == Card
+boolean	true	Card == $pay
+boolean	true	$pay == (Card)
+boolean	false	$pay == Cash
+boolean	true	$pay != Cash
+boolean	true	$pay.in(Card, Free)
+boolean	true	$order.payment == Free
+boolean	true	$x as Payment == Cash
+number	300.0	match{$pay == Card -> $pay.limit, $pay == Cash -> $pay.drawer, $pay == Free -> 0}
+number	7.0	match{$cash == Card -> $cash.limit, $cash == Cash -> $cash.drawer, $cash == Free -> 0}
+string	none	match{$cash == Card -> $cash.number, $cash.in(Cash) -> $cash.limit, $cash == Free -> ''}
+number	7.0	match{$cash == Card -> $cash.limit, $cash == Free -> 0, default -> $cash.drawer}
+number	300.0	if($pay == Card){$pay.limit}else{0}
+number	0.0	if($pay != Card){0}else{$pay.limit} - 300
+number	7.0	if($cash.in(Card, Free)){0}else{$cash.drawer}
+number	300.0	if(not($pay == Card)){0}else{$pay.limit}
+number	300.0	if($pay == Card & $size > 0){$pay.limit}else{0}
+number	7.0	if($cash == Card | $cash == Free){0}else{$cash.drawer}
+number	300.0	($pay == Card ? $pay.limit : 0)
+number	310.0	max(($pay == Card ? $pay.limit : 0), 1) + 10
+boolean	true	if($pay == Card){$pay.rank == gold}else{false}
+number	3.0	if($pay == Card){match{$pay.rank == gold -> 3, $pay.rank == silver -> 2, $pay.rank == bronze -> 1}}else{0}
+number	2.0	if($cash == Card){1}else{match{$cash == Cash -> 2, $cash == Free -> 3}}
+boolean	false	isPresent($missing)
+boolean	true	isPresent($pay)
+number	!	match{$missing == Card -> 1, $missing == Cash -> 2, $missing == Free -> 3}
+string	Card	describe($pay)
+string	Card	if($pay == Card){describe($pay)}else{''}
+string	Cash	describe(payment(5))
+number	5.0	var $p as Payment set payment(5); match{$p == Card -> 1, $p == Cash -> $p.drawer, $p == Free -> 3}
+number	5.0	var $p set payment(5); if($p == Cash){$p.drawer}else{0}
+number	300.0	call limit($pay) Yen limit($p as Payment){ match{$p == Card -> $p.limit, $p == Cash -> 1, $p == Free -> 0} }
+number	7.0	call limit($cash) number limit($p as Payment){ if($p == Cash){$p.drawer}else{0} }
+string	hello!	if($note == string){$note + '!'}else{''}
+string	HELLO	match{$note == string -> toUpperCase($note), $note == number -> 'n', $note == boolean -> 'b', $note == Card -> 'c'}
+number	5.0	if($count == number){$count + 1}else{0}
+boolean	true	if($flag == boolean){$flag}else{false}
+string	say hello	say($note)
+string	say word	say('word')
+string	say hello	call f($note) string f($n as Note){ say($n) }
+string	hello?	call f($note) string f($n as Note){ if($n == string){$n + '?'}else{''} }
+string	hello.	var $n as Note set $note; if($n == string){$n + '.'}else{''}
+number	30.0	$items.at(0).price
+number	30.0	$order.items.at(1).price * 1
+string	pad	$items.at(1).name.trim()
+boolean	true	$items.at(0).rank == gold
+boolean	false	$items.at(1).rank.in(gold, silver)
+number	2.0	$items.size()
+number	3.0	$items.size() + 1
+boolean	true	$ranks.at(0) == silver
+number	2.0	match{$ranks.at(0) == gold -> 3, $ranks.at(0) == silver -> 2, $ranks.at(0) == bronze -> 1}
+string	bronze	$ranks.at(1)
+number	4.0	$grid.at(1).at(0)
+number	2.0	$grid.at(0).size()
+number	3.0	$grid.at(00).at(1) + 1
+boolean	false	isPresent($items.at(9))
+boolean	true	isPresent($items.at(1).name)
+number	7.0	match{$items.at(1).paid == Card -> $items.at(1).paid.limit, $items.at(1).paid == Cash -> $items.at(1).paid.drawer, $items.at(1).paid == Free -> 0}
+string	a1	if($order.notes.at(0) == string){$order.notes.at(0)}else{''} + if($order.notes.at(1) == number){'1'}else{''}
+number	8.0	if($order.notes.at(1) == number){$order.notes.at(1) + 1}else{0}
+number	60.0	total($items)
+number	60.0	total($order.items)
+number	9.0	var $c as Items set cart(); $c.at(0).price
+number	1.0	var $c set cart(); $c.size()
+number	2.0	call count($items) number count($all as Items){ $all.size() }
+number	30.0	call price($items) number price($all as Items){ $all.at(1).price }
+number	3.0	match{$tree == Leaf -> $tree.value, $tree == Pair -> if($tree.right == Leaf){$tree.right.value}else{0}}
+number	1.0	if($tree == Pair){if($tree.left == Pair){if($tree.left.left == Leaf){$tree.left.left.value}else{0}}else{0}}else{0}
+string	say true	say(true)
+string	say 7.0	say($order.notes.at(1))
+number	5.0	if($note == string){$note.length()}else{0}
+number	5.0	if($note == string){$note.length() + 0}else{$size}
+string	he	if($note == string){$note[0:2]}else{''}
+string	hello	match{$note == string -> $note.trim(), default -> ''}
+number	300.0	if($pay == (Card)){$pay.limit}else{0}
+number	300.0	if(($pay) == Card){$pay.limit}else{0}
+number	7.0	match{$cash == (Card) -> 1, $cash.in((Cash), (Free)) -> 7}
+boolean	true	$items.at(0).name.contains('e')

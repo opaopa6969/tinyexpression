@@ -37,13 +37,37 @@ public class TypeTableTest {
   @Test
   public void whatTheTableDoesNotHaveIsToldWithItsPlace() throws Exception {
     TypeTable table = TypeTableHost.table();
-    for (String[] row : TypeTableHost.rows("errors.tsv")) {
-      TypeTable.Problem problem = table.check(row[0]).orElseThrow(() -> new AssertionError(row[0]));
-      assertEquals(row[0], row[1] + " " + row[2],
-          problem.start() + "-" + problem.end() + " " + problem.message());
-    }
+    rejections("errors.tsv", table);
     assertTrue(table.check("$order.rank == gold").isEmpty());
     assertThrows(IllegalArgumentException.class, () -> table.check("$order.rank =="));
+  }
+
+  /** #293: one of several types, and lists. */
+  @Test
+  public void aWrongAlternativeOrElementIsToldWithItsPlace() throws Exception {
+    rejections("shapes/errors.tsv", TypeShapesHost.table());
+  }
+
+  /** Every part of a formula is looked at once, however deep it is in the arguments of a member. */
+  @Test(timeout = 20_000)
+  public void aDeepFormulaIsCheckedAtOnce() {
+    String formula = "true";
+    for (int i = 0; i < 24; i++) {
+      formula = "$memo.contains(if(" + formula + "){'x'}else{'y'}) == true";
+    }
+    assertTrue(TypeTableHost.table().check(formula).isEmpty());
+  }
+
+  private static void rejections(String cases, TypeTable table) throws Exception {
+    StringBuilder expected = new StringBuilder();
+    StringBuilder found = new StringBuilder();
+    for (String[] row : TypeTableHost.rows(cases)) {
+      TypeTable.Problem problem = table.check(row[0]).orElseThrow(() -> new AssertionError(row[0]));
+      expected.append(String.join("\t", row)).append('\n');
+      found.append(row[0]).append('\t').append(problem.start()).append('-').append(problem.end())
+          .append('\t').append(problem.message()).append('\n');
+    }
+    assertEquals(expected.toString(), found.toString());
   }
 
   /** Without a table the language does not have the new syntax. */

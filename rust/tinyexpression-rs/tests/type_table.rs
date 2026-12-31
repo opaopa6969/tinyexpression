@@ -9,7 +9,7 @@ use tinyexpression_rs::runtime::{
     calculator_result, java_string, Context, ContextClock, ErrorKind, EvalError, ExternalCall,
     ExternalError, ExternalHost, Host, Options, Program, ResultType, Variables, XorShiftRandom,
 };
-use tinyexpression_rs::type_table::{record, Record, TypeTable};
+use tinyexpression_rs::type_table::{list, record, Record, TypeTable, KIND};
 use tinyexpression_rs::{api, parse, parse_with_types, FrontendError, Value};
 
 const TABLE: &str = include_str!("../../../src/test/resources/type-table/table.json");
@@ -78,7 +78,11 @@ struct TypeTableHost;
 
 impl ExternalHost for TypeTableHost {
     fn class_exists(&self, class: &str) -> bool {
-        class == "org.unlaxer.tinyexpression.types.TypeTableHost"
+        matches!(
+            class,
+            "org.unlaxer.tinyexpression.types.TypeTableHost"
+                | "org.unlaxer.tinyexpression.types.TypeShapesHost"
+        )
     }
 
     fn invoke(
@@ -86,6 +90,9 @@ impl ExternalHost for TypeTableHost {
         call: &ExternalCall<'_>,
         _: &dyn Variables,
     ) -> Result<Value, ExternalError> {
+        if !matches!(call.method_name, "discount" | "classify" | "find" | "isVip") {
+            return shapes_function(call);
+        }
         let number = |at: usize| call.args[at].number().expect("a float");
         Ok(match call.method_name {
             "discount" if call.args[1] == text("gold") => Value::Number(number(0) / 2.0),
@@ -104,6 +111,307 @@ impl ExternalHost for TypeTableHost {
             _ => return Err(ExternalError::MethodNotFound),
         })
     }
+}
+
+// ------------------------------------------------------------------ one of several, lists (#293)
+
+const SHAPES: &str = include_str!("../../../src/test/resources/type-table/shapes/table.json");
+
+fn shapes() -> TypeTable {
+    TypeTable::from_json(SHAPES).unwrap()
+}
+
+fn card() -> Value {
+    fields([
+        (KIND, text("Card")),
+        ("number", text("1234")),
+        ("limit", Value::Number(300.0)),
+        ("rank", text("gold")),
+    ])
+}
+
+/// Its `limit` is not what the `limit` of a `Card` is.
+fn cash(drawer: f32) -> Value {
+    fields([
+        (KIND, text("Cash")),
+        ("limit", text("none")),
+        ("drawer", Value::Number(drawer)),
+    ])
+}
+
+fn items() -> Value {
+    let item = |name: &str, rank: &str, paid: Value| {
+        fields([
+            ("name", text(name)),
+            ("price", Value::Number(30.0)),
+            ("rank", text(rank)),
+            ("paid", paid),
+        ])
+    };
+    list(vec![
+        item("pen", "gold", card()),
+        item(" pad ", "bronze", cash(7.0)),
+    ])
+}
+
+/// The values the cases of `shapes/` are answered with (Java: `TypeShapesHost.context`).
+fn shapes_context() -> Context {
+    let leaf = |value: f32| fields([(KIND, text("Leaf")), ("value", Value::Number(value))]);
+    let pair = |left, right| fields([(KIND, text("Pair")), ("left", left), ("right", right)]);
+    let free = fields([(KIND, text("Free"))]);
+    let mut context = Context::new();
+    context.set_object("pay", card());
+    context.set_object("cash", cash(7.0));
+    context.set_object("card", card());
+    context.set_object("x", cash(7.0));
+    context.set_object("items", items());
+    context.set_object("ranks", list(vec![text("silver"), text("bronze")]));
+    let numbers = |all: &[f32]| list(all.iter().copied().map(Value::Number).collect());
+    let grid = list(vec![numbers(&[1.0, 2.0]), numbers(&[4.0])]);
+    context.set_object("grid", grid);
+    context.set_object(
+        "order",
+        fields([
+            ("items", items()),
+            ("payment", free),
+            ("ranks", list(Vec::new())),
+            ("notes", list(vec![text("a"), Value::Number(7.0)])),
+        ]),
+    );
+    context.set_string("note", "hello");
+    context.set_float("count", 4.0);
+    context.set_boolean("flag", true);
+    context.set_object("tree", pair(pair(leaf(1.0), leaf(2.0)), leaf(3.0)));
+    context.set_float("size", 3.0);
+    context
+}
+
+/// The functions of `shapes/table.json` (Java: `TypeShapesHost`).
+fn shapes_function(call: &ExternalCall<'_>) -> Result<Value, ExternalError> {
+    let shown = || java_string(&call.args[0]);
+    Ok(match call.method_name {
+        "total" => Value::Number(30.0 * shown().matches("price=30.0").count() as f32),
+        "describe" => text(match shown() {
+            all if all.contains("$type=Card") => "Card",
+            all if all.contains("$type=Cash") => "Cash",
+            _ => "Free",
+        }),
+        "say" => text(&format!("say {}", shown())),
+        "payment" => cash(call.args[0].number().expect("a float")),
+        "cart" => list(vec![fields([("price", Value::Number(9.0))])]),
+        _ => return Err(ExternalError::MethodNotFound),
+    })
+}
+
+#[test]
+fn one_of_several_types_and_lists_answer_as_in_java() {
+    answers("shapes/cases.tsv", &shapes(), &shapes_context());
+}
+
+#[test]
+fn a_wrong_alternative_or_element_is_told_with_its_place_before_the_evaluation() {
+    rejections("shapes/errors.tsv", &shapes());
+}
+
+/// Every part of a formula is looked at once, however deep it is in the arguments of a member.
+#[test]
+fn a_deep_formula_is_checked_at_once() {
+    let mut source = "true".to_owned();
+    for _ in 0..24 {
+        source = format!("$memo.contains(if({source}){{'x'}}else{{'y'}}) == true");
+    }
+    let start = std::time::Instant::now();
+    assert!(parse_with_types(&source, &table()).is_ok());
+    assert!(start.elapsed().as_secs() < 20);
+}
+
+/// One of several types is checked as a whole, a list where the formula reads it.
+#[test]
+fn values_of_the_new_shapes_are_checked_against_the_table() {
+    let wrong = |source: &str, name: &str, value: Value| {
+        let mut context = shapes_context();
+        context.set_object(name, value);
+        run(source, "float", &shapes(), &context)
+            .map(|value| java_string(&value))
+            .unwrap_or_else(|error| {
+                assert_eq!(error.kind, ErrorKind::Calculation);
+                error.message
+            })
+    };
+    let pay = "if($pay == Card){1}else{0}";
+    let cheque = fields([(KIND, text("Cheque"))]);
+    assert_eq!(
+        wrong(pay, "pay", cheque),
+        "$pay is not one of Payment (Card, Cash, Free): Cheque"
+    );
+    assert_eq!(
+        wrong(pay, "pay", fields([("limit", Value::Number(1.0))])),
+        "$pay does not say which of Payment (Card, Cash, Free) it is: give it $type"
+    );
+    assert_eq!(
+        wrong(pay, "pay", text("Card")),
+        "$pay is not one of Payment (Card, Cash, Free): string"
+    );
+    let limit = fields([(KIND, text("Card")), ("limit", Value::Number(-1.0))]);
+    assert_eq!(
+        wrong(pay, "pay", limit),
+        "$pay.limit is not in the range of Yen (0 or more): -1.0"
+    );
+    let first = "$items.at(0).price";
+    assert_eq!(
+        wrong(first, "items", Value::Int(5)),
+        "$items is not a list: 5"
+    );
+    assert_eq!(
+        wrong(first, "items", list(vec![text("pen")])),
+        "$items.at(0) is not a record: pen"
+    );
+    let price = |price: f32| fields([("price", Value::Number(price))]);
+    assert_eq!(
+        wrong(first, "items", list(vec![price(-1.0)])),
+        "$items.at(0).price is not in the range of Yen (0 or more): -1.0"
+    );
+    let second_is_wrong = list(vec![price(2.0), price(-1.0)]);
+    assert_eq!(wrong(first, "items", second_is_wrong.clone()), "2.0");
+    assert_eq!(
+        wrong("total($items)", "items", second_is_wrong),
+        "$items.at(1).price is not in the range of Yen (0 or more): -1.0"
+    );
+    // A value held under the name of a path does not stand for the part that was checked.
+    let mut context = shapes_context();
+    context.set_string("cash/$type", "Card");
+    context.set_string("p/$type", "Card");
+    for source in [
+        "if($cash == Card){1}else{0}",
+        "call f($cash) number f($p as Payment){ if($p == Card){1}else{0} }",
+    ] {
+        assert_eq!(
+            run(source, "float", &shapes(), &context),
+            Ok(Value::Number(0.0)),
+            "{source}"
+        );
+    }
+    let mut deep = fields([(KIND, text("Leaf"))]);
+    for _ in 0..300 {
+        deep = fields([(KIND, text("Pair")), ("left", deep)]);
+    }
+    assert_eq!(
+        wrong("if($tree == Leaf){1}else{0}", "tree", deep),
+        "$tree nests deeper than 256"
+    );
+}
+
+// ------------------------------------------------------------------ made from a grammar (#293)
+
+/// Made from the `@mapping`s of the P4 grammar by the Java `GrammarTypeTable`.
+const GRAMMAR: &str =
+    include_str!("../../../src/test/resources/type-table/grammar/tinyexpression-p4.json");
+
+/// The JSON form of a tree (`Ast::canonical_json`), as the value of a record variable. The JSON of a
+/// tree is `{"type":…,"span":…,"fields":{…}}` without blanks.
+fn tree_value(json: &mut std::str::Chars) -> Value {
+    match json.as_str().as_bytes()[0] {
+        b'"' => Value::String(jsonl::string(json)),
+        b'n' => {
+            json.nth(3);
+            Value::Null
+        }
+        b'[' => {
+            let mut all = Vec::new();
+            while !matches!(json.next(), Some(']')) {
+                if json.as_str().starts_with(']') {
+                    continue;
+                }
+                all.push(tree_value(json));
+            }
+            list(all)
+        }
+        b'{' => {
+            assert_eq!(json.by_ref().take(8).collect::<String>(), "{\"type\":");
+            let kind = text(&format!("Te{}", jsonl::string(json)));
+            let mut all = Record::from([(KIND.to_owned(), kind)]);
+            let start = json.as_str().find("\"fields\":").expect("fields");
+            *json = json.as_str()[start + 9..].chars();
+            while !matches!(json.next(), Some('}')) {
+                if json.as_str().starts_with('}') {
+                    continue;
+                }
+                let name = jsonl::string(json);
+                assert_eq!(json.next(), Some(':'));
+                all.insert(name, tree_value(json));
+            }
+            assert_eq!(json.next(), Some('}'));
+            record(all)
+        }
+        other => panic!("{}", other as char),
+    }
+}
+
+fn with_tree(source: &str, tree: Value) -> Result<Value, EvalError> {
+    let mut context = Context::new();
+    context.set_object("tree", tree);
+    run(
+        source,
+        "float",
+        &TypeTable::from_json(GRAMMAR).unwrap(),
+        &context,
+    )
+}
+
+/// With the table made from the grammar the tree of no formula changes, and every tree fits the table
+/// but the ones in `not-in-the-grammar.tsv`.
+#[test]
+fn the_table_made_from_the_grammar_changes_no_tree_and_the_trees_fit_it() {
+    let check = || {
+        let table = TypeTable::from_json(GRAMMAR).unwrap();
+        let read =
+            Program::with_types("if(isPresent($tree)){1}else{0}", Options::default(), &table)
+                .unwrap();
+        let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+        let sources = jsonl::texts(&tests.join("java-diff/golden/formulas.jsonl"));
+        assert_eq!(sources.len(), 953);
+        let mut wrong = Vec::new();
+        for (source, _) in sources {
+            let plain = parse(&source).unwrap();
+            assert_eq!(plain, parse_with_types(&source, &table).unwrap());
+            let mut context = Context::new();
+            context.set_object("tree", tree_value(&mut plain.canonical_json().chars()));
+            let mut host = Host {
+                external: &mut TypeTableHost,
+                clock: &ContextClock,
+                random: &mut XorShiftRandom::new(1),
+            };
+            if let Err(error) = read.eval_tree(&mut context, &mut host) {
+                let (place, message) = error.message.split_once(' ').unwrap();
+                let node = message.rsplit(' ').next().unwrap();
+                wrong.push([source, place.to_owned(), node.to_owned()].join("\t"));
+            }
+        }
+        let known = shared("grammar/not-in-the-grammar.tsv");
+        let known: Vec<_> = known.iter().map(|row| row.join("\t")).collect();
+        assert_eq!(wrong, known);
+    };
+    // The JSON of the deepest formula is read by recursion.
+    let thread = std::thread::Builder::new().stack_size(64 << 20);
+    thread.spawn(check).unwrap().join().unwrap();
+}
+
+#[test]
+fn a_formula_reads_a_tree() {
+    let tree = |source: &str| {
+        let tree = parse(source).unwrap().canonical_json();
+        tree_value(&mut tree.chars())
+    };
+    let source =
+        "if($tree.expression.value == TeBinaryExpr){$tree.expression.value.op.size()}else{0}";
+    assert_eq!(with_tree(source, tree("1+2-$x")), Ok(Value::Number(2.0)));
+    let value = fields([(KIND, text("TeSinExpr"))]);
+    let wrong = fields([("expression", fields([("value", value)]))]);
+    let error = with_tree(source, wrong).unwrap_err().message;
+    assert!(
+        error.starts_with("$tree.expression.value is not one of TeExpressionExpr_value ("),
+        "{error}"
+    );
 }
 
 /// The answer of the tree walker and of the compiled form, which must agree.
@@ -132,14 +440,18 @@ fn run(source: &str, kind: &str, types: &TypeTable, context: &Context) -> Result
 
 #[test]
 fn formulas_with_the_users_types_answer_as_in_java() {
+    answers("cases.tsv", &table(), &context());
+}
+
+fn answers(cases: &str, table: &TypeTable, context: &Context) {
     let mut wrong = Vec::new();
-    let rows = shared("cases.tsv");
+    let rows = shared(cases);
     assert!(rows.len() > 60);
     for row in rows {
         let [kind, expected, source] = row.as_slice() else {
             panic!("{row:?}")
         };
-        let answer = match run(source, kind, &table(), &context()) {
+        let answer = match run(source, kind, table, context) {
             Ok(value) => java_string(&value),
             Err(error) if error.kind == ErrorKind::Calculation => "!".to_owned(),
             Err(error) => error.to_string(),
@@ -153,19 +465,25 @@ fn formulas_with_the_users_types_answer_as_in_java() {
 
 #[test]
 fn what_the_table_does_not_have_is_told_with_its_place_before_the_evaluation() {
-    let table = table();
+    rejections("errors.tsv", &table());
+}
+
+fn rejections(cases: &str, table: &TypeTable) {
     let mut found = String::new();
-    let rows = shared("errors.tsv");
+    let rows = shared(cases);
     for row in &rows {
         let source = &row[0];
-        let line = match parse_with_types(source, &table) {
+        let line = match parse_with_types(source, table) {
             Err(FrontendError::TypeMismatch { message, span }) => {
                 format!("{source}\t{}-{}\t{message}\n", span.start, span.end)
             }
             other => format!("{source}\t{other:?}\n"),
         };
         found.push_str(&line);
-        assert!(Program::with_types(source, Options::default(), &table).is_err());
+        assert!(
+            Program::with_types(source, Options::default(), table).is_err(),
+            "{source}"
+        );
     }
     let expected: String = rows.iter().map(|row| row.join("\t") + "\n").collect();
     assert!(found == expected, "found:\n{found}");

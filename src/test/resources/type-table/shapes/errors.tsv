@@ -1,0 +1,67 @@
+# 「どれか 1 つ」と「並び」（#293）で断る式: 式、位置（code point）、理由
+match{$pay == Card -> 1, $pay == Cash -> 2}	0-43	this match has no case for Free of Payment
+match{$pay == Card -> 1}	0-24	this match has no case for Cash, Free of Payment
+match{$pay == Card -> 1, $cash == Cash -> 2, $pay == Free -> 3}	25-43	a match without default needs cases that compare one variable with its candidates; add default -> ...
+match{$pay == Card -> 1, $pay != Card -> 2}	25-42	a match without default needs cases that compare one variable with its candidates; add default -> ...
+if($pay == Card){1}else{match{$pay == Cash -> 2}}	24-48	this match has no case for Free of Payment
+match{$note == string -> 1, $note == number -> 2}	0-49	this match has no case for boolean, Card of Note
+match{$order.payment == Card -> 1, $order.payment == Free -> 3}	0-63	this match has no case for Cash of Payment
+$pay == Cheque	8-14	Payment has no alternative Cheque (alternatives: Card, Cash, Free)
+Cheque == $pay	0-6	Payment has no alternative Cheque (alternatives: Card, Cash, Free)
+$pay.in(Card, Cheque)	14-20	Payment has no alternative Cheque (alternatives: Card, Cash, Free)
+$pay.limit	4-10	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+if($pay == Card){$pay.drawer}else{0}	21-28	Card has no field drawer (fields: number, limit, rank)
+if($pay == Cash){$pay.limit + 1}else{$pay.limit}	41-47	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+if($pay == Card | $size > 0){$pay.limit}else{0}	33-39	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+if($pay == Card){$cash.limit}else{0}	22-28	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+match{$pay == Card -> $pay.drawer, $pay == Cash -> 1, $pay == Free -> 0}	26-33	Card has no field drawer (fields: number, limit, rank)
+match{$pay == Card -> 1, default -> $pay.drawer}	40-47	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+$pay == 'Card'	0-14	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+$pay == $cash	0-13	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+$pay < Card	0-11	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+$pay + 1	0-4	Payment cannot be added
+$pay.in('Card')	0-15	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+$pay.trim()	0-4	expected string, found Payment
+if($size > 0){$pay}else{$cash}	14-18	Payment is one of several types; it cannot be chosen here
+$note + 'x'	0-5	Note cannot be added
+describe($card)	9-14	expected Payment, found Card
+describe(Card)	9-13	unknown name Card
+describe('Card')	9-15	expected Payment, found string
+say($items)	4-10	expected Note, found Items
+var $p as Payment set $card; 1	22-27	expected Payment, found Card
+call f($pay) Payment f($p as Payment){ $p }	13-20	Payment is one of several types; a method cannot return it
+call f() Items f(){ $items }	9-14	Items is a list; a method cannot return it
+$card == Card	0-13	Card is a record; compare its fields
+Card == Cash	0-4	unknown name Card
+$items.at(0).prise	12-18	Item has no field prise (fields: name, price, rank, paid)
+$items.at(0).price == 'a'	22-25	expected Yen, found string
+$items.at(0) + 1	0-12	Item cannot be added
+$items.at(0).rank == gald	21-25	Rank has no candidate gald (candidates: gold, silver, bronze)
+$ranks.at(0) == gald	16-20	Rank has no candidate gald (candidates: gold, silver, bronze)
+$ranks.at(0) == 'gold'	16-22	expected Rank, found string
+$ranks.at(0) + 1	0-16	Rank cannot be added to a number
+$ranks.at(1).name	12-17	Rank has no fields
+$grid.at(0).at(0).x	17-19	number has no fields
+$grid.at(0) + 1	0-11	Row cannot be added
+$items.price	6-12	Items is a list; read an element with .at(0)
+$items.at(-1).price	6-13	.at() takes a whole number written here; the first element is .at(0)
+$items.at($size).price	6-16	.at() takes a whole number written here; the first element is .at(0)
+$items.at(1.5).price	6-14	.at() takes a whole number written here; the first element is .at(0)
+$items.at().price	6-11	.at() takes a whole number written here; the first element is .at(0)
+$items.at(12345678901).price	6-22	12345678901 is too large for .at()
+$items.size(1)	6-14	Items is a list; it has .at(0) and .size()
+$items.first()	6-14	Items is a list; it has .at(0) and .size()
+$items[0:1]	0-6	expected string, found Items
+$items == $order.items	0-22	Items is a list; compare its elements
+$items + 1	0-6	Items cannot be added
+$items.in(gold)	0-15	.in() needs a string, found Items
+if($size > 0){$items}else{$items}	14-20	Items is a list; choose one of its elements
+total($ranks)	6-12	expected Items, found Ranks
+total($items.at(0))	6-18	expected Items, found Item
+total($grid)	6-11	expected Items, found Grid
+$order.items.at(0).paid.limit	23-29	Payment is one of several types; compare it with one of them first (Card, Cash, Free)
+$order.at(0)	0-6	expected string, found Order
+cart().at(0)	0-6	expected string, found Items
+$x as Items.at(0).totl	17-22	Item has no field totl (fields: name, price, rank, paid)
+/* 注 */ $items.at(0).totl // 後ろ	20-31	Item has no field totl (fields: name, price, rank, paid)
+$size == Card	9-13	unknown name Card

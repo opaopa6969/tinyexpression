@@ -1,0 +1,19 @@
+# 953 式のうち、木が文法の @mapping から作った表に合わない式（#293）: 式、合わない場所、そこにある節。
+# 文法どおりに読むと作れない木を、型を決める側がわざと作っている所。(… ? … : …) は #291 の ternary-is-number、
+# 型を書いた match は root-hint（docs/type-neutral-reading.md）
+match{1==1->$count as number ,default->$defaultValue}	$tree.expression.value	TeNumberMatchExpr
+(true ? 'yes' : 'no')	$tree.expression.value.left	TeTernaryExpr
+(false ? 'yes' : 'no')	$tree.expression.value.left	TeTernaryExpr
+(true ? true : false)	$tree.expression.value.left.left.left.value	TeTernaryExpr
+(false ? true : false)	$tree.expression.value.left.left.left.value	TeTernaryExpr
+match{1==1->$val as number,default->0}	$tree.expression.value	TeNumberMatchExpr
+match{true->$s as string,default->$t String}	$tree.expression.value	TeStringMatchExpr
+match{true->$b as boolean,default->$c Boolean}	$tree.expression.value	TeBooleanMatchExpr
+match{1==1->$val,default->$val as boolean}	$tree.expression.value	TeBooleanMatchExpr
+match{1==1->$val,default->$val as number}	$tree.expression.value	TeNumberMatchExpr
+match{1==1->$lunch as string ,default->$defaultValue}	$tree.expression.value	TeStringMatchExpr
+match{true->$n as number,default->$m Float}	$tree.expression.value	TeNumberMatchExpr
+var $n as number;match{true->$n as number,default->$n Float}	$tree.expression.value	TeNumberMatchExpr
+var $s as string;match{true->$s as string,default->$s String}	$tree.expression.value	TeStringMatchExpr
+(true?'left':'right')	$tree.expression.value.left	TeTernaryExpr
+(false?true:false)	$tree.expression.value.left.left.left.value	TeTernaryExpr
