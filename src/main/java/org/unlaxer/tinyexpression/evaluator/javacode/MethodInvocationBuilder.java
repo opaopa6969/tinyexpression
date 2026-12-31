@@ -80,11 +80,11 @@ public class MethodInvocationBuilder implements TokenCodeBuilder{
       return true;
     }
     if (parameter.parser instanceof StringVariableMethodParameterParser) {
-      builder.append("calculateContext.getString(" + quoted + ").orElse(\"\")");
+      builder.append(VariableValueCode.string(quoted, "\"\""));
       return true;
     }
     if (parameter.parser instanceof BooleanVariableMethodParameterParser) {
-      builder.append("calculateContext.getBoolean(" + quoted + ").orElse(false)");
+      builder.append(VariableValueCode.condition(quoted, "false"));
       return true;
     }
     return false;

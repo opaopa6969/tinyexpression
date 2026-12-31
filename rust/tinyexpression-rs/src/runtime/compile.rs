@@ -15,8 +15,8 @@ use std::collections::HashMap;
 use super::java;
 use super::ops::{self, err, Cmp, Declared, Equality, Math1, Op, Pred, Scope, StrFn, R};
 use super::walk::{
-    computed_equality_operands, declare_parameters, exact_variable_of_binary,
-    variable_equality_operands, without_parentheses, EqualityOperand,
+    computed_equality_operands, computes_its_own_numbers, declare_parameters,
+    exact_variable_of_binary, variable_equality_operands, without_parentheses, EqualityOperand,
 };
 use super::{
     Context, ErrorKind, EvalError, ExternalCall, ExternalError, Host, NumberType, Program,
@@ -83,6 +83,7 @@ pub(crate) fn compile_program(program: &Program) -> Compiled {
         program,
         number_type: program.options.number_type,
         result_type: program.options.result_type,
+        in_condition: false,
         imports: HashMap::new(),
         declared: HashMap::new(),
         method_index: None,
@@ -102,6 +103,8 @@ struct Compiler<'p> {
     program: &'p Program,
     number_type: NumberType,
     result_type: ResultType,
+    /// Inside a condition: see [`computes_its_own_numbers`].
+    in_condition: bool,
     imports: HashMap<String, (String, Option<String>)>,
     declared: HashMap<String, Declared>,
     /// `None` while compiling code that runs before the formula's methods are registered.
@@ -122,7 +125,21 @@ fn java_string_or_empty(value: &Value) -> String {
 }
 
 impl Compiler<'_> {
+    /// The condition of an `if`, a ternary or a `match` case (#306).
+    fn condition(&mut self, node: &Ast) -> Code {
+        let outer = std::mem::replace(&mut self.in_condition, true);
+        let code = self.node(node);
+        self.in_condition = outer;
+        code
+    }
+
     fn node(&mut self, node: &Ast) -> Code {
+        if self.in_condition && computes_its_own_numbers(node) {
+            self.in_condition = false;
+            let code = self.node(node);
+            self.in_condition = true;
+            return code;
+        }
         let nt = self.number_type;
         match node {
             Ast::FormulaExpr {
@@ -258,7 +275,7 @@ impl Compiler<'_> {
                 elseExpr,
                 ..
             } => {
-                let condition = self.node(condition);
+                let condition = self.condition(condition);
                 let then_code = self.node(thenExpr);
                 let else_code = self.node(elseExpr);
                 Box::new(move |x, env| {
@@ -624,7 +641,7 @@ impl Compiler<'_> {
                         condition, value, ..
                     } = case
                     {
-                        cases.push((self.node(condition), self.node(value)));
+                        cases.push((self.condition(condition), self.node(value)));
                     }
                 }
                 let default = self.node(defaultCase);
@@ -766,7 +783,7 @@ impl Compiler<'_> {
 
     fn binary_expr(&mut self, node: &Ast) -> Code {
         let variable = exact_variable_of_binary(node);
-        let body: Code = if !self.result_type.is_number() {
+        let body: Code = if self.in_condition || !self.result_type.is_number() {
             let mut current = node;
             let mut text = None;
             while let Ast::BinaryExpr {

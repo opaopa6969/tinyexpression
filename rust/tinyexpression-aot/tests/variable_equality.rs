@@ -119,3 +119,45 @@ fn generated_code_answers_the_type_decisions() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// `if` inside `if` (issues #303 and #306; `NestedIfAllBackendsTest`, `tests/nested_if.rs`), plus a
+/// condition whose inner branch is a variable without a type.
+#[test]
+fn generated_code_answers_the_nested_if_table() {
+    let mut rows: Vec<_> = rows(include_str!(
+        "../../../src/test/resources/nested-if/cases.tsv"
+    ))
+    .collect();
+    rows.push(vec![
+        "condition_variable_boolean",
+        "float",
+        "if(if($c){if(true){$b}else{false}}else{false}){1}else{0}",
+        "c:boolean=true,b:boolean=true",
+        "1",
+    ]);
+    rows.push(vec![
+        "condition_argument",
+        "float",
+        "if(min(if($c){if(true){$t}else{1}}else{1}, 9) > 4){1}else{0}",
+        "c:boolean=true,t:string=5",
+        "1",
+    ]);
+    let cases: Vec<_> = rows
+        .iter()
+        .map(|row| Case(row[0], row[2].to_owned(), row[1], row[3]))
+        .collect();
+    let mut failures = vec![];
+    for (row, (kind, text)) in rows.iter().zip(answers(&cases, "nested")) {
+        let text = match row[1] {
+            "float" => text.trim_end_matches(".0"),
+            _ => &text,
+        };
+        if text != row[4] {
+            failures.push(format!(
+                "{} {} ({}): expected {}, got {kind} {text}",
+                row[0], row[2], row[3], row[4]
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

@@ -48,6 +48,8 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
   private final Map<String, ExpressionType> declaredVariableTypes;
   private final Map<String, ImportTarget> imports = new LinkedHashMap<>();
   private final Map<String, TinyExpressionP4AST> methods = new LinkedHashMap<>();
+  /** Inside a condition: see {@link #evalCondition}. */
+  private boolean inCondition;
 
   public P4TypedAstEvaluator(SpecifiedExpressionTypes types, CalculationContext context) {
     this(types, context, null, null);
@@ -93,6 +95,52 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     this.sourceText = java.util.Objects.requireNonNull(sourceText, "sourceText");
     this.declaredVariableTypes = declaredVariableTypes == null
         ? new LinkedHashMap<>() : new LinkedHashMap<>(declaredVariableTypes);
+  }
+
+  /**
+   * The condition of an {@code if}, a ternary or a {@code match} case (#306). It is a boolean
+   * whatever the formula returns, so an operator-less {@code BinaryExpr} in it (an {@code if} inside
+   * a branch of an {@code if}) passes its value on, as it does in a formula whose result is not a
+   * number. A part that needs a number ({@code >}, {@code +}) still converts its own operands.
+   */
+  private boolean evalCondition(TinyExpressionP4AST condition) {
+    boolean outer = inCondition;
+    inCondition = true;
+    try {
+      return Boolean.TRUE.equals(toBoolean(eval(condition)));
+    } finally {
+      inCondition = outer;
+    }
+  }
+
+  @Override
+  public Object eval(TinyExpressionP4AST node) {
+    if (!inCondition || !computesItsOwnNumbers(node)) {
+      return super.eval(node);
+    }
+    inCondition = false;
+    try {
+      return super.eval(node);
+    } finally {
+      inCondition = true;
+    }
+  }
+
+  /**
+   * Functions and calls, whose arguments are evaluated as anywhere else in the formula even inside a
+   * condition (#306).
+   */
+  private static boolean computesItsOwnNumbers(TinyExpressionP4AST node) {
+    return node instanceof SinExpr || node instanceof CosExpr || node instanceof TanExpr
+        || node instanceof SqrtExpr || node instanceof AbsExpr || node instanceof RoundExpr
+        || node instanceof CeilExpr || node instanceof FloorExpr || node instanceof LogExpr
+        || node instanceof ExpExpr || node instanceof MinExpr || node instanceof MaxExpr
+        || node instanceof PowExpr || node instanceof ToNumExpr
+        || node instanceof MethodInvocationExpr
+        || node instanceof ExternalBooleanInvocationExpr
+        || node instanceof ExternalNumberInvocationExpr
+        || node instanceof ExternalStringInvocationExpr
+        || node instanceof ExternalObjectInvocationExpr;
   }
 
   private record ImportTarget(String className, String methodName) {}
@@ -196,7 +244,7 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     if (variableLike != null) {
       return variableLike;
     }
-    if (!resultType.isNumber()) {
+    if (inCondition || !resultType.isNumber()) {
       TinyExpressionP4AST semanticNode = unwrapTransparentBinary(node);
       if (semanticNode != node) {
         return eval(semanticNode);
@@ -648,15 +696,13 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     // a char-scanning re-parse of the original formula) was a correctness crutch from when the mapped
     // IfExpr sub-trees were unfaithful; with the mapper fixes (#43/#32/#35/#49) and memoization the
     // condition/branch nodes evaluate correctly on their own, so the shadow is removed (#49 follow-up).
-    Object conditionValue = eval(node.condition());
-    boolean cond = Boolean.TRUE.equals(toBoolean(conditionValue));
-    BranchExpressionExpr branch = cond ? node.thenExpr() : node.elseExpr();
+    BranchExpressionExpr branch = evalCondition(node.condition()) ? node.thenExpr() : node.elseExpr();
     return eval(branch);
   }
 
   @Override
   protected Object evalTernaryExpr(TernaryExpr node) {
-    return Boolean.TRUE.equals(toBoolean(eval(node.condition())))
+    return evalCondition(node.condition())
         ? eval(node.thenExpr()) : eval(node.elseExpr());
   }
 
@@ -768,11 +814,11 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
   private Object tryEvalCase(TinyExpressionP4AST caseNode) {
     // All case nodes have condition() and value()
     if (caseNode instanceof NumberCaseExpr c) {
-      if (Boolean.TRUE.equals(toBoolean(eval(c.condition())))) return eval(c.value());
+      if (evalCondition(c.condition())) return eval(c.value());
     } else if (caseNode instanceof StringCaseExpr c) {
-      if (Boolean.TRUE.equals(toBoolean(eval(c.condition())))) return eval(c.value());
+      if (evalCondition(c.condition())) return eval(c.value());
     } else if (caseNode instanceof BooleanCaseExpr c) {
-      if (Boolean.TRUE.equals(toBoolean(eval(c.condition())))) return eval(c.value());
+      if (evalCondition(c.condition())) return eval(c.value());
     }
     return null;
   }

@@ -19,6 +19,8 @@ pub(crate) struct Walker<'a, 'c, 'h, 'hh> {
     methods: HashMap<String, &'a Ast>,
     declared: HashMap<String, Declared>,
     depth: usize,
+    /// Inside a condition: see [`computes_its_own_numbers`].
+    in_condition: bool,
     /// Observer of every step (issue #201 stage 3); `None` on the untraced path.
     trace: Option<&'h mut dyn TraceHook>,
 }
@@ -42,6 +44,38 @@ fn unwrap_transparent(node: &Ast) -> Unwrapped<'_> {
             _ => return Unwrapped::Node(current),
         }
     }
+}
+
+/// Functions and calls, whose arguments are evaluated as anywhere else in the formula even inside a
+/// condition (#306).
+///
+/// The condition of an `if`, a ternary or a `match` case is a boolean whatever the formula returns,
+/// so an operator-less `BinaryExpr` in it (an `if` inside a branch of an `if`) passes its value on,
+/// as it does in a formula whose result is not a number. A part that needs a number (`>`, `+`)
+/// still converts its own operands.
+pub(crate) fn computes_its_own_numbers(node: &Ast) -> bool {
+    matches!(
+        node,
+        Ast::SinExpr { .. }
+            | Ast::CosExpr { .. }
+            | Ast::TanExpr { .. }
+            | Ast::SqrtExpr { .. }
+            | Ast::AbsExpr { .. }
+            | Ast::RoundExpr { .. }
+            | Ast::CeilExpr { .. }
+            | Ast::FloorExpr { .. }
+            | Ast::LogExpr { .. }
+            | Ast::ExpExpr { .. }
+            | Ast::MinExpr { .. }
+            | Ast::MaxExpr { .. }
+            | Ast::PowExpr { .. }
+            | Ast::ToNumExpr { .. }
+            | Ast::MethodInvocationExpr { .. }
+            | Ast::ExternalBooleanInvocationExpr { .. }
+            | Ast::ExternalNumberInvocationExpr { .. }
+            | Ast::ExternalStringInvocationExpr { .. }
+            | Ast::ExternalObjectInvocationExpr { .. }
+    )
 }
 
 /// A variable of an equality and the type it is read as.
@@ -211,6 +245,7 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
             methods: HashMap::new(),
             declared: HashMap::new(),
             depth: 0,
+            in_condition: false,
             trace: None,
         }
     }
@@ -259,7 +294,21 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
         }
     }
 
+    /// The condition of an `if`, a ternary or a `match` case (#306).
+    fn condition(&mut self, node: &'a Ast) -> Result<bool, EvalError> {
+        let outer = std::mem::replace(&mut self.in_condition, true);
+        let value = self.eval(node);
+        self.in_condition = outer;
+        Ok(ops::to_boolean(&value?))
+    }
+
     fn eval_node(&mut self, node: &'a Ast) -> R {
+        if self.in_condition && computes_its_own_numbers(node) {
+            self.in_condition = false;
+            let value = self.eval_node(node);
+            self.in_condition = true;
+            return value;
+        }
         match node {
             Ast::FormulaExpr {
                 imports,
@@ -398,12 +447,8 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                 elseExpr,
                 ..
             } => {
-                let condition = self.eval(condition)?;
-                self.eval(if ops::to_boolean(&condition) {
-                    thenExpr
-                } else {
-                    elseExpr
-                })
+                let condition = self.condition(condition)?;
+                self.eval(if condition { thenExpr } else { elseExpr })
             }
             Ast::ArgumentExpressionExpr { value, .. }
             | Ast::ExpressionExpr { value, .. }
@@ -681,7 +726,7 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                         } => (condition, value),
                         _ => continue,
                     };
-                    if ops::to_boolean(&self.eval(condition)?) {
+                    if self.condition(condition)? {
                         let result = self.eval(value)?;
                         if result != Value::Null {
                             return Ok(result);
@@ -745,7 +790,7 @@ impl<'a, 'c, 'h, 'hh> Walker<'a, 'c, 'h, 'hh> {
                 return Ok(resolved);
             }
         }
-        if !self.result_type().is_number() {
+        if self.in_condition || !self.result_type().is_number() {
             match unwrap_transparent(node) {
                 Unwrapped::Node(inner) if !std::ptr::eq(inner, node) => return self.eval(inner),
                 Unwrapped::Text(text) => return self.leaf(text),
