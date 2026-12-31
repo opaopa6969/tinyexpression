@@ -28,7 +28,13 @@ public final class P4RootProjection {
     if (value instanceof ComparisonExpr) return true;
     if (value instanceof StringComparisonExpr comparison) return numericAtom(comparison.left().left());
     if (value instanceof BooleanEqualityExpr equality) return numericAtom(equality.left());
-    return numericAtom(value);
+    // A boolean `if` alone, in parentheses, was never a prefix of something longer (#291).
+    return !withoutOperator(expression) && numericAtom(value);
+  }
+
+  private static boolean withoutOperator(BooleanOrExpr expression) {
+    return expression.op().isEmpty() && expression.left().op().isEmpty()
+        && expression.left().left().op().isEmpty();
   }
 
   /** Whether a complete operand belongs to NumberFactor, based on the recognized AST. */
@@ -48,12 +54,7 @@ public final class P4RootProjection {
           && match.moreCases().stream().allMatch(entry -> numericAtom(entry.value().value()))
           && numericAtom(match.defaultCase().value().value());
     }
-    if (value instanceof BooleanOrExpr disjunction && disjunction.op().isEmpty()) {
-      var conjunction = disjunction.left();
-      var exclusive = conjunction.left();
-      return conjunction.op().isEmpty() && exclusive.op().isEmpty()
-          && numericAtom(exclusive.left().value());
-    }
-    return false;
+    return value instanceof BooleanOrExpr disjunction && withoutOperator(disjunction)
+        && numericAtom(disjunction.left().left().left().value());
   }
 }

@@ -269,6 +269,19 @@ public class TypeNeutralReaderTest {
     assertFalse(TypeNeutralReader.read("1 +").isPresent());
   }
 
+  /** #291: where the reading assumed a type, in the words of the Rust {@code type_notes}. */
+  @Test
+  public void assumedTypesAreReportedWhereTheyStand() throws Exception {
+    for (String line : Files.readString(TESTS.resolve("type-neutral/notes.tsv")).split("\n")) {
+      if (line.startsWith("#")) continue;
+      String[] fields = line.split("\t", -1);
+      List<String> notes = TypeNeutralReader.read(fields[0]).orElseThrow().notes().stream()
+          .map(note -> note.span().start() + "-" + note.span().end() + " " + note.message())
+          .toList();
+      assertEquals(fields[0], fields[1], String.join("; ", notes));
+    }
+  }
+
   /** #290: after these words the typed grammar said what comes next; the message says it too. */
   @Test
   public void anUnknownNameSaysHowToGoOnAfterAFunctionOrADeclarationWord() {

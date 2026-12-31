@@ -1729,7 +1729,7 @@ fn typed_match(expression: &Node) -> bool {
             .iter()
             .map(|case| &case_(case).g_value)
             .chain([&default_(&node.g_defaultCase).g_value])
-            .any(typed_variable),
+            .any(|value| typed_variable(value)),
         Some(Paren(paren)) => paren.g_thenExpr.is_none() && typed_match(&paren.g_value),
         _ => false,
     }

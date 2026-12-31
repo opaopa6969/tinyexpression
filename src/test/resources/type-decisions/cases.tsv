@@ -1,0 +1,37 @@
+# #291 で決めた型の決まりの答え。Java の TypeDecisionsAllBackendsTest（6 方式）と Rust の tests/type_decisions.rs が読む。
+# id<TAB>式<TAB>結果の型<TAB>変数（名前:種類=値、- はなし）<TAB>AST 系と Rust の答え<TAB>JAVA_CODE 系<TAB>DSL_JAVA_CODE 系<TAB>前の答え（AST 系の ubnfc）
+# failed は例外（作れない・計算できない）、= は AST 系と同じ。JAVA_CODE の文法が読めない式は failed になる（#300）。
+branch-eq-strings	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:string=x,b:string=y	false	=	=	failed
+branch-eq-same	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:string=x,b:string=x	true	=	=	failed
+branch-ne-strings	if($c){$a != $b}else{false}	boolean	c:boolean=true,a:string=x,b:string=y	true	=	=	failed
+branch-eq-numbers	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:number=1,b:number=2	false	=	=	=
+branch-eq-booleans	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:boolean=true,b:boolean=false	false	=	=	failed
+branch-eq-zero-missing	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:number=0	false	=	=	true
+branch-eq-number-string	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:number=1,b:string=1	false	=	=	true
+branch-eq-texts	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:string=1,b:string=1.0	false	=	=	true
+condition-eq-texts	if($a == $b){1}else{0}	float	a:string=1,b:string=1.0	0	=	=	=
+argument-eq	external org.unlaxer.tinyexpression.NewlyReadableExternals#check($a == $b)	float	c:boolean=true,a:string=x,b:string=y	0	=	=	failed
+ternary-suffix	($c ? 'a' : 'b') + 'c'	string	c:boolean=true	ac	failed	failed	failed
+ternary-argument	toUpperCase(($c ? 'a' : 'b'))	string	c:boolean=true	A	failed	failed	failed
+ternary-compared	if(($c ? 'a' : 'b') == 'a'){1}else{0}	float	c:boolean=true	1	failed	failed	failed
+ternary-condition	if(($c ? true : false)){1}else{0}	float	c:boolean=true	1	failed	failed	failed
+ternary-number	($c ? 1 : 2) + 1	float	c:boolean=true	2	failed	failed	=
+ternary-alone	($c ? 'yes' : 'no')	string	c:boolean=true	yes	failed	failed	=
+if-suffix	if($c){'x'}else{'y'} + $a	string	c:boolean=true,a:string=x,b:string=y	xx	=	=	failed
+if-parenthesized	(if($c){true}else{false})	string	c:boolean=true	true	failed	failed	=
+if-number-in-text	'x' + if($c){1}else{2}	string	c:boolean=true	x1.0	failed	failed	=
+typed-first	$a as string + $b	string	c:boolean=true,a:string=x,b:string=y	xy	=	=	failed
+typed-second	$a + $b as string	string	c:boolean=true,a:string=x,b:string=y	xy	failed	failed	failed
+typed-branch	if($c){$a as string + $b}else{'n'}	string	c:boolean=true,a:string=x,b:string=y	xy	=	=	failed
+declared	var $x as string set 'p'; $x + $x	string	-	pp	failed	failed	failed
+declared-by-value	var $x set 'p'; $x + $x	string	-	pp	failed	failed	failed
+declared-by-if	var $x set if($c){'p'}else{'q'}; $x	string	c:boolean=true	p	failed	failed	failed
+declared-alone	var $a as string set if not exists 'p'; $a	string	a:number=18	18.0	failed	failed	=
+parameter	call j($a, $b) string j($p as string, $q as string){if($c){$p + $q}else{''}}	string	c:boolean=true,a:string=x,b:string=y	xy	failed	failed	failed
+returned	call s() + call s() string s(){'v'}	string	-	vv	failed	=	failed
+match-declared	var $x as string set 'p'; match{$c -> $x, default -> $b}	string	c:boolean=true,a:string=x,b:string=y	p	failed	failed	failed
+match-typed-number	match{1==1->$a as string,default->$b}	float	c:boolean=true,a:string=x,b:string=y	failed	=	=	=
+unknown-numbers	$a + $b	float	c:boolean=true,a:number=1,b:number=2	3	=	=	=
+unknown-strings	$a + $b	float	c:boolean=true,a:string=x,b:string=y	failed	0	0	=
+unknown-missing	$a + $b	float	-	0	=	=	=
+unknown-digit-strings	$a + $b	float	a:string=1,b:string=2	3	0	0	=

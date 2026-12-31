@@ -20,7 +20,7 @@ use tinyexpression_rs::formula_info::{self, LoaderOptions};
 use tinyexpression_rs::runtime::{
     Context, ContextClock, Host, NoExternals, Options, Program, ResultType, XorShiftRandom,
 };
-use tinyexpression_rs::type_neutral::{parse_with_old_rules, type_notes, HiddenRule};
+use tinyexpression_rs::type_neutral::{parse_with_old_rules, HiddenRule};
 use tinyexpression_rs::{api, parse_with_engine, Ast, FrontendError, P4Engine, Value};
 
 /// The typed reading, the default before #290.

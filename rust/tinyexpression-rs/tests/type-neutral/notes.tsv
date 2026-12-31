@@ -1,0 +1,18 @@
+# 型を仮定した場所（#291）。Java の TypeNeutralReaderTest と Rust の tests/type_decisions.rs が読む。式<TAB>位置と文（なければ空）
+$a + $b	0-7 + of unknown types adds numbers
+$a + 1	
+$a	
+$a == $b	
+$a > $b	
+$a + $b == 'x'	
+($a + $b) * 2	
+$a as string + $b	
+var $a as string; $a + $b	
+if($c){$a + $b}else{$a}	7-14 + of unknown types adds numbers
+match{$c -> $a, default -> $b}	0-30 this match of unknown types gives a number
+match{$c -> $a, default -> 'x'}	
+var $x set $y; $x	0-15 a variable declared without a type is a number
+$a + $b == $d + $e	0-18 this comparison of unknown types compares numbers
+if($c){'x'}else{'y'} & true	0-21 this if gives a string, read as a boolean
+'x' + if($c){1}else{2}	6-22 this if gives a number, read as a string
+if($c){'x'}else{$a} + $b	
