@@ -22,8 +22,8 @@ use std::fmt::Write as _;
 use super::java;
 use super::ops::{self, Cmp, Declared, Equality, Math1, Op, Pred, StrFn, R};
 use super::walk::{
-    computed_equality_operands, declare_parameters, exact_variable_of_binary,
-    variable_equality_operands, without_parentheses, EqualityOperand,
+    computed_equality_operands, computes_its_own_numbers, declare_parameters,
+    exact_variable_of_binary, variable_equality_operands, without_parentheses, EqualityOperand,
 };
 use super::{ErrorKind, EvalError, NumberType, Program, ResultType};
 use crate::generated::ast::{Ast, AstValue};
@@ -56,6 +56,7 @@ pub fn generate(program: &Program) -> Result<String, Unsupported> {
         program,
         number_type: program.options.number_type,
         result_type: program.options.result_type,
+        in_condition: false,
         imports: HashMap::new(),
         declared: HashMap::new(),
         method_index: None,
@@ -100,6 +101,8 @@ struct Generator<'p> {
     program: &'p Program,
     number_type: NumberType,
     result_type: ResultType,
+    /// Inside a condition: see [`computes_its_own_numbers`].
+    in_condition: bool,
     imports: HashMap<String, (String, Option<String>)>,
     declared: HashMap<String, Declared>,
     method_index: Option<HashMap<String, usize>>,
@@ -202,7 +205,21 @@ impl Generator<'_> {
         Ok(self.code(&literal))
     }
 
+    /// The condition of an `if`, a ternary or a `match` case (#306).
+    fn condition(&mut self, node: &Ast) -> Gen {
+        let outer = std::mem::replace(&mut self.in_condition, true);
+        let code = self.node(node);
+        self.in_condition = outer;
+        code
+    }
+
     fn node(&mut self, node: &Ast) -> Gen {
+        if self.in_condition && computes_its_own_numbers(node) {
+            self.in_condition = false;
+            let code = self.node(node);
+            self.in_condition = true;
+            return code;
+        }
         let nt = self.number_type;
         let span = node.span();
         Ok(match node {
@@ -332,7 +349,7 @@ impl Generator<'_> {
                 elseExpr,
                 ..
             } => {
-                let condition = self.node(condition)?;
+                let condition = self.condition(condition)?;
                 let then_code = self.node(thenExpr)?;
                 let else_code = self.node(elseExpr)?;
                 self.code(&format!(
@@ -678,7 +695,7 @@ impl Generator<'_> {
                         condition, value, ..
                     } = case
                     {
-                        let condition = self.node(condition)?;
+                        let condition = self.condition(condition)?;
                         let value = self.node(value)?;
                         let _ = writeln!(
                             body,
@@ -812,7 +829,7 @@ impl Generator<'_> {
 
     fn binary_expr(&mut self, node: &Ast) -> Gen {
         let variable = exact_variable_of_binary(node);
-        let body = if !self.result_type.is_number() {
+        let body = if self.in_condition || !self.result_type.is_number() {
             let mut current = node;
             let mut text = None;
             while let Ast::BinaryExpr {

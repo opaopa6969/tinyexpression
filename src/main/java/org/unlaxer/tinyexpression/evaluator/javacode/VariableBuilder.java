@@ -14,15 +14,26 @@ import org.unlaxer.tinyexpression.parser.SetterParser;
 import org.unlaxer.tinyexpression.parser.VariableParser;
 
 public class VariableBuilder {
- 
+
+   /** 変数の値を取り出すコード。{@code absent} は、値が渡されていないときの式（{@link VariableValueCode}）。 */
+   @FunctionalInterface
+   interface Access {
+     String code(String quotedName, String absent);
+   }
+
+   /** {@code $a as number} のように、変数そのものに型が書いてあるか。 */
+   static boolean isTypeWritten(Token variable) {
+     TypedToken<VariableParser> typed = variable.typed(VariableParser.class);
+     String name = typed.getParser().getVariableName(typed);
+     return false == variable.getToken().map(String::strip).orElse("").equals("$" + name);
+   }
+
    public static void build(TokenCodeBuilder parentBuilder , SimpleJavaCodeBuilder builder,
        TypedToken<VariableParser> token ,
        TinyExpressionTokens tinyExpressionTokens , Class<? extends SetterParser> setterParserClass,
-       String defaultValue , String getMethod , String setAndGetMethod , ExpressionType variableType) {
+       String defaultValue , Access access , String setAndGetMethod) {
      
      VariableParser variableParser = token.getParser();
-     
-     boolean isOptional = true;
      
      List<Token> variableDeclarationsTokens = tinyExpressionTokens.getVariableDeclarationTokens();
      
@@ -35,6 +46,7 @@ public class VariableBuilder {
        return;
      }
      
+     String quotedName = JavaStringLiterals.quote(variableName);
      boolean isMatch =false;
      for (Token declarationTtoken : variableDeclarationsTokens) {
        TypedToken<? extends VariableParser> nakedVariableToken = 
@@ -61,21 +73,16 @@ public class VariableBuilder {
          
          if(ifNotExists.isPresent()) {
            
-           builder.append("calculateContext."+getMethod+"(").w(variableName).append(").orElse("+expseeionString+")");
+           builder.append(access.code(quotedName, expseeionString));
          }else {
            builder.append("calculateContext."+setAndGetMethod+"(").w(variableName).append(","+expseeionString+")");
-           isOptional = false;
          }
          isMatch = true;
          break;
        }
      }
      if(false == isMatch) {
-       builder.append("calculateContext."+getMethod+"(").w(variableName).append(").orElse("+defaultValue+")");
-     }
-     
-     if(variableType.isNumber() && isOptional) {
-    	 builder.append(".floatValue()");
+       builder.append(access.code(quotedName, defaultValue));
      }
    }
 

@@ -17,6 +17,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - 表を渡さなければ何も変わらない。詳しくは [docs/type-tables.md](docs/type-tables.md)。
 
 ### Changed
+- **計算の答えが変わる変更（#305）**: コードを作る方式（`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR`・`DSL_JAVA_CODE`・
+  `P4_DSL_JAVA_CODE`）が、使う場所や宣言と違う種類で渡された変数の値を、黙って 0・空文字・偽・既定の値とみなすのをやめた。
+  `AST_EVALUATOR` 系と Rust の答えに合わせた（AST 系と Rust は変わらない）。
+
+  | 式 | 渡した値 | 前 | いま |
+  |---|---|---|---|
+  | `$a + $b` | 文字列の `'1'` と `'2'` | 0 | 3 |
+  | `$a + $b` | 文字列の `'x'` と `'y'` | 0 | 例外（`CalculationException`） |
+  | `if($a > 1){1}else{0}` | 文字列の `'18'` | 0 | 1 |
+  | `'x' + $a` | 数の 18 | `x` | `x18.0` |
+  | `if($a){1}else{0}` | 文字列の `'true'` | 0 | 1 |
+  | `sqrt($a)` | 文字列の `'9'` | 0 | 例外 |
+  | `$a`（結果の型は数） | 文字列の `'x'` | 0 | 例外 |
+  | `var $a as string set if not exists 'p'; $a` | 数の 18 | `p` | `18.0` |
+  | `$a + $b`（結果の型は文字列、`DSL_JAVA_CODE` 系） | 数の 1 と 2 | 空文字 | `3.0` |
+
+  - **例外になって困るとき**: 文字列で渡していた数は、数として読める形にするか、`set(name, 数)` で渡す。計算の中で
+    `$a as number` と書けば、数で渡した値だけを使い、文字列や真偽は（読めるものも）0 とみなす。渡し忘れは、これまでどおり
+    0・空文字・偽。
+  - 正しい種類の値だけを渡していれば、答えは変わらない。例外は、上の表の最後の行（結果の型が文字列の `+`）だけ。
+  - `JAVA_CODE` 系は、宣言の種類と結果の型が違うときに、宣言の値を無視して 0 と答えるのもやめた
+    （結果の型が数の `var $a as string set 'p'; $a` は例外）。
+  - `DSL_JAVA_CODE` 系は、結果の型を文字列にした数や真偽の式（`if($a > 1){1}else{0}` など）と、結果の型を object にした
+    `$a + $b`・`sqrt($a)` も計算できる（これまでは作れないか例外）。
+  - 決まりと残る違いは [docs/type-neutral-reading.md](docs/type-neutral-reading.md) の「違う種類の値を渡したとき」、953 式の変化の
+    一覧は [experiments/variable-values](experiments/variable-values/README.md)。
 - **計算の答えが変わる変更（#291、#284 の段 3）**: 型を書いていないところの型の決め方を直した。`AST_EVALUATOR` 系・
   `DSL_JAVA_CODE` 系と Rust に効く。読めなくなる式はない。
   - **枝と引数の中の `$a == $b` / `$a != $b` を、`if($a == $b){…}` と同じく値の種類で比べる**（#282 の決まり）。
@@ -109,6 +135,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   条件（いつも true）を返していた。`match{$n > 0 -> false, default -> true}` は、`n` が 5 のとき false になる。
   数・文字列を返す `match` と、ほかの 4 方式は、前から正しく答えていて変わらない。
 
+- **計算の答えが変わる修正（#306）**: 数を返す式の条件の中で、`if` の枝に書いた `if` の値を、数に直さずそのまま使う。
+  `AST_EVALUATOR`・`P4_AST_EVALUATOR` と Rust（`eval-context`・trace・AOT）に効く。
+  - 例外だった式が答えを返す。既定の入口では、内側の枝が型を書いていない変数の式
+    （`if('x' == if($c){if(true){$s}else{'d'}}else{''}){1}else{0}`）。前の入口 `ubnfc` では、
+    `if(if($c){if(false){true}else{false}}else{true}){1}else{0}` なども（既定の入口では #291 で直っていた）。
+  - 内側の枝の変数が渡されていないか、数として読める文字列のとき、`==`・`!=` の答えが変わることがある。これまでは 0 や数に
+    直してから比べていた。いまは入れ子でない `if` と同じ答えになる
+    （`$m` を渡さない `if('' == if($c){if(true){$m}else{'d'}}else{''}){1}else{0}` は 0 から 1）。
+  - 計算・大小の比較・関数の引数は、これまでどおり数に直す。Java の差分 golden の 953 式の答えは変わらない。
 - **計算の答えが変わる修正（#303）**: `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` で、文字列の `if` の枝（then・else の
   どちらでも）にもう 1 つ `if` を書くと、内側の条件に関係なく、その中の最初の文字列を返していた。内側の条件に従う。
   - 答えが変わる例: `if($c){if(false){'s'}else{'d'}}else{''}` は、`c` が true のとき `s` から `d` になる。

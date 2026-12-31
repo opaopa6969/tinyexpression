@@ -30,6 +30,12 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
    * number type inside the operands of a number comparison (#300).
    */
   private ExpressionType valueType;
+  /** Whether a boolean is only tested here, so that any other value is false (#305). */
+  private boolean testing;
+  /** Whether a variable without a type of its own is a number here, whatever {@link #valueType} is (#305). */
+  private boolean numbers;
+  /** The variable that is the whole formula, null when the formula is anything else (#305). */
+  private VariableRefExpr answerVariable;
   private final P4SourceText sourceText;
   private final java.util.Map<String, TinyExpressionP4AST> methods = new java.util.LinkedHashMap<>();
   private final java.util.Map<String, TinyExpressionP4AST> declarations = new java.util.LinkedHashMap<>();
@@ -75,6 +81,13 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return types.resultType();
     }
     return ExpressionTypes._float;
+  }
+
+  /** Emits the expression of a whole formula. */
+  String emitFormula(TinyExpressionP4AST formula) {
+    Object expression = unwrapped(formula instanceof FormulaExpr node ? node.expression() : formula);
+    answerVariable = singleVariableRef(expression);
+    return eval(formula);
   }
 
   @Override
@@ -145,6 +158,12 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   @Override protected String evalStringTypedVariableRefExpr(StringTypedVariableRefExpr n) { return contextOf(n.name()) + ".getString(\"" + escapeJava(n.name()) + "\").orElse(\"\")"; }
   @Override
   protected String evalBranchExpressionExpr(BranchExpressionExpr node) {
+    if (unwrapped(node) instanceof VariableRefExpr variable) {
+      String name = resolveVariableRefName(variable);
+      if (!hasOwnValue(name) && variable.type().map(this::parseType).filter(ExpressionType::isNumber).isPresent()) {
+        return renderRawVariableAccess(name, numberType);
+      }
+    }
     VariableRefExpr bareVariable = singleVariableRef(node.value());
     if (bareVariable != null) {
       String name = resolveVariableRefName(bareVariable);
@@ -153,7 +172,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
         return renderVariableAccess(name, explicit.isNumber() ? numberType : explicit);
       }
       ExpressionType declared = declaredVariableTypes.get(name);
-      return renderVariableAccess(name, declared != null ? declared : valueType);
+      return renderVariableAccess(name, declared != null ? declared : variableType());
     }
     return node.value() instanceof TinyExpressionP4AST ast ? eval(ast) : String.valueOf(node.value());
   }
@@ -166,7 +185,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (current instanceof BooleanFactorExpr n) current = n.value();
     return current instanceof VariableRefExpr variable ? variable : null;
   }
-  @Override protected String evalTernaryExpr(TernaryExpr n) { return "(" + eval(n.condition()) + " ? " + eval(n.thenExpr()) + " : " + eval(n.elseExpr()) + ")"; }
+  @Override protected String evalTernaryExpr(TernaryExpr n) { return "(" + test(n.condition()) + " ? " + eval(n.thenExpr()) + " : " + eval(n.elseExpr()) + ")"; }
 
   public String buildJavaClass(String className, String expression) {
     String calculationContextName = "org.unlaxer.tinyexpression.CalculationContext";
@@ -180,11 +199,16 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
         + "  @Override\n"
         + "  public " + returnType + " evaluate(" + calculationContextName + " calculateContext , Token token) {\n"
         + "    " + returnType + " answer = (" + returnType + ") \n"
-        + "    " + expression + "\n"
+        + "    " + answer(expression) + "\n"
         + "    ;\n"
         + "    return answer;\n"
         + "  }\n"
         + "}\n";
+  }
+
+  /** A string formula answers the text of whatever it calculates, as the other backends show it (#305). */
+  private String answer(String expression) {
+    return resultType.isString() ? "java.util.Objects.toString(" + expression + ",null)" : expression;
   }
 
   // =========================================================================
@@ -214,11 +238,12 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return "/* unsupported BinaryExpr */0";
     }
 
-    String expr = renderOperand(left);
+    // Whatever the formula returns, arithmetic is on numbers (#305).
+    String expr = renderNumberOperand(left);
     int count = Math.min(op.size(), right.size());
     for (int i = 0; i < count; i++) {
       String operator = op.get(i).strip();
-      String rightExpr = renderOperand(right.get(i));
+      String rightExpr = renderNumberOperand(right.get(i));
       expr = "(" + expr + operator + rightExpr + ")";
     }
     return expr;
@@ -228,6 +253,85 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
    *  factor node (AbsExpr, PowExpr, …) so function factors are not dropped. (#43) */
   private String renderOperand(TinyExpressionP4AST operand) {
     return operand instanceof BinaryExpr binary ? evalBinaryExpr(binary) : eval(operand);
+  }
+
+  private String renderNumberOperand(TinyExpressionP4AST node) {
+    return readingNumbers(() -> renderOperand(node));
+  }
+
+  /**
+   * An argument of a numeric function, or the value of a number declaration. A bare variable has to
+   * hold a number there: the AST backends do not turn a string into one (#305).
+   */
+  private String renderNumberArgument(TinyExpressionP4AST node) {
+    return readingNumbers(() -> {
+      if (unwrapped(node) instanceof VariableRefExpr variable) {
+        String name = resolveVariableRefName(variable);
+        if (!hasOwnValue(name) || !localBindings.containsKey(name) && !setsAlways(declarations.get(name))
+            && declarations.get(name) instanceof NumberVariableDeclarationExpr) {
+          return asNumberType(
+              VariableValueCode.numberOnly(contextOf(name), quoted(name), absentNumber(name)), numberType);
+        }
+      }
+      return eval(node);
+    });
+  }
+
+  private String readingNumbers(Supplier<String> render) {
+    boolean previous = numbers;
+    numbers = true;
+    try {
+      return render.get();
+    } finally {
+      numbers = previous;
+    }
+  }
+
+  /** What a variable without a type of its own is read as here. */
+  private ExpressionType variableType() {
+    return numbers ? numberType : valueType;
+  }
+
+  /** Renders a boolean that is only tested: a value of another kind is false, as in the AST backends. */
+  private String test(TinyExpressionP4AST node) {
+    boolean previous = testing;
+    testing = true;
+    try {
+      return eval(node);
+    } finally {
+      testing = previous;
+    }
+  }
+
+  private static String quoted(String name) {
+    return "\"" + escapeJava(name) + "\"";
+  }
+
+  /** What a number variable is when nothing was passed: the value of its declaration, or 0. */
+  private String absentNumber(String name) {
+    return declarations.get(name) instanceof NumberVariableDeclarationExpr declared
+        && declared.value().isPresent()
+            ? renderNumberArgument(declared.value().get()) : zero(numberType);
+  }
+
+  private static String zero(ExpressionType type) {
+    return type.isBigDecimal() || type.isBigInteger()
+        ? type.zeroNumber() : "(" + type.javaTypeAsString() + ")" + type.zeroNumber();
+  }
+
+  /** {@code number}, a {@code Number} expression, as the Java type of {@code type}. */
+  private static String asNumberType(String number, ExpressionType type) {
+    return type.isBigDecimal() || type.isBigInteger()
+        ? "((" + type.javaTypeAsString() + ")" + number + ")" : number + "." + primitiveAccessor(type) + "()";
+  }
+
+  /** Whether the declaration gives the variable its value whatever was passed. */
+  private static boolean setsAlways(TinyExpressionP4AST declaration) {
+    if (declaration instanceof NumberVariableDeclarationExpr n) return n.value().isPresent() && n.onlyIfAbsent().isEmpty();
+    if (declaration instanceof StringVariableDeclarationExpr n) return n.value().isPresent() && n.onlyIfAbsent().isEmpty();
+    if (declaration instanceof BooleanVariableDeclarationExpr n) return n.value().isPresent() && n.onlyIfAbsent().isEmpty();
+    if (declaration instanceof ObjectVariableDeclarationExpr n) return n.value().isPresent() && n.onlyIfAbsent().isEmpty();
+    return false;
   }
 
   private String renderLeafLiteral(String rawLiteral) {
@@ -258,24 +362,23 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (explicitType != null) {
       ExpressionType resolvedExplicitType = explicitType == ExpressionTypes.number ? numberType : explicitType;
       ExpressionType declaredType = declaredVariableTypes.get(varName);
-      return declaredType != null && sameTypeFamily(declaredType, resolvedExplicitType)
+      return declaredType != null && sameTypeFamily(declaredType, resolvedExplicitType) && hasOwnValue(varName)
           ? renderVariableAccess(varName, declaredType)
-          : renderRawVariableAccess(varName, resolvedExplicitType);
+          : renderWrittenVariableAccess(node, varName, resolvedExplicitType);
     }
     ExpressionType declaredType = declaredVariableTypes.get(varName);
     if (declaredType != null) {
-      return renderVariableAccess(varName, declaredType);
+      if (node == answerVariable && resultType.isString()) {
+        return renderVariableText(varName);
+      }
+      if (node == answerVariable && resultType.isObject() && hasOwnValue(varName)) {
+        return renderUntypedVariableValue(varName);
+      }
+      return numbers && !declaredType.isNumber()
+          ? renderNumberOfAnotherKind(varName) : renderVariableAccess(varName, declaredType);
     }
-    if (valueType.isNumber()) {
-      return renderVariableAccess(varName, numberType);
-    }
-    if (valueType.isBoolean()) {
-      return contextOf(varName) + ".getBoolean(\"" + escapeJava(varName) + "\").orElse(false)";
-    }
-    if (valueType.isString()) {
-      return contextOf(varName) + ".getString(\"" + escapeJava(varName) + "\").orElse(\"\")";
-    }
-    return contextOf(varName) + ".getObject(\"" + escapeJava(varName) + "\", Object.class).orElse(null)";
+    ExpressionType type = variableType();
+    return renderRawVariableAccess(varName, type.isNumber() ? numberType : type);
   }
 
   private ExpressionType parseType(String text) {
@@ -303,6 +406,10 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     }
     TinyExpressionP4AST declaration = declarations.get(varName);
     if (declaration != null) {
+      if (testing && type.isBoolean() && !declaredVariableTypes.get(varName).isBoolean() && hasOwnValue(varName)) {
+        // A condition on a variable declared as another kind: only the text `true` is true (#305).
+        return VariableValueCode.conditionOf("(Object)(" + renderUntypedVariableValue(varName) + ")");
+      }
       String declaredAccess = renderDeclaredVariableAccess(varName, declaration);
       if (declaredAccess != null) {
         return declaredAccess;
@@ -311,22 +418,56 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return renderRawVariableAccess(varName, type);
   }
 
+  /** The value of a variable without a value of its own, read as {@code type} whatever was passed (#305). */
   private String renderRawVariableAccess(String varName, ExpressionType type) {
     if (type.isNumber()) {
-      String zero = type.zeroNumber();
-      String javaType = type.javaTypeAsString();
-      if (type.isBigDecimal() || type.isBigInteger()) {
-        return contextOf(varName) + ".getNumber(\"" + escapeJava(varName) + "\").map(v -> (" + javaType + ")v).orElse(" + zero + ")";
-      }
-      return contextOf(varName) + ".getNumber(\"" + escapeJava(varName) + "\").map(Number::" + primitiveAccessor(type) + ").orElse((" + javaType + ")" + zero + ")";
+      return asNumberType(VariableValueCode.number(contextOf(varName), quoted(varName), type, zero(type)), type);
     }
     if (type.isBoolean()) {
-      return contextOf(varName) + ".getBoolean(\"" + escapeJava(varName) + "\").orElse(false)";
+      return renderBooleanAccess(varName, "false");
     }
     if (type.isString()) {
-      return contextOf(varName) + ".getString(\"" + escapeJava(varName) + "\").orElse(\"\")";
+      return VariableValueCode.string(contextOf(varName), quoted(varName), "\"\"");
     }
-    return contextOf(varName) + ".getObject(\"" + escapeJava(varName) + "\", Object.class).orElse(null)";
+    return VariableValueCode.object(contextOf(varName), quoted(varName), "null");
+  }
+
+  /** The number a variable declared as another kind holds: {@code var $a as string set '5'; $a + 1} (#305). */
+  private String renderNumberOfAnotherKind(String varName) {
+    if (!hasOwnValue(varName)) {
+      return renderRawVariableAccess(varName, numberType);
+    }
+    String value = "(Object)(" + renderUntypedVariableValue(varName) + ")";
+    if (!setsAlways(declarations.get(varName))) {
+      value = VariableValueCode.storedOr("getNumber", quoted(varName), value);
+    }
+    return asNumberType(VariableValueCode.numberOf(value, quoted(varName), numberType), numberType);
+  }
+
+  private String renderBooleanAccess(String varName, String absent) {
+    return testing ? VariableValueCode.condition(contextOf(varName), quoted(varName), absent)
+        : VariableValueCode.bool(contextOf(varName), quoted(varName), absent);
+  }
+
+  /**
+   * A variable with {@code as}. Inside an expression it is the value of that type, or an empty one, as
+   * in the AST backends; as the whole formula, or a branch, it is read like any other variable.
+   */
+  private String renderWrittenVariableAccess(VariableRefExpr variable, String varName, ExpressionType type) {
+    if (variable == answerVariable && !type.isString()) {
+      return renderRawVariableAccess(varName, type);
+    }
+    if (type.isNumber()) {
+      return asNumberType(contextOf(varName) + ".getNumber(" + quoted(varName) + ").map(v -> (Number)v).orElse("
+          + zero(type) + ")", type);
+    }
+    if (type.isBoolean()) {
+      return contextOf(varName) + ".getBoolean(" + quoted(varName) + ").orElse(false)";
+    }
+    if (type.isString()) {
+      return contextOf(varName) + ".getString(" + quoted(varName) + ").orElse(\"\")";
+    }
+    return renderRawVariableAccess(varName, type);
   }
 
   /**
@@ -345,9 +486,9 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   private String renderDeclaredVariableAccess(String varName, TinyExpressionP4AST declaration) {
     String escapedName = escapeJava(varName);
     if (declaration instanceof NumberVariableDeclarationExpr node && node.value().isPresent()) {
-      String value = eval(node.value().get());
+      String value = renderNumberArgument(node.value().get());
       if (node.onlyIfAbsent().isPresent()) {
-        return numericAccessWithDefault(escapedName, value);
+        return asNumberType(VariableValueCode.number(quoted(varName), numberType, value), numberType);
       }
       return "((Number)calculateContext.setAndGet(\"" + escapedName + "\",(Number)(" + value
           + ")))." + primitiveAccessor(numberType) + "()";
@@ -355,35 +496,25 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (declaration instanceof StringVariableDeclarationExpr node && node.value().isPresent()) {
       String value = evalStringConcatExpr(node.value().get());
       if (node.onlyIfAbsent().isPresent()) {
-        return "calculateContext.getString(\"" + escapedName + "\").orElse(String.valueOf(" + value + "))";
+        return VariableValueCode.string(quoted(varName), "String.valueOf(" + value + ")");
       }
       return "calculateContext.setAndGet(\"" + escapedName + "\",String.valueOf(" + value + "))";
     }
     if (declaration instanceof BooleanVariableDeclarationExpr node && node.value().isPresent()) {
-      String value = evalBooleanOrExpr(node.value().get());
+      String value = test(node.value().get());
       if (node.onlyIfAbsent().isPresent()) {
-        return "calculateContext.getBoolean(\"" + escapedName + "\").orElse((boolean)(" + value + "))";
+        return renderBooleanAccess(varName, "(boolean)(" + value + ")");
       }
       return "calculateContext.setAndGet(\"" + escapedName + "\",(boolean)(" + value + "))";
     }
     if (declaration instanceof ObjectVariableDeclarationExpr node && node.value().isPresent()) {
       String value = eval(node.value().get());
       if (node.onlyIfAbsent().isPresent()) {
-        return "calculateContext.getObject(\"" + escapedName + "\",Object.class).orElse(" + value + ")";
+        return VariableValueCode.object(quoted(varName), value);
       }
       return "calculateContext.setAndGetObject(\"" + escapedName + "\"," + value + ",Object.class)";
     }
     return null;
-  }
-
-  private String numericAccessWithDefault(String escapedName, String defaultValue) {
-    String javaType = numberType.javaTypeAsString();
-    if (numberType.isBigDecimal() || numberType.isBigInteger()) {
-      return "calculateContext.getNumber(\"" + escapedName + "\").map(v -> (" + javaType
-          + ")v).orElse((" + javaType + ")(" + defaultValue + "))";
-    }
-    return "calculateContext.getNumber(\"" + escapedName + "\").map(Number::"
-        + primitiveAccessor(numberType) + ").orElse((" + javaType + ")(" + defaultValue + "))";
   }
 
   private static String primitiveAccessor(ExpressionType type) {
@@ -417,6 +548,16 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return sb.toString();
   }
 
+  /** The text of a variable, whatever kind it was declared as (#305). */
+  private String renderVariableText(String name) {
+    TinyExpressionP4AST declaration = declarations.get(name);
+    if (localBindings.containsKey(name) || declaration == null || !hasOwnValue(name)) {
+      return renderVariableAccess(name, ExpressionTypes.string);
+    }
+    return setsAlways(declaration) ? "String.valueOf(" + renderDeclaredVariableAccess(name, declaration) + ")"
+        : VariableValueCode.string(quoted(name), "String.valueOf(" + declaredValue(declaration) + ")");
+  }
+
   private String renderStringLeaf(Object value) {
     if (value instanceof VariableRefExpr variable) {
       String name = resolveVariableRefName(variable);
@@ -424,7 +565,13 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
         // A parameter without a type holds what was passed, not what the result type reads (#282).
         return "java.util.Objects.toString(" + localBindingValues.get(name) + ",\"\")";
       }
-      return renderVariableAccess(name, ExpressionTypes.string);
+      ExpressionType written = variable.type().map(this::parseType).orElse(null);
+      if (written != null && !written.isObject() && !hasOwnValue(name)) {
+        // `as` keeps its type here too: a value of another kind is an empty text (#305).
+        String kind = written.isNumber() ? "Number" : written.isString() ? "String" : "Boolean";
+        return contextOf(name) + ".get" + kind + "(" + quoted(name) + ").map(String::valueOf).orElse(\"\")";
+      }
+      return renderVariableText(name);
     }
     if (P4EqualityOperands.isComputed(P4EqualityOperands.withoutParentheses(value))) {
       // The text of whatever the branches hold, not of what the result type reads (#300).
@@ -454,11 +601,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (node.op() == null || node.op().isEmpty()) {
       return eval(node.left());
     }
-    String current = "(" + eval(node.left()) + ")";
+    String current = "(" + test(node.left()) + ")";
     List<BooleanAndExpr> rights = node.right();
     int count = Math.min(node.op().size(), rights.size());
     for (int i = 0; i < count; i++) {
-      current = "(" + current + " | " + eval(rights.get(i)) + ")";
+      current = "(" + current + " | " + test(rights.get(i)) + ")";
     }
     return current;
   }
@@ -468,11 +615,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (node.op() == null || node.op().isEmpty()) {
       return eval(node.left());
     }
-    String current = "(" + eval(node.left()) + ")";
+    String current = "(" + test(node.left()) + ")";
     List<BooleanXorExpr> rights = node.right();
     int count = Math.min(node.op().size(), rights.size());
     for (int i = 0; i < count; i++) {
-      current = "(" + current + " & " + eval(rights.get(i)) + ")";
+      current = "(" + current + " & " + test(rights.get(i)) + ")";
     }
     return current;
   }
@@ -482,11 +629,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (node.op() == null || node.op().isEmpty()) {
       return eval(node.left());
     }
-    String current = "(" + eval(node.left()) + ")";
+    String current = "(" + test(node.left()) + ")";
     List<BooleanFactorExpr> rights = node.right();
     int count = Math.min(node.op().size(), rights.size());
     for (int i = 0; i < count; i++) {
-      current = "(" + current + " ^ " + eval(rights.get(i)) + ")";
+      current = "(" + current + " ^ " + test(rights.get(i)) + ")";
     }
     return current;
   }
@@ -501,7 +648,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return eval(scomp);
     }
     if (value instanceof VariableRefExpr varRef) {
-      return renderVariableAccess(resolveVariableRefName(varRef), ExpressionTypes._boolean);
+      String name = resolveVariableRefName(varRef);
+      return varRef.type().map(this::parseType).filter(ExpressionType::isBoolean).isPresent()
+          && !hasOwnValue(name)
+              ? renderWrittenVariableAccess(varRef, name, ExpressionTypes._boolean)
+              : renderVariableAccess(name, ExpressionTypes._boolean);
     }
     if (value instanceof TinyExpressionP4AST ast) {
       return eval(ast);
@@ -510,7 +661,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       String stripped = text.strip();
       if (stripped.startsWith("$")) {
         String varName = extractVariableName(stripped);
-        return "calculateContext.getBoolean(\"" + escapeJava(varName) + "\").orElse(false)";
+        return renderBooleanAccess(varName, "false");
       }
       if ("true".equalsIgnoreCase(stripped)) return "true";
       if ("false".equalsIgnoreCase(stripped)) return "false";
@@ -528,8 +679,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   @Override
   protected String evalComparisonExpr(ComparisonExpr node) {
     // Whatever the formula returns, both operands are numbers (#300).
-    String left = readingVariablesAs(numberType, () -> evalBinaryExpr(node.left()));
-    String right = readingVariablesAs(numberType, () -> evalBinaryExpr(node.right()));
+    String left = readingVariablesAs(numberType, () -> renderNumberOperand(node.left()));
+    String right = readingVariablesAs(numberType, () -> renderNumberOperand(node.right()));
     String op = node.op() == null ? "==" : node.op().strip();
     if (numberType.isBigDecimal() || numberType.isBigInteger()) {
       String compareExpr = "new java.math.BigDecimal(String.valueOf(" + left + ")).compareTo(new java.math.BigDecimal(String.valueOf(" + right + ")))";
@@ -549,11 +700,14 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   /** Renders with {@link #valueType} set to {@code type}. */
   private String readingVariablesAs(ExpressionType type, Supplier<String> render) {
     ExpressionType previous = valueType;
+    boolean previousNumbers = numbers;
     valueType = type;
+    numbers = false;
     try {
       return render.get();
     } finally {
       valueType = previous;
+      numbers = previousNumbers;
     }
   }
 
@@ -572,10 +726,16 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   /** BooleanComparable operands are emitted from mapped AST nodes; raw strings are literals. */
   private String renderBooleanOperandSource(Object operand) {
     if (operand instanceof VariableRefExpr variable) {
-      return renderVariableAccess(resolveVariableRefName(variable), ExpressionTypes._boolean);
+      boolean previous = testing;
+      testing = true;
+      try {
+        return renderVariableAccess(resolveVariableRefName(variable), ExpressionTypes._boolean);
+      } finally {
+        testing = previous;
+      }
     }
     if (operand instanceof TinyExpressionP4AST ast) {
-      return eval(ast);
+      return test(ast);
     }
     if (operand instanceof String literal) {
       return Boolean.parseBoolean(literal.strip()) ? "true" : "false";
@@ -597,7 +757,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalIfExpr(IfExpr node) {
-    String condition = eval(node.condition());
+    String condition = test(node.condition());
     String thenExpr = eval(node.thenExpr());
     String elseExpr = eval(node.elseExpr());
     return "(((boolean)(" + condition + "))?(" + thenExpr + "):(" + elseExpr + "))";
@@ -696,11 +856,11 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   private void appendCaseTernary(StringBuilder sb, TinyExpressionP4AST caseNode) {
     if (caseNode instanceof NumberCaseExpr c) {
-      sb.append("((boolean)(").append(eval(c.condition())).append("))?(").append(eval(c.value())).append("):(");
+      sb.append("((boolean)(").append(test(c.condition())).append("))?(").append(eval(c.value())).append("):(");
     } else if (caseNode instanceof StringCaseExpr c) {
-      sb.append("((boolean)(").append(eval(c.condition())).append("))?(").append(eval(c.value())).append("):(");
+      sb.append("((boolean)(").append(test(c.condition())).append("))?(").append(eval(c.value())).append("):(");
     } else if (caseNode instanceof BooleanCaseExpr c) {
-      sb.append("((boolean)(").append(eval(c.condition())).append("))?(").append(eval(c.value())).append("):(");
+      sb.append("((boolean)(").append(test(c.condition())).append("))?(").append(eval(c.value())).append("):(");
     }
   }
 
@@ -813,7 +973,13 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     if (parameterType != null && unwrapped(argument) instanceof VariableRefExpr variable) {
       String name = resolveVariableRefName(variable);
       if (writtenVariableType(variable, name) == null && !hasOwnValue(name)) {
-        return renderVariableAccess(name, parameterType.isNumber() ? numberType : parameterType);
+        boolean previous = testing;
+        testing = true;
+        try {
+          return renderVariableAccess(name, parameterType.isNumber() ? numberType : parameterType);
+        } finally {
+          testing = previous;
+        }
       }
     }
     return readingVariablesAs(resultType, () -> eval(argument));
@@ -909,38 +1075,38 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalSinExpr(SinExpr node) {
-    return castToNumberType("Math.sin(calculateContext.radianAngle(" + eval(node.arg()) + "))");
+    return castToNumberType("Math.sin(calculateContext.radianAngle(" + renderNumberArgument(node.arg()) + "))");
   }
 
   @Override
   protected String evalCosExpr(CosExpr node) {
-    return castToNumberType("Math.cos(calculateContext.radianAngle(" + eval(node.arg()) + "))");
+    return castToNumberType("Math.cos(calculateContext.radianAngle(" + renderNumberArgument(node.arg()) + "))");
   }
 
   @Override
   protected String evalTanExpr(TanExpr node) {
-    return castToNumberType("Math.tan(calculateContext.radianAngle(" + eval(node.arg()) + "))");
+    return castToNumberType("Math.tan(calculateContext.radianAngle(" + renderNumberArgument(node.arg()) + "))");
   }
 
   @Override
   protected String evalSqrtExpr(SqrtExpr node) {
-    return castToNumberType("Math.sqrt((double)" + eval(node.arg()) + ")");
+    return castToNumberType("Math.sqrt((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   @Override
   protected String evalMinExpr(MinExpr node) {
-    String expr = eval(node.first());
+    String expr = renderNumberArgument(node.first());
     for (var r : node.rest()) {
-      expr = "Math.min((double)" + expr + ",(double)" + eval(r) + ")";
+      expr = "Math.min((double)" + expr + ",(double)" + renderNumberArgument(r) + ")";
     }
     return castToNumberType(expr);
   }
 
   @Override
   protected String evalMaxExpr(MaxExpr node) {
-    String expr = eval(node.first());
+    String expr = renderNumberArgument(node.first());
     for (var r : node.rest()) {
-      expr = "Math.max((double)" + expr + ",(double)" + eval(r) + ")";
+      expr = "Math.max((double)" + expr + ",(double)" + renderNumberArgument(r) + ")";
     }
     return castToNumberType(expr);
   }
@@ -952,37 +1118,37 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalAbsExpr(AbsExpr node) {
-    return castToNumberType("Math.abs((double)" + eval(node.arg()) + ")");
+    return castToNumberType("Math.abs((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   @Override
   protected String evalRoundExpr(RoundExpr node) {
-    return castToNumberType("(double)Math.round((double)" + eval(node.arg()) + ")");
+    return castToNumberType("(double)Math.round((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   @Override
   protected String evalCeilExpr(CeilExpr node) {
-    return castToNumberType("Math.ceil((double)" + eval(node.arg()) + ")");
+    return castToNumberType("Math.ceil((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   @Override
   protected String evalFloorExpr(FloorExpr node) {
-    return castToNumberType("Math.floor((double)" + eval(node.arg()) + ")");
+    return castToNumberType("Math.floor((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   @Override
   protected String evalPowExpr(PowExpr node) {
-    return castToNumberType("Math.pow((double)" + eval(node.base()) + ",(double)" + eval(node.exponent()) + ")");
+    return castToNumberType("Math.pow((double)" + renderNumberArgument(node.base()) + ",(double)" + renderNumberArgument(node.exponent()) + ")");
   }
 
   @Override
   protected String evalLogExpr(LogExpr node) {
-    return castToNumberType("Math.log((double)" + eval(node.arg()) + ")");
+    return castToNumberType("Math.log((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   @Override
   protected String evalExpExpr(ExpExpr node) {
-    return castToNumberType("Math.exp((double)" + eval(node.arg()) + ")");
+    return castToNumberType("Math.exp((double)" + renderNumberArgument(node.arg()) + ")");
   }
 
   /** Wraps a double-producing expression with a cast to the number type read here (e.g., float). */
@@ -1115,17 +1281,17 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalInTimeRangeExpr(InTimeRangeExpr node) {
-    String startHour = evalBinaryExpr(node.startHour());
-    String endHour = evalBinaryExpr(node.endHour());
+    String startHour = renderNumberOperand(node.startHour());
+    String endHour = renderNumberOperand(node.endHour());
     return "org.unlaxer.tinyexpression.function.EmbeddedFunction.inTimeRange(calculateContext,(float)" + startHour + ",(float)" + endHour + ")";
   }
 
   @Override
   protected String evalInDayTimeRangeExpr(InDayTimeRangeExpr node) {
     String startDay = node.startDay().strip();
-    String startHour = evalBinaryExpr(node.startHour());
+    String startHour = renderNumberOperand(node.startHour());
     String endDay = node.endDay().strip();
-    String endHour = evalBinaryExpr(node.endHour());
+    String endHour = renderNumberOperand(node.endHour());
     return "calculateContext.inDayTimeRange(java.time.DayOfWeek.valueOf(\"" + escapeJava(startDay) + "\"),(float)" + startHour + ",java.time.DayOfWeek.valueOf(\"" + escapeJava(endDay) + "\"),(float)" + endHour + ")";
   }
 
@@ -1135,7 +1301,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   @Override
   protected String evalNotExpr(NotExpr node) {
-    return "!((boolean)(" + eval(node.value()) + "))";
+    return "!((boolean)(" + test(node.value()) + "))";
   }
 
   @Override
@@ -1197,7 +1363,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   private String renderVariableValue(String varName, ExpressionType type) {
     if (type != null && !type.isObject() && !hasOwnValue(varName)) {
       String kind = type.isNumber() ? "number" : type.isString() ? "string" : "_boolean";
-      return VARIABLE_EQUALITY + ".valueAs(calculateContext,\"" + escapeJava(varName) + "\",org.unlaxer"
+      return VARIABLE_EQUALITY + ".valueAs(" + contextOf(varName) + ",\"" + escapeJava(varName) + "\",org.unlaxer"
           + ".tinyexpression.parser.ExpressionTypes." + kind + ")";
     }
     return "(Object)(" + renderUntypedVariableValue(varName) + ")";
@@ -1239,13 +1405,13 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return renderVariableValue(name, writtenVariableType(variable, name));
     }
     if (operand instanceof IfExpr node) {
-      return "(((boolean)(" + eval(node.condition()) + "))?" + renderValueByKind(node.thenExpr())
+      return "(((boolean)(" + test(node.condition()) + "))?" + renderValueByKind(node.thenExpr())
           + ":" + renderValueByKind(node.elseExpr()) + ")";
     }
     if (operand instanceof BooleanMatchExpr node) {
       StringBuilder code = new StringBuilder("(");
       Stream.concat(Stream.of(node.firstCase()), node.moreCases().stream())
-          .forEach(one -> code.append("((boolean)(").append(eval(one.condition())).append("))?")
+          .forEach(one -> code.append("((boolean)(").append(test(one.condition())).append("))?")
               .append(renderValueByKind(one.value())).append(':'));
       return code.append(renderValueByKind(node.defaultCase().value())).append(')').toString();
     }
@@ -1300,9 +1466,30 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
       return local;
     }
     TinyExpressionP4AST declaration = declarations.get(varName);
+    if (declaration != null && !setsAlways(declaration)) {
+      String absent = declaredValue(declaration);
+      if (absent != null) {
+        return VariableValueCode.valueAs(quoted(varName), declaredVariableTypes.get(varName), absent);
+      }
+    }
     String declared = declaration == null ? null : renderDeclaredVariableAccess(varName, declaration);
     return declared != null ? declared
         : VARIABLE_EQUALITY + ".valueOf(" + contextOf(varName) + ",\"" + escapeJava(varName) + "\")";
+  }
+
+  /** The value of a {@code set if not exists}, null without one. */
+  private String declaredValue(TinyExpressionP4AST declaration) {
+    if (declaration instanceof NumberVariableDeclarationExpr n) {
+      return n.value().map(this::renderNumberArgument).orElse(null);
+    }
+    if (declaration instanceof StringVariableDeclarationExpr n) {
+      return n.value().map(value -> "String.valueOf(" + evalStringConcatExpr(value) + ")").orElse(null);
+    }
+    if (declaration instanceof BooleanVariableDeclarationExpr n) {
+      return n.value().map(value -> "(boolean)(" + test(value) + ")").orElse(null);
+    }
+    return declaration instanceof ObjectVariableDeclarationExpr n
+        ? n.value().map(this::eval).orElse(null) : null;
   }
 
   private ExpressionType writtenVariableType(VariableRefExpr variable, String varName) {

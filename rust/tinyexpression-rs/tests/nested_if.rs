@@ -98,3 +98,53 @@ fn shared_nested_if_table() {
         failures.join("\n")
     );
 }
+
+/// A branch of an `if` inside a condition keeps the kind of its value (issue #306). The reading
+/// `ubnfc` maps an `if` in a branch to a number whatever it gives, and the default reading does the
+/// same when a branch is a variable without a type. Same rows as the Java
+/// `NestedIfAllBackendsTest.astEvaluatorsKeepTheKindOfNestedIfInsideACondition`.
+#[test]
+fn nested_if_inside_a_condition_keeps_its_kind() {
+    let mut failures = Vec::new();
+    for (formula, expected) in [
+        (
+            "if(if($c){if(false){true}else{false}}else{true}){1}else{0}",
+            "0.0",
+        ),
+        (
+            "if('d' == if($c){if(false){'s'}else{'d'}}else{''}){1}else{0}",
+            "1.0",
+        ),
+        (
+            "if(if($c){if(true){$b}else{false}}else{false}){1}else{0}",
+            "1.0",
+        ),
+        (
+            "(if($c){if(true){$b}else{false}}else{false} ? 1 : 0)",
+            "1.0",
+        ),
+        (
+            "match{if($c){if(true){$b}else{false}}else{false} -> 1, default -> 0}",
+            "1.0",
+        ),
+        // The argument of a function is still read as a number.
+        (
+            "if(min(if($c){if(true){$t}else{1}}else{1}, 9) > 4){1}else{0}",
+            "1.0",
+        ),
+    ] {
+        for engine in ["type-neutral", "ubnfc"] {
+            let request = format!(
+                "{{\"formula\":{},\"resultType\":\"float\",\"p4Engine\":\"{engine}\",\"variables\":{}}}",
+                json_string(formula),
+                variables_json("c:boolean=true,b:boolean=true,t:string=5")
+            );
+            for response in [eval_context_json(&request), eval_trace_json(&request)] {
+                if result_text(&response.json) != Some(expected) {
+                    failures.push(format!("[{engine}] {formula}: {}", response.json));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

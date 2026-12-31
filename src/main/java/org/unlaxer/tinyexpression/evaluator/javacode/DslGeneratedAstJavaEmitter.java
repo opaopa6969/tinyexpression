@@ -50,7 +50,7 @@ final class DslGeneratedAstJavaEmitter {
 
     P4TypedJavaCodeEmitter emitter = new P4TypedJavaCodeEmitter(
         specifiedExpressionTypes, formula, parsed.sourceText());
-    String expression = emitter.eval(ast);
+    String expression = emitter.emitFormula(ast);
     if (expression == null || expression.isBlank()) {
       return Optional.empty();
     }

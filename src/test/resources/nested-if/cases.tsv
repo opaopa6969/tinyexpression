@@ -1,4 +1,4 @@
-# if の枝の中に、もう 1 つ if（や match・文字列の計算）を書いた式（issue #303）。
+# if の枝の中に、もう 1 つ if（や match・文字列の計算）を書いた式（issue #303）。後ろのほうは、数を返す式の条件に書いた if（issue #306）。
 # 6 つの実行方式（Java）と、Rust の eval-context が、同じ表を読む。
 # 列: id	結果の型（string・float・boolean）	式	変数（名前:種類=値 を , で区切る。種類は number・string・boolean。空なら -）	答え
 issue_literal_condition	string	if($c){if(false){'s'}else{'d'}}else{''}	c:boolean=true	d
@@ -62,3 +62,21 @@ boolean_then_and	boolean	if($c){true & false}else{true}	c:boolean=true	false
 boolean_then_match	boolean	if($c){match{$n as number > 1 -> true, default -> false}}else{true}	c:boolean=true,n:number=0	false
 boolean_condition_n2	boolean	if(if($n as number > 1){true}else{false}){false}else{true}	n:number=2	false
 boolean_condition_n0	boolean	if(if($n as number > 1){true}else{false}){false}else{true}	n:number=0	true
+number_condition_boolean	float	if(if($c){if(false){true}else{false}}else{true}){1}else{0}	c:boolean=true	0
+number_condition_string	float	if('d' == if($c){if(false){'s'}else{'d'}}else{''}){1}else{0}	c:boolean=true	1
+condition_flat_n0	float	if(if($n > 1){true}else{false}){1}else{0}	n:number=0	0
+condition_both_n0	float	if(if($n > 1){if($n > 2){true}else{false}}else{if($n > 0){false}else{true}}){1}else{0}	n:number=0	1
+condition_string_n0	float	if('d' == if($n > 1){if($n > 2){'s'}else{'d'}}else{''}){1}else{0}	n:number=0	0
+condition_flat_n1	float	if(if($n > 1){true}else{false}){1}else{0}	n:number=1	0
+condition_both_n1	float	if(if($n > 1){if($n > 2){true}else{false}}else{if($n > 0){false}else{true}}){1}else{0}	n:number=1	0
+condition_string_n1	float	if('d' == if($n > 1){if($n > 2){'s'}else{'d'}}else{''}){1}else{0}	n:number=1	0
+condition_flat_n2	float	if(if($n > 1){true}else{false}){1}else{0}	n:number=2	1
+condition_both_n2	float	if(if($n > 1){if($n > 2){true}else{false}}else{if($n > 0){false}else{true}}){1}else{0}	n:number=2	0
+condition_string_n2	float	if('d' == if($n > 1){if($n > 2){'s'}else{'d'}}else{''}){1}else{0}	n:number=2	1
+condition_flat_n3	float	if(if($n > 1){true}else{false}){1}else{0}	n:number=3	1
+condition_both_n3	float	if(if($n > 1){if($n > 2){true}else{false}}else{if($n > 0){false}else{true}}){1}else{0}	n:number=3	1
+condition_string_n3	float	if('d' == if($n > 1){if($n > 2){'s'}else{'d'}}else{''}){1}else{0}	n:number=3	0
+condition_variable_string	float	if('x' == if($c){if(true){$s}else{'d'}}else{''}){1}else{0}	c:boolean=true,s:string=x	1
+condition_variable_string_other	float	if('x' == if($c){if(true){$s}else{'d'}}else{''}){1}else{0}	c:boolean=true,s:string=y	0
+condition_of_match	float	match{'d' == if($c){if(false){'s'}else{'d'}}else{''} -> 1, default -> 2}	c:boolean=true	1
+condition_number_compared	float	if(if($c){if(false){1}else{2}}else{0} > 1){1}else{0}	c:boolean=true	1

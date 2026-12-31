@@ -14,6 +14,7 @@ import org.unlaxer.tinyexpression.Source;
 import org.unlaxer.tinyexpression.evaluator.javacode.SpecifiedExpressionTypes;
 import org.unlaxer.tinyexpression.loader.model.CalculatorCreatorRegistry;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.p4.P4ParserEngine;
 import org.unlaxer.tinyexpression.parser.TestSideEffector;
 import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
 
@@ -43,24 +44,32 @@ public class NestedIfAllBackendsTest {
   }
 
   /**
-   * 数を返す {@code if} の条件に、入れ子の {@code if} を書いた形。{@code JAVA_CODE} 系は、真偽の {@code if} を条件に
-   * すると作れず、文字列の {@code if} との比較では違う答えを返していた。AST 系と Rust は、枝の中の {@code if} を
-   * 結果の型（数）として読んでエラーにする（この修正の前から）ので、共有の表には入れない。
+   * AST 系は、数を返す式の条件の中でも、枝の中の {@code if} の値をそのまま使うこと（issue #306）。前の入口
+   * {@code ubnfc} は、枝の中の {@code if} をいつも数の木にするので、評価器が数に直すと例外になる。型を書いていない
+   * 変数の枝は、既定の入口でも同じ木になる。
    */
   @Test
-  public void javaCodeFollowsNestedIfInsideACondition() {
+  public void astEvaluatorsKeepTheKindOfNestedIfInsideACondition() {
+    String[][] rows = {
+        {"boolean", "if(if($c){if(false){true}else{false}}else{true}){1}else{0}", "0"},
+        {"string", "if('d' == if($c){if(false){'s'}else{'d'}}else{''}){1}else{0}", "1"},
+        {"variable", "if(if($c){if(true){$b}else{false}}else{false}){1}else{0}", "1"},
+        {"ternary", "(if($c){if(true){$b}else{false}}else{false} ? 1 : 0)", "1"},
+        {"match", "match{if($c){if(true){$b}else{false}}else{false} -> 1, default -> 0}", "1"},
+        // 関数の引数は、条件の中でも数に直す
+        {"argument", "if(min(if($c){if(true){$t}else{1}}else{1}, 9) > 4){1}else{0}", "1"},
+    };
     List<String> failures = new ArrayList<>();
-    for (ExecutionBackend backend : new ExecutionBackend[] {
-        ExecutionBackend.JAVA_CODE, ExecutionBackend.JAVA_CODE_LEGACY_ASTCREATOR}) {
-      for (int n = 0; n <= 3; n++) {
-        check(failures, backend, "condition_flat_n" + n, "float",
-            "if(if($n > 1){true}else{false}){1}else{0}", "n:number=" + n, n > 1 ? "1" : "0");
-        check(failures, backend, "condition_both_n" + n, "float",
-            "if(if($n > 1){if($n > 2){true}else{false}}else{if($n > 0){false}else{true}}){1}else{0}",
-            "n:number=" + n, n == 3 || n == 0 ? "1" : "0");
-        check(failures, backend, "condition_string_n" + n, "float",
-            "if('d' == if($n > 1){if($n > 2){'s'}else{'d'}}else{''}){1}else{0}",
-            "n:number=" + n, n == 2 ? "1" : "0");
+    for (P4ParserEngine engine : new P4ParserEngine[] {P4ParserEngine.TYPE_NEUTRAL, P4ParserEngine.UBNFC}) {
+      for (ExecutionBackend backend : new ExecutionBackend[] {
+          ExecutionBackend.AST_EVALUATOR, ExecutionBackend.P4_AST_EVALUATOR}) {
+        for (String[] row : rows) {
+          P4ParserEngine.with(engine, () -> {
+            check(failures, backend, engine.name() + "_" + row[0], "float", row[1],
+                "c:boolean=true,b:boolean=true,t:string=5", row[2]);
+            return null;
+          });
+        }
       }
     }
     assertTrue(failures.size() + " mismatches:\n" + String.join("\n", failures), failures.isEmpty());

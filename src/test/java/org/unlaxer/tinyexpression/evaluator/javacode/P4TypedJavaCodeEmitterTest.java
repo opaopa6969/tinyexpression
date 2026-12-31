@@ -83,8 +83,8 @@ public class P4TypedJavaCodeEmitterTest {
         new SpecifiedExpressionTypes(ExpressionTypes._float, ExpressionTypes._float));
     BinaryExpr mul = binary(leaf("$a"), "*", leaf("$b"));
     String code = emitter.eval(mul);
-    assertTrue("Should contain getNumber for $a", code.contains("getNumber(\"a\")"));
-    assertTrue("Should contain getNumber for $b", code.contains("getNumber(\"b\")"));
+    assertTrue("Should read $a as a number", code.contains("VariableValues.number(calculateContext,\"a\""));
+    assertTrue("Should read $b as a number", code.contains("VariableValues.number(calculateContext,\"b\""));
     assertTrue("Should contain * operator", code.contains("*"));
   }
 
@@ -95,7 +95,7 @@ public class P4TypedJavaCodeEmitterTest {
     P4TypedJavaCodeEmitter emitter = new P4TypedJavaCodeEmitter(
         new SpecifiedExpressionTypes(ExpressionTypes._float, ExpressionTypes._float));
     String code = emitter.eval(new VariableRefExpr("$x", Optional.empty()));
-    assertTrue("Should generate getNumber", code.contains("getNumber(\"x\")"));
+    assertTrue("Should read a number", code.contains("VariableValues.number(calculateContext,\"x\""));
     assertTrue("Should have float fallback", code.contains("0.0f") || code.contains("0f"));
   }
 
@@ -104,7 +104,7 @@ public class P4TypedJavaCodeEmitterTest {
     P4TypedJavaCodeEmitter emitter = new P4TypedJavaCodeEmitter(
         new SpecifiedExpressionTypes(ExpressionTypes.string, ExpressionTypes._float));
     String code = emitter.eval(new VariableRefExpr("$name", Optional.empty()));
-    assertTrue("Should generate getString", code.contains("getString(\"name\")"));
+    assertTrue("Should read a string", code.contains("VariableValues.string(calculateContext,\"name\""));
   }
 
   @Test
@@ -112,7 +112,7 @@ public class P4TypedJavaCodeEmitterTest {
     P4TypedJavaCodeEmitter emitter = new P4TypedJavaCodeEmitter(
         new SpecifiedExpressionTypes(ExpressionTypes._boolean, ExpressionTypes._float));
     String code = emitter.eval(new VariableRefExpr("$flag", Optional.empty()));
-    assertTrue("Should generate getBoolean", code.contains("getBoolean(\"flag\")"));
+    assertTrue("Should read a boolean", code.contains("VariableValues.bool(calculateContext,\"flag\""));
   }
 
   // ── ComparisonExpr ──
@@ -124,7 +124,7 @@ public class P4TypedJavaCodeEmitterTest {
     ComparisonExpr comp = new ComparisonExpr(leaf("$x"), ">", leaf("5"));
     String code = emitter.eval(comp);
     assertTrue("Should contain > operator", code.contains(">"));
-    assertTrue("Should contain getNumber", code.contains("getNumber"));
+    assertTrue("Should read a number", code.contains("VariableValues.number("));
     assertTrue("Should contain 5.0f", code.contains("5.0f"));
   }
 
