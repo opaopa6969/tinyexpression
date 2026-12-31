@@ -77,7 +77,7 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
 | `AST_EVALUATOR`・`P4_AST_EVALUATOR` | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
 | `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` | P4（既定の入口）。その木から Java を作る | すべて正しく答える（[#300](https://github.com/opaopa6969/tinyexpression/issues/300) から）。`ubnfc` ではすべて断る |
 | Rust（`eval-context`・木の評価・compile） | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
-| `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` | 自分の文法（入口の選択は効かない） | 7 個を正しく答え、7 個は失敗する（#290 の前と同じ） |
+| `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` | 自分の文法（入口の選択は効かない） | 7 個を正しく答え、7 個は `ParseException` で断る（#290 の前と同じ。下の「`JAVA_CODE` 系が断る式（#317）」） |
 
 この表の式では、どの方式も間違った答えは返さない。正しく答えるか、例外で断る。
 
@@ -91,6 +91,48 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
 
 変数に、場所の型と違う種類の値を渡したときの答えは、[#305](https://github.com/opaopa6969/tinyexpression/issues/305) で
 AST 系に合わせた（下の「違う種類の値を渡したとき」）。NaN と `-0` の比較は、まだ違う（#300 の前から）。
+
+### `JAVA_CODE` 系が断る式（#317）
+
+[#317](https://github.com/opaopa6969/tinyexpression/issues/317) で、`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` の
+**文法は直さず、いまのまま断る**と決めた。断る式・理由・この 2 方式でも読める書き換えは
+`src/test/resources/newly-readable/java-code-rejected.tsv` にあり、`NewlyReadableAllBackendsTest` が確かめる
+（7 個は 2 方式とも `ParseException`、書き換えは 6 方式すべてが表の答えを返す）。
+
+| 式 | 理由 | `JAVA_CODE` 系でも読める書き換え |
+|---|---|---|
+| `if($vip){$name + '様'}else{$name}`（2 個） | `typed-branch` | `if($vip){$name as string + '様'}else{$name}` |
+| `if($a == $b.trim()){1}else{0}`（2 個） | `method-suffix` | `if($a == trim($b)){1}else{0}` |
+| `external …#greet($first + ' ' + $last)` | `number-first` | `external …#greet($first as string + ' ' + $last as string)` |
+| `$x as string == $y.toLowerCase()`（2 個） | `method-suffix` | `$x as string == toLowerCase($y)` |
+
+理由は、どれも自分の文法（unlaxer の combinator）が**読みながら型を決める**作りから来ている。
+
+- `number-first`: 式・引数を、数 → 真偽 → 文字列の順に試し、最初に何か読めた型から戻らない。`$first` を数の式として
+  読み終えたあとの `+ ' '` は読めず、文字列として読み直さない（`ubnfc` が断るのと同じ理由。式の全体が `$name + '様'` でも断る）。
+  引数は、型の書いてある式（`StrictTyped…`）を先に試すが、そこでは変数のすべてに `as string` が要る。
+- `typed-branch`: `if` は、2 つの枝のどちらかが型の書いてある式であることを求める（`IfExpressionParser` の決まり。
+  `if(c){$a}else{$b}` で型を決められないため）。`$name + '様'` は型の書いていない変数で始まるので、型の書いてある式にならない。
+- `method-suffix`: 文字列を返す `.trim()`・`.toLowerCase()` の形がない。関数の形 `trim($b)`・`toLowerCase($y)` はある。
+
+直さない訳:
+
+- `number-first` と `typed-branch` を直すには、選んだ型から戻って読み直す仕組みを、選択のある場所ごとに入れることになる。
+  これは #289〜#291 で P4 に新しい文法（`tinyexpression-neutral.ubnf`）を作ってやったことで、`parser` の下の 380 ほどのパーサーのクラスと、
+  そこから Java を作る 2 つのコード（`JAVA_CODE` の生成と、凍結した `JAVA_CODE_LEGACY_ASTCREATOR` の生成）に同じことをするのは
+  大きな作り直しになる。選択の順を変えると、いま読めている式の読み方が変わるおそれもある。
+- `method-suffix` は新しい書き方で、2 つの生成の両方に足すことになる。同じことは関数の形で書ける。
+- `JAVA_CODE` は Java の既定の方式（`FormulaInfoAdditionalFields` の初期値）で、`JAVA_CODE_LEGACY_ASTCREATOR` はその
+  比べる相手として凍結してある（[backends.md](backends.md)）。読み方を変えると、既定のまま使っている式の答えにも
+  影響しうるので、ここでは変えない。
+- **P4 の木から作る形に寄せない**（#300 で `DSL_JAVA_CODE` にしたこと）。寄せると `JAVA_CODE` は `DSL_JAVA_CODE` と同じものになり、
+  自分の文法で読む方式がなくなる。P4 で読んで Java を作りたいときは、式ごと（FormulaInfo の `executionBackend`）か
+  全体で `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` を選べばよい。`JAVA_CODE` が読めないときに黙って P4 に切り替えることもしない
+  （どちらの文法で読んだかが見えなくなり、`JAVA_CODE` の名前で別の方式の答えを返すことになる）。
+
+表の外で気づいたこと: Java の API で結果の型に `ExpressionTypes._string` を渡すと、`JAVA_CODE` 系は `'a'` だけの式でも
+`CompileError` になる（`_string` の `isString()` が偽で、式を書き出さない）。FormulaInfo は `string` を使うので、ここには当たらない。
+`NewlyReadableAllBackendsTest` は、`TypeDecisionsAllBackendsTest` と同じく `string` を渡す。
 
 ## しくみ
 
@@ -379,6 +421,7 @@ LSP の `parseDocument` を、そのまま使う）。
   （`src/test/resources/type-decisions/cases.tsv`）で確かめる。型を仮定した場所は `tests/type-neutral/notes.tsv`。
 - 既定の入口で #284 の表が正しく答えることは、Java の `NewlyReadableAllBackendsTest`（6 方式）と Rust の
   `tests/default_engine.rs` が、同じ表（`src/test/resources/newly-readable/cases.tsv`）で確かめる。
+  `JAVA_CODE` 系が断る 7 個と、その書き換えは `java-code-rejected.tsv`（#317）。
 
 `ubnfc` を残している間は、文法を変えるときに `tinyexpression-p4.ubnf` と `tinyexpression-neutral.ubnf` の
 両方を直す。片方だけでは、上の試験が落ちる。
