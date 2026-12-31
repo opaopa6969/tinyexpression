@@ -36,14 +36,17 @@ import org.unlaxer.tinyexpression.p4.neutral.generated.api.Json;
  * }
  * }</pre>
  *
- * <p>A type is only the shape of data: named candidates, a number with a range, or a group of fields.
- * There is no inheritance, no method, and a record cannot contain itself, so every walk over a type
- * ends. {@code docs/type-tables.md} has the rules.
+ * <p>A type is only the shape of data: named candidates, a number with a range, a group of fields, one
+ * of several types ({@code {"oneOf": ["Card", "Cash"]}}), or a list ({@code {"list": "Item"}}), the last
+ * two since issue #293. There is no inheritance and no method. A type may contain itself only where a
+ * value can end (in a list, or beside another alternative), and every walk goes down the parts of a
+ * value, so it ends. {@code docs/type-tables.md} has the rules.
  *
  * <p>A calculator uses the table in effect while it is created: {@link #with}, a FormulaInfo block's
  * {@value #FORMULA_INFO_KEY} field, or {@code CalculatorCreatorRegistry.forBackend(backend, table)}.
  * The value of a record variable is a {@code Map<String, ?>} given with
- * {@link CalculationContext#setObject(String, Object)}.
+ * {@link CalculationContext#setObject(String, Object)}, that of a list a {@code List<?>}. A record that is
+ * one of several types says which one under the key {@value RecordFields#KIND}.
  *
  * <p>The Rust twin is {@code rust/tinyexpression-rs/src/type_table.rs}.
  */
@@ -62,6 +65,9 @@ public final class TypeTable {
 
   /** Records inside one another. Values are checked down the records, one call for each. */
   private static final int MAX_DEPTH = 64;
+
+  /** A type may contain itself through a list or {@code oneOf}, so a value may be deeper than its type. */
+  private static final int MAX_VALUE_DEPTH = 256;
 
   private final Map<String, Shape> types = new TreeMap<>();
   private final Map<String, Type> variables = new TreeMap<>();
@@ -95,9 +101,27 @@ public final class TypeTable {
   }
 
   /** What a named type is made of. */
-  public sealed interface Shape {}
+  public sealed interface Shape {
 
-  public record Candidates(List<String> names) implements Shape {}
+    /**
+     * The names a formula can compare a value of this type with, and a {@code match} has to cover;
+     * null when it has none.
+     */
+    default List<String> cases() {
+      return null;
+    }
+
+    /** What a message calls a type that the language sees as an {@code object}. */
+    default String called() {
+      return "a record";
+    }
+  }
+
+  public record Candidates(List<String> names) implements Shape {
+    @Override public List<String> cases() {
+      return names;
+    }
+  }
 
   /** Both ends belong to the range; null is no end. */
   public record Range(Double min, Double max) implements Shape {
@@ -118,6 +142,26 @@ public final class TypeTable {
   }
 
   public record RecordShape(Map<String, Type> fields) implements Shape {}
+
+  /**
+   * Records of the table, and the language's {@code string}, {@code number} and {@code boolean}. A value
+   * says which one it is: a record by its {@link RecordFields#KIND}, any other by itself.
+   */
+  public record OneOf(List<Type> types) implements Shape {
+    @Override public List<String> cases() {
+      return types.stream().map(Type::name).toList();
+    }
+
+    @Override public String called() {
+      return "one of several types";
+    }
+  }
+
+  public record ListShape(Type element) implements Shape {
+    @Override public String called() {
+      return "a list";
+    }
+  }
 
   /** {@code className} and {@code method} compute it, as {@code external Class#method(…)}. */
   public record Function(List<Type> args, Type returns, String className, String method) {}
@@ -218,14 +262,16 @@ public final class TypeTable {
     public void check(CalculationContext context) {
       for (Input input : paths) {
         String path = input.path();
-        String shown = path.replace(RecordFields.SEPARATOR, '.');
         // What a field is read from must be a record, or the field would only seem missing.
         for (int end = path.indexOf(RecordFields.SEPARATOR); end >= 0;
             end = path.indexOf(RecordFields.SEPARATOR, end + 1)) {
           Object owner = given(context, path.substring(0, end), Type.OBJECT);
-          require(owner == null || owner instanceof Map, owner, shown.substring(0, end), "a record");
+          boolean list = RecordFields.readsList(path.substring(end + 1));
+          require(owner == null || (list ? owner instanceof List : owner instanceof Map), owner,
+              RecordFields.shown(path.substring(0, end)), list ? "a list" : "a record");
         }
-        table.check(given(context, path, table.plain(input.type())), input.type(), shown);
+        table.check(given(context, path, table.plain(input.type())), input.type(),
+            RecordFields.shown(path), 0);
       }
     }
 
@@ -249,8 +295,13 @@ public final class TypeTable {
     }
   }
 
-  private void check(Object value, Type type, String path) {
+  /** {@code depth} is how far {@code value} is inside the value that was given. */
+  private void check(Object value, Type type, String path, int depth) {
     if (value == null) return;
+    if (depth > MAX_VALUE_DEPTH) {
+      throw new CalculationException(
+          "$" + path.split("\\.")[0] + " nests deeper than " + MAX_VALUE_DEPTH);
+    }
     Shape shape = shape(type);
     if (shape instanceof Candidates all) {
       require(value instanceof String name && all.names().contains(name), value, path,
@@ -262,7 +313,24 @@ public final class TypeTable {
     } else if (shape instanceof RecordShape fields) {
       require(value instanceof Map, value, path, "a record (" + type.name() + ")");
       fields.fields().forEach(
-          (name, of) -> check(((Map<?, ?>) value).get(name), of, path + "." + name));
+          (name, of) -> check(((Map<?, ?>) value).get(name), of, path + "." + name, depth + 1));
+    } else if (shape instanceof OneOf one) {
+      String names = type.name() + " (" + String.join(", ", one.cases()) + ")";
+      String kind = RecordFields.kindOf(value);
+      if (kind == null) {
+        throw new CalculationException("$" + path + " does not say which of " + names
+            + " it is: give it " + RecordFields.KIND);
+      }
+      if (!one.cases().contains(kind)) {
+        throw new CalculationException("$" + path + " is not one of " + names + ": " + kind);
+      }
+      check(value, new Type(kind), path, depth);
+    } else if (shape instanceof ListShape list) {
+      require(value instanceof List, value, path, "a list (" + type.name() + ")");
+      int at = 0;
+      for (Object element : (List<?>) value) {
+        check(element, list.element(), path + ".at(" + at++ + ")", depth + 1);
+      }
     } else if (type.equals(Type.NUMBER)) {
       require(value instanceof Number, value, path, "a number");
     } else if (type.equals(Type.STRING)) {
@@ -295,8 +363,10 @@ public final class TypeTable {
     Map<String, Object> written = section(parts, "types");
     written.keySet().forEach(TypeTable::checkTypeName);
     written.forEach((name, shape) -> types.put(name, readShape(shape, "type " + name, written)));
+    checkAlternatives();
     Map<String, Integer> depths = new HashMap<>();
     types.keySet().forEach(name -> depth(name, new ArrayList<>(), depths));
+    checkEnds();
     section(parts, "variables").forEach((name, type) -> {
       String what = "variable " + name;
       checkName(name, what);
@@ -349,10 +419,14 @@ public final class TypeTable {
     }
   }
 
-  /** {@code true} and {@code false} have no word boundary either. */
+  /** Whether a bare name means something else. {@code true} and {@code false} have no word boundary either. */
+  private static boolean isTaken(String name) {
+    return RESERVED.contains(name) || name.startsWith("true") || name.startsWith("false");
+  }
+
   private static void checkCandidate(String name, String what) {
     checkName(name, what + ": candidate " + name);
-    if (RESERVED.contains(name) || name.startsWith("true") || name.startsWith("false")) {
+    if (isTaken(name)) {
       throw wrong(what + ": candidate " + name + ": the language already uses this name");
     }
   }
@@ -368,7 +442,7 @@ public final class TypeTable {
 
   private static Shape readShape(Object json, String what, Map<String, Object> written) {
     Map<String, Object> entries = entries(json, what);
-    if (entries.size() != 1) throw wrong(what + ": write one of candidates, number, record");
+    if (entries.size() != 1) throw wrong(what + ": write one of candidates, number, record, oneOf, list");
     String kind = entries.keySet().iterator().next();
     Object body = entries.get(kind);
     switch (kind) {
@@ -406,11 +480,26 @@ public final class TypeTable {
           if (name.equals("in")) throw wrong(field + ": the language already uses this name");
           fields.put(name, readType(type, field, written));
         });
-        if (fields.isEmpty()) throw wrong(what + ": write at least one field");
         return new RecordShape(java.util.Collections.unmodifiableMap(fields));
       }
+      case "oneOf" -> {
+        if (!(body instanceof List<?> items)) {
+          throw wrong(what + ": oneOf must be a JSON array of types");
+        }
+        List<Type> all = new ArrayList<>();
+        for (Object item : items) {
+          Type type = readType(item, what, written);
+          if (all.contains(type)) throw wrong(what + ": " + type.name() + " is written twice");
+          all.add(type);
+        }
+        if (all.isEmpty()) throw wrong(what + ": write at least one alternative");
+        return new OneOf(List.copyOf(all));
+      }
+      case "list" -> {
+        return new ListShape(readType(body, what, written));
+      }
       default -> throw wrong(
-          what + ": unknown key " + kind + " (expected candidates, number, record)");
+          what + ": unknown key " + kind + " (expected candidates, number, record, oneOf, list)");
     }
   }
 
@@ -445,6 +534,44 @@ public final class TypeTable {
   private static String text(Map<String, Object> entries, String key, String what) {
     if (entries.get(key) instanceof String text) return text;
     throw wrong(what + ": " + key + " must be a string");
+  }
+
+  /** A value must say which alternative it is, so only what can say so may be one. */
+  private void checkAlternatives() {
+    types.forEach((name, shape) -> {
+      if (!(shape instanceof OneOf one)) return;
+      for (Type type : one.types()) {
+        String what = "type " + name + ": alternative " + type.name();
+        if (type.isUser() ? !(shape(type) instanceof RecordShape) : type.equals(Type.OBJECT)) {
+          throw wrong(what + ": it must be a record of the table, string, number or boolean");
+        }
+        if (type.isUser() && isTaken(type.name())) {
+          throw wrong(what + ": the language already uses this name");
+        }
+      }
+    });
+  }
+
+  /**
+   * Every type must have a value that ends: {@code {"A": {"record": {"b": "B"}}, "B": {"oneOf": ["A"]}}}
+   * has none.
+   */
+  private void checkEnds() {
+    List<String> open = List.copyOf(types.keySet());
+    while (true) {
+      Set<String> before = Set.copyOf(open);
+      java.util.function.Predicate<Type> ends = type -> !before.contains(type.name());
+      List<String> left = open.stream().filter(name -> {
+        Shape shape = types.get(name);
+        return shape instanceof RecordShape record && !record.fields().values().stream().allMatch(ends)
+            || shape instanceof OneOf one && one.types().stream().noneMatch(ends);
+      }).toList();
+      if (left.isEmpty()) return;
+      if (left.size() == open.size()) {
+        throw wrong("type " + left.get(0) + ": a value of it would never end");
+      }
+      open = left;
+    }
   }
 
   /**

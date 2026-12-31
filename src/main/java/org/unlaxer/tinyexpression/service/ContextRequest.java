@@ -325,18 +325,35 @@ final class ContextRequest {
     }
     Map<String, Object> record = new java.util.TreeMap<>();
     node.fields().forEachRemaining(field -> {
-      JsonNode value = field.getValue();
-      String name = what + "." + field.getKey();
-      if (value.isArray()) {
-        throw new IllegalArgumentException(name + ": a field cannot be an array");
-      }
-      if (!value.isNull()) {
-        record.put(field.getKey(), value.isObject() ? recordValue(value, name)
-            : typedValue(value.isTextual() ? "string" : value.isBoolean() ? "boolean" : "float",
-                value, name));
+      Object value = partValue(field.getValue(), what + "." + field.getKey());
+      if (value != null) {
+        record.put(field.getKey(), value);
       }
     });
     return record;
+  }
+
+  /**
+   * {@code {"type": "list", "value": ["gold", {"rank": "gold"}]}} (issue #293): the elements are written
+   * as the fields of a record are; {@code null} is a missing element.
+   */
+  private static List<Object> listValue(JsonNode node, String what) {
+    if (node == null || !node.isArray()) {
+      throw new IllegalArgumentException(what + ": a list value must be a JSON array");
+    }
+    List<Object> list = new ArrayList<>();
+    for (JsonNode element : node) {
+      list.add(partValue(element, what + "[" + list.size() + "]"));
+    }
+    return list;
+  }
+
+  private static Object partValue(JsonNode node, String what) {
+    if (node.isNull()) return null;
+    if (node.isObject()) return recordValue(node, what);
+    if (node.isArray()) return listValue(node, what);
+    return typedValue(
+        node.isTextual() ? "string" : node.isBoolean() ? "boolean" : "float", node, what);
   }
 
   private static Variable variable(JsonNode node) {
@@ -353,10 +370,12 @@ final class ContextRequest {
       kind = "float";
     }
     Object value = kind.equals("record")
-        ? recordValue(node.get("value"), what) : typedValue(kind, node.get("value"), what);
+        ? recordValue(node.get("value"), what)
+        : kind.equals("list") ? listValue(node.get("value"), what)
+        : typedValue(kind, node.get("value"), what);
     String defaultMap = value instanceof Boolean ? "boolean"
         : value instanceof String ? "string"
-        : value == null || value instanceof Map ? "object"
+        : value == null || value instanceof Map || value instanceof List ? "object"
         : "number";
     String map = textField(node, "map");
     if (map == null) {

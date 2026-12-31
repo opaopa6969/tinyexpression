@@ -3,8 +3,8 @@
 {"type":{}}	the type table: unknown key type (expected types, variables, functions)
 {"types":{"numberish":{"number":{}}}}	type numberish: a type name cannot start with a type word (number, string, ...)
 {"types":{"A-B":{"number":{}}}}	type A-B: a name is letters, digits and _, and does not start with a digit
-{"types":{"A":{}}}	type A: write one of candidates, number, record
-{"types":{"A":{"list":"number"}}}	type A: unknown key list (expected candidates, number, record)
+{"types":{"A":{}}}	type A: write one of candidates, number, record, oneOf, list
+{"types":{"A":{"set":"number"}}}	type A: unknown key set (expected candidates, number, record, oneOf, list)
 {"types":{"A":{"candidates":[]}}}	type A: write at least one candidate
 {"types":{"A":{"candidates":["x","x"]}}}	type A: x is written twice
 {"types":{"A":{"candidates":["default"]}}}	type A: candidate default: the language already uses this name
@@ -12,7 +12,6 @@
 {"types":{"A":{"number":{"min":2,"max":1}}}}	type A: min is greater than max
 {"types":{"A":{"number":{"min":"0"}}}}	type A: min must be a number
 {"types":{"A":{"number":{"from":0}}}}	type A: unknown key from (expected min, max)
-{"types":{"A":{"record":{}}}}	type A: write at least one field
 {"types":{"A":{"record":{"in":"number"}}}}	type A: field in: the language already uses this name
 {"types":{"A":{"record":{"x":"B"}}}}	type A: field x: unknown type B
 {"types":{"A":{"record":{"x":"B"}},"B":{"record":{"y":"A"}}}}	type A: a record cannot contain itself (A > B > A)
@@ -24,3 +23,16 @@
 {"functions":{"f":{"returns":"number","class":"A"}}}	function f: args must be a JSON array of types
 {"functions":{"f":{"args":[],"returns":"number","class":"a b"}}}	function f: class and method must be Java names
 {"types":{"T000":{"record":{"a":"T001","b":"T001"}},"T001":{"record":{"a":"T002","b":"T002"}},"T002":{"record":{"a":"T003","b":"T003"}},"T003":{"record":{"a":"T004","b":"T004"}},"T004":{"record":{"a":"T005","b":"T005"}},"T005":{"record":{"a":"T006","b":"T006"}},"T006":{"record":{"a":"T007","b":"T007"}},"T007":{"record":{"a":"T008","b":"T008"}},"T008":{"record":{"a":"T009","b":"T009"}},"T009":{"record":{"a":"T010","b":"T010"}},"T010":{"record":{"a":"T011","b":"T011"}},"T011":{"record":{"a":"T012","b":"T012"}},"T012":{"record":{"a":"T013","b":"T013"}},"T013":{"record":{"a":"T014","b":"T014"}},"T014":{"record":{"a":"T015","b":"T015"}},"T015":{"record":{"a":"T016","b":"T016"}},"T016":{"record":{"a":"T017","b":"T017"}},"T017":{"record":{"a":"T018","b":"T018"}},"T018":{"record":{"a":"T019","b":"T019"}},"T019":{"record":{"a":"T020","b":"T020"}},"T020":{"record":{"a":"T021","b":"T021"}},"T021":{"record":{"a":"T022","b":"T022"}},"T022":{"record":{"a":"T023","b":"T023"}},"T023":{"record":{"a":"T024","b":"T024"}},"T024":{"record":{"a":"T025","b":"T025"}},"T025":{"record":{"a":"T026","b":"T026"}},"T026":{"record":{"a":"T027","b":"T027"}},"T027":{"record":{"a":"T028","b":"T028"}},"T028":{"record":{"a":"T029","b":"T029"}},"T029":{"record":{"a":"T030","b":"T030"}},"T030":{"record":{"a":"T031","b":"T031"}},"T031":{"record":{"a":"T032","b":"T032"}},"T032":{"record":{"a":"T033","b":"T033"}},"T033":{"record":{"a":"T034","b":"T034"}},"T034":{"record":{"a":"T035","b":"T035"}},"T035":{"record":{"a":"T036","b":"T036"}},"T036":{"record":{"a":"T037","b":"T037"}},"T037":{"record":{"a":"T038","b":"T038"}},"T038":{"record":{"a":"T039","b":"T039"}},"T039":{"record":{"a":"T040","b":"T040"}},"T040":{"record":{"a":"T041","b":"T041"}},"T041":{"record":{"a":"T042","b":"T042"}},"T042":{"record":{"a":"T043","b":"T043"}},"T043":{"record":{"a":"T044","b":"T044"}},"T044":{"record":{"a":"T045","b":"T045"}},"T045":{"record":{"a":"T046","b":"T046"}},"T046":{"record":{"a":"T047","b":"T047"}},"T047":{"record":{"a":"T048","b":"T048"}},"T048":{"record":{"a":"T049","b":"T049"}},"T049":{"record":{"a":"T050","b":"T050"}},"T050":{"record":{"a":"T051","b":"T051"}},"T051":{"record":{"a":"T052","b":"T052"}},"T052":{"record":{"a":"T053","b":"T053"}},"T053":{"record":{"a":"T054","b":"T054"}},"T054":{"record":{"a":"T055","b":"T055"}},"T055":{"record":{"a":"T056","b":"T056"}},"T056":{"record":{"a":"T057","b":"T057"}},"T057":{"record":{"a":"T058","b":"T058"}},"T058":{"record":{"a":"T059","b":"T059"}},"T059":{"record":{"a":"T060","b":"T060"}},"T060":{"record":{"a":"T061","b":"T061"}},"T061":{"record":{"a":"T062","b":"T062"}},"T062":{"record":{"a":"T063","b":"T063"}},"T063":{"record":{"a":"T064","b":"T064"}},"T064":{"record":{"a":"T065","b":"T065"}},"T065":{"record":{"a":"T066","b":"T066"}},"T066":{"record":{"a":"T067","b":"T067"}},"T067":{"record":{"a":"T068","b":"T068"}},"T068":{"record":{"a":"T069","b":"T069"}},"T069":{"record":{"a":"T070","b":"T070"}},"T070":{"number":{}}}}	type T000: records nest deeper than 64
+{"types":{"A":{"oneOf":"B"}}}	type A: oneOf must be a JSON array of types
+{"types":{"A":{"oneOf":[]}}}	type A: write at least one alternative
+{"types":{"A":{"oneOf":["string","string"]}}}	type A: string is written twice
+{"types":{"A":{"oneOf":["B"]}}}	type A: unknown type B
+{"types":{"A":{"oneOf":["object"]}}}	type A: alternative object: it must be a record of the table, string, number or boolean
+{"types":{"A":{"oneOf":["B"]},"B":{"candidates":["x"]}}}	type A: alternative B: it must be a record of the table, string, number or boolean
+{"types":{"A":{"oneOf":["B"]},"B":{"list":"number"}}}	type A: alternative B: it must be a record of the table, string, number or boolean
+{"types":{"A":{"oneOf":["B"]},"B":{"oneOf":["string"]}}}	type A: alternative B: it must be a record of the table, string, number or boolean
+{"types":{"A":{"oneOf":["match"]},"match":{"record":{}}}}	type A: alternative match: the language already uses this name
+{"types":{"A":{"list":["number"]}}}	type A: a type is written as its name
+{"types":{"A":{"list":"B"}}}	type A: unknown type B
+{"types":{"A":{"record":{"next":"B"}},"B":{"oneOf":["A"]}}}	type A: a value of it would never end
+{"types":{"A":{"record":{"x":"B"}},"B":{"record":{"y":"A"}},"C":{"oneOf":["A"]}}}	type A: a record cannot contain itself (A > B > A)

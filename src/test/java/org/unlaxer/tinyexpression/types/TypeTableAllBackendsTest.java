@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.junit.Test;
 import org.unlaxer.parser.ParseException;
 import org.unlaxer.tinyexpression.CalculationContext;
@@ -51,16 +52,26 @@ public class TypeTableAllBackendsTest {
 
   @Test
   public void theSharedCasesHaveOneAnswerInEveryBackend() throws Exception {
-    TypeTable table = TypeTableHost.table();
+    answers("cases.tsv", TypeTableHost.table(), TypeTableHost::context);
+  }
+
+  /** #293: one of several types, and lists. */
+  @Test
+  public void theCasesOfTheNewShapesHaveOneAnswerInEveryBackend() throws Exception {
+    answers("shapes/cases.tsv", TypeShapesHost.table(), TypeShapesHost::context);
+  }
+
+  private static void answers(String cases, TypeTable table, Supplier<CalculationContext> given)
+      throws Exception {
     List<String> wrong = new ArrayList<>();
-    List<String[]> rows = TypeTableHost.rows("cases.tsv");
+    List<String[]> rows = TypeTableHost.rows(cases);
     assertTrue(rows.size() > 60);
     for (String[] row : rows) {
       for (ExecutionBackend backend : BACKENDS) {
         String answer;
         try {
           answer = String.valueOf(
-              create(backend, table, row[2], row[0]).apply(TypeTableHost.context()));
+              create(backend, table, row[2], row[0]).apply(given.get()));
         } catch (CalculationException noAnswer) {
           answer = "!";
         } catch (Throwable failure) {
@@ -114,6 +125,47 @@ public class TypeTableAllBackendsTest {
       CalculationContext context = TypeTableHost.context();
       given.accept(context);
       Calculator calculator = create(backend, TypeTableHost.table(), formula, "number");
+      CalculationException error =
+          assertThrows(CalculationException.class, () -> calculator.apply(context));
+      assertEquals(backend + " " + formula, message, error.getMessage());
+    }
+  }
+
+  /** #293: one of several types is checked as a whole, a list where the formula reads it. */
+  @Test
+  public void valuesOfTheNewShapesAreCheckedAgainstTheTable() {
+    String pay = "if($pay == Card){1}else{0}";
+    failsOnShapes("$pay is not one of Payment (Card, Cash, Free): Cheque", pay, "pay",
+        Map.of("$type", "Cheque"));
+    failsOnShapes("$pay does not say which of Payment (Card, Cash, Free) it is: give it $type", pay,
+        "pay", Map.of("limit", 1f));
+    failsOnShapes("$pay is not one of Payment (Card, Cash, Free): string", pay, "pay", "Card");
+    failsOnShapes("$pay.limit is not in the range of Yen (0 or more): -1.0", pay, "pay",
+        Map.of("$type", "Card", "limit", -1f));
+    String first = "$items.at(0).price";
+    failsOnShapes("$items is not a list: 5", first, "items", 5);
+    failsOnShapes("$items.at(0) is not a record: pen", first, "items", List.of("pen"));
+    failsOnShapes("$items.at(0).price is not in the range of Yen (0 or more): -1.0", first, "items",
+        List.of(Map.of("price", -1f)));
+    List<?> secondIsWrong = List.of(Map.of("price", 2f), Map.of("price", -1f));
+    failsOnShapes("$items.at(1).price is not in the range of Yen (0 or more): -1.0",
+        "total($items)", "items", secondIsWrong);
+    Object deep = Map.of("$type", "Leaf");
+    for (int i = 0; i < 300; i++) deep = Map.of("$type", "Pair", "left", deep);
+    failsOnShapes("$tree nests deeper than 256", "if($tree == Leaf){1}else{0}", "tree", deep);
+    // What the formula does not read is not checked.
+    for (ExecutionBackend backend : BACKENDS) {
+      CalculationContext context = TypeShapesHost.context();
+      context.setObject("items", secondIsWrong);
+      assertEquals(2f, create(backend, TypeShapesHost.table(), first, "number").apply(context));
+    }
+  }
+
+  private static void failsOnShapes(String message, String formula, String name, Object value) {
+    for (ExecutionBackend backend : BACKENDS) {
+      CalculationContext context = TypeShapesHost.context();
+      context.setObject(name, value);
+      Calculator calculator = create(backend, TypeShapesHost.table(), formula, "number");
       CalculationException error =
           assertThrows(CalculationException.class, () -> calculator.apply(context));
       assertEquals(backend + " " + formula, message, error.getMessage());

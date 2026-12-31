@@ -2,6 +2,7 @@ package org.unlaxer.tinyexpression;
 
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -126,8 +127,19 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 
 	/** The field a name with a path reads from a record variable (issue #292), or null. */
 	private <T> T field(String name, Class<T> type) {
-		Object value = RecordFields.read(name, objectByName::get);
+		Object value = RecordFields.read(name, this::given);
 		return type.isInstance(value) ? type.cast(value) : null;
+	}
+
+	/** One of several types can be a string, a number or a boolean too (issue #293). */
+	private Object given(String name) {
+		for(Map<String, ?> values : List.of(objectByName, valueByName, stringByName, booleanByName)) {
+			Object value = values.get(name);
+			if(value != null) {
+				return value;
+			}
+		}
+		return null;
 	}
 	
 	/* (non-Javadoc)

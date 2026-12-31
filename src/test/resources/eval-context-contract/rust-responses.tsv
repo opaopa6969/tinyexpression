@@ -68,6 +68,11 @@ types-function	0	{"ok":true,"value":{"kind":"number","value":"91","f32Bits":"0x4
 types-value-out-of-range	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"$order.total is not in the range of Yen (0 or more): -1.0"}}
 types-value-not-a-candidate	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"$order.rank is not one of Rank (gold, silver): gald"}}
 types-no-matching-case	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"no case of the match fits: the value is not one of the candidates"}}
-types-bad-table	2	{"ok":false,"stage":"request","message":"typeTable: type A: write one of candidates, number, record"}
-types-bad-record	2	{"ok":false,"stage":"request","message":"variable o.a: a field cannot be an array"}
+types-bad-table	2	{"ok":false,"stage":"request","message":"typeTable: type A: write one of candidates, number, record, oneOf, list"}
+types-bad-record	2	{"ok":false,"stage":"request","message":"variable o: a record value must be a JSON object"}
 types-no-matching-case-is-no-external	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"no case of the match fits: the value is not one of the candidates"}}
+types-list-and-one-of	0	{"ok":true,"value":{"kind":"number","value":"42","f32Bits":"0x42280000"},"text":"42.0"}
+types-one-of-is-another	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"$items.at(1).paid is not one of Payment (Card, Cash): Coin"}}
+types-one-of-has-no-name	5	{"ok":false,"stage":"apply","error":{"kind":"CalculationException","message":"$pay does not say which of Payment (Card, Cash) it is: give it $type"}}
+types-no-case-for-an-alternative	4	{"ok":false,"stage":"create","error":{"kind":"ParseException","message":"this match has no case for Cash of Payment (characters 0 to 24)"}}
+types-bad-list	2	{"ok":false,"stage":"request","message":"variable items: a list value must be a JSON array"}

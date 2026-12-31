@@ -1,0 +1,32 @@
+{
+  "types": {
+    "Rank": {"candidates": ["gold", "silver", "bronze"]},
+    "Yen": {"number": {"min": 0}},
+    "Card": {"record": {"number": "string", "limit": "Yen", "rank": "Rank"}},
+    "Cash": {"record": {"limit": "string", "drawer": "number"}},
+    "Free": {"record": {}},
+    "Payment": {"oneOf": ["Card", "Cash", "Free"]},
+    "Note": {"oneOf": ["string", "number", "boolean", "Card"]},
+    "Notes": {"list": "Note"},
+    "Item": {"record": {"name": "string", "price": "Yen", "rank": "Rank", "paid": "Payment"}},
+    "Items": {"list": "Item"},
+    "Ranks": {"list": "Rank"},
+    "Row": {"list": "number"},
+    "Grid": {"list": "Row"},
+    "Order": {"record": {"items": "Items", "payment": "Payment", "ranks": "Ranks", "notes": "Notes"}},
+    "Leaf": {"record": {"value": "number"}},
+    "Pair": {"record": {"left": "Tree", "right": "Tree"}},
+    "Tree": {"oneOf": ["Leaf", "Pair"]}
+  },
+  "variables": {
+    "pay": "Payment", "cash": "Payment", "card": "Card", "order": "Order", "items": "Items", "ranks": "Ranks",
+    "grid": "Grid", "note": "Note", "count": "Note", "flag": "Note", "tree": "Tree", "size": "number", "missing": "Payment"
+  },
+  "functions": {
+    "total": {"args": ["Items"], "returns": "Yen", "class": "org.unlaxer.tinyexpression.types.TypeShapesHost"},
+    "describe": {"args": ["Payment"], "returns": "string", "class": "org.unlaxer.tinyexpression.types.TypeShapesHost"},
+    "say": {"args": ["Note"], "returns": "string", "class": "org.unlaxer.tinyexpression.types.TypeShapesHost"},
+    "payment": {"args": ["number"], "returns": "Payment", "class": "org.unlaxer.tinyexpression.types.TypeShapesHost"},
+    "cart": {"args": [], "returns": "Items", "class": "org.unlaxer.tinyexpression.types.TypeShapesHost"}
+  }
+}

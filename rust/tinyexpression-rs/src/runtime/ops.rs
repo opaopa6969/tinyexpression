@@ -784,7 +784,10 @@ impl Scope<'_> {
 
     /// The field a rewritten name reads (#292).
     fn field(&self, name: &str) -> Option<Value> {
-        crate::type_table::field(name, |base| self.object(base))
+        crate::type_table::field(name, |base| {
+            // One of several types can be a string, a number or a boolean too (#293).
+            self.object(base).or_else(|| Some(self.any(base)))
+        })
     }
 
     /// `resolveVariableAny`: number, string, boolean, object.
