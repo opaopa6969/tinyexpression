@@ -68,18 +68,23 @@ Java は `NewlyReadableAllBackendsTest`、Rust は `tests/default_engine.rs` が
 | 実行方式 | 読む文法 | 表の 14 個 |
 |---|---|---|
 | `AST_EVALUATOR`・`P4_AST_EVALUATOR` | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
+| `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` | P4（既定の入口）。その木から Java を作る | すべて正しく答える（[#300](https://github.com/opaopa6969/tinyexpression/issues/300) から）。`ubnfc` ではすべて断る |
 | Rust（`eval-context`・木の評価・compile） | P4（既定の入口） | すべて正しく答える。`ubnfc` ではすべて断る |
-| `DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` | P4 の木から Java を作る。ただし作る前に、`JAVA_CODE` の文法でも読む | 4 個を正しく答え（`#290` までは作れずに失敗していた）、10 個は失敗する |
 | `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` | 自分の文法（入口の選択は効かない） | 7 個を正しく答え、7 個は失敗する（#290 の前と同じ） |
 
-どの方式も、間違った答えは返さない。正しく答えるか、例外で断る。`DSL_JAVA_CODE` 系が断るのは次の 2 つの理由で、
-どちらも読み方とは関係なく前からある（「読める」側の `if($vip){'様 ' + $name}else{$name}` も同じく断る）。
+この表の式では、どの方式も間違った答えは返さない。正しく答えるか、例外で断る。
 
-- 作る前に `JAVA_CODE` の文法でも読む（コードブロックを取り出すため）。この文法が読めない式（変数で始まる文字列の式、
-  `$x as string == …`）は `ParseException` になる。
-- 真偽の枝の中の比較で、型の書いていない変数を真偽として読む（`if($vip){$price > 0}else{false}` が `CompileError`）。
+`DSL_JAVA_CODE` 系は、#300 まで次の 2 つの理由で 10 個を断っていた。どちらも直した。
 
-どれも段 2 の範囲の外なので、[#300](https://github.com/opaopa6969/tinyexpression/issues/300) で扱う。
+- 作る前に `JAVA_CODE` の文法でも読んでいた（コードブロックを取り出すため）。いまは P4 の木を 1 回だけ読み、
+  コードブロックも Java のクラスもその木から作る。P4 が読めない式は `ParseException`、同じ名前を 2 回宣言した式は
+  これまでどおり `CompileError` になる。
+- 比較の中の、型の書いていない変数を、式の結果の型で読んでいた（真偽の式なら真偽）。いまは数の比較の両辺を、
+  いつも数として読む。
+
+`DSL_JAVA_CODE` 系と AST 系の答えが違うところは、まだ残っている（#300 の前から）。型の書いていない変数に、場所の型と違う種類の値を
+渡したとき（`$x + 1` に `setObject` で入れた整数など）は、DSL 系は「渡されていない」とみなす。結果の型を object にした式の
+裸の変数も、数や文字を渡すと null になる。NaN と `-0` の比較も違う。
 
 ## しくみ
 

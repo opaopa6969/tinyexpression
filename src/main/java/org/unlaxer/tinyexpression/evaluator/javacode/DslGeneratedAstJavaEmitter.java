@@ -5,7 +5,6 @@ import java.util.Optional;
 import org.unlaxer.tinyexpression.Source;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST;
 import org.unlaxer.tinyexpression.p4.P4PreferredAstMapper;
-import org.unlaxer.tinyexpression.parser.ExpressionType;
 
 /** Emits Java exclusively from the generated, typed P4 AST. */
 final class DslGeneratedAstJavaEmitter {
@@ -20,18 +19,30 @@ final class DslGeneratedAstJavaEmitter {
         || specifiedExpressionTypes == null) {
       return Optional.empty();
     }
-    ExpressionType resultType = specifiedExpressionTypes.resultType();
-    String formula = source.source() == null ? "" : source.source().strip();
-    if (resultType == null || formula.isEmpty()) {
+    String formula = formulaOf(source);
+    if (specifiedExpressionTypes.resultType() == null || formula.isEmpty()) {
       return Optional.empty();
     }
-
     P4PreferredAstMapper.ParsedAst parsed;
     try {
-      parsed = P4PreferredAstMapper.parseDetailed(formula, resultType);
+      parsed = parse(formula, specifiedExpressionTypes);
     } catch (RuntimeException parseFailure) {
       return Optional.empty();
     }
+    return emit(className, formula, specifiedExpressionTypes, parsed);
+  }
+
+  static String formulaOf(Source source) {
+    return source.source() == null ? "" : source.source().strip();
+  }
+
+  static P4PreferredAstMapper.ParsedAst parse(String formula, SpecifiedExpressionTypes types) {
+    return P4PreferredAstMapper.parseDetailed(formula, types.resultType());
+  }
+
+  /** Emits the class from a tree {@link #parse} already read, so that the formula is read once. */
+  static Optional<EmittedJava> emit(String className, String formula,
+      SpecifiedExpressionTypes specifiedExpressionTypes, P4PreferredAstMapper.ParsedAst parsed) {
     TinyExpressionP4AST ast = parsed.ast();
     if (ast == null) {
       return Optional.empty();
