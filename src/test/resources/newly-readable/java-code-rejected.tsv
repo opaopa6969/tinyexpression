@@ -1,0 +1,13 @@
+# #317: JAVA_CODE・JAVA_CODE_LEGACY_ASTCREATOR（自分の文法）が断る、cases.tsv の 7 個と、その文法でも読める書き換え。
+# 理由と、文法を直さないことにした訳は docs/type-neutral-reading.md の「JAVA_CODE 系が断る式（#317）」。
+# id<TAB>理由<TAB>JAVA_CODE 系でも読める書き換え。変数・結果の型・答えは、同じ id の cases.tsv の行を使う。
+# 理由: number-first   = 数・真偽・文字列の順に試し、最初に読めた型から戻らない（$name を数と読み、残りの + '…' が余る）
+#       typed-branch   = if の 2 つの枝が、どちらも型の書いていない変数で始まる（片方に as string などを書く決まり）
+#       method-suffix  = .trim()・.toLowerCase() の形がない（関数の形 trim($b)・toLowerCase($y) はある）
+suffix-vip	typed-branch	if($vip){$name as string + '様'}else{$name}
+suffix-plain	typed-branch	if($vip){$name as string + '様'}else{$name}
+trim-same	method-suffix	if($a == trim($b)){1}else{0}
+trim-other	method-suffix	if($a == trim($b)){1}else{0}
+greet	number-first	external org.unlaxer.tinyexpression.NewlyReadableExternals#greet($first as string + ' ' + $last as string)
+as-string	method-suffix	$x as string == toLowerCase($y)
+as-string-other	method-suffix	$x as string == toLowerCase($y)
