@@ -38,7 +38,7 @@ enum te_status {
 
 /* {"ok":true,"ast":{...}} */
 int32_t te_parse(const uint8_t *source, size_t len, char **out);
-/* {"ok":true} -- parse, map and type-check */
+/* {"ok":true} -- parse, map and type-check; "notes" where a type was assumed */
 int32_t te_check(const uint8_t *source, size_t len, char **out);
 /* {"ok":true,"value":{"kind":"number","value":"3","f32Bits":"0x40400000"}} -- context-free evaluator */
 int32_t te_eval(const uint8_t *source, size_t len, char **out);

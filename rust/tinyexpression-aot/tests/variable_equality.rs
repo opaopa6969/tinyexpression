@@ -1,7 +1,7 @@
 //! The shared equality table (`src/test/resources/variable-equality/cases.tsv` at the repository
 //! root, issue #282) through generated Rust code. The two other Rust paths, the closure compiler
 //! and the tree walker, read it in `tinyexpression-rs/tests/variable_equality.rs`, the six Java
-//! backends in `VariableEqualityAllBackendsTest`.
+//! backends in `VariableEqualityAllBackendsTest`. The table of issue #291 goes the same way.
 mod common;
 use common::{assert_generated_only, outcome, run_with, Temp};
 use serde_json::{json, Value};
@@ -26,23 +26,18 @@ fn variables(cell: &str) -> Vec<Value> {
         .collect()
 }
 
-#[test]
-fn generated_code_answers_the_shared_table() {
-    let table = include_str!("../../../src/test/resources/variable-equality/cases.tsv");
-    let rows: Vec<Vec<&str>> = table
-        .lines()
-        .filter(|row| !row.is_empty() && !row.starts_with('#'))
-        .map(|row| row.split('\t').collect())
-        .collect();
+/// One row of a table: name, formula, result type, variables.
+struct Case<'a>(&'a str, String, &'a str, &'a str);
+
+/// Builds the rows into one program and returns (kind, text) of each.
+fn answers(cases: &[Case], directory: &str) -> Vec<(String, String)> {
     let mut document = String::new();
     let mut requests = String::new();
-    for row in &rows {
-        let formula = row[1].replace("\\n", "\n");
+    for Case(name, formula, result_type, cell) in cases {
         document.push_str(&format!(
-            "calculatorName:{}\nresultType:float\nnumberType:float\nformula:\n{formula}\n---END_OF_PART---\n",
-            row[0]
+            "calculatorName:{name}\nresultType:{result_type}\nnumberType:float\nformula:\n{formula}\n---END_OF_PART---\n"
         ));
-        let request = json!({"calculators":[row[0]],"variables":variables(row[2])});
+        let request = json!({"calculators":[name],"variables":variables(cell)});
         requests.push_str(&format!("{request}\n"));
     }
     let temp = Temp::new();
@@ -53,22 +48,72 @@ fn generated_code_answers_the_shared_table() {
     .build_document(
         &document,
         &LoaderOptions::default(),
-        &temp.0.join("equality"),
+        &temp.0.join(directory),
     )
     .unwrap_or_else(|e| panic!("{e}"));
     assert_generated_only(&fs::read_to_string(artifact.directory.join("main.rs")).unwrap());
     let (_, output) = run_with(&artifact.binary, &["--jsonl"], &requests);
-    let responses: Vec<&str> = output.lines().collect();
-    assert_eq!(responses.len(), rows.len(), "one response per row");
+    let answers: Vec<_> = output
+        .lines()
+        .map(|line| outcome(&serde_json::from_str::<Value>(line).unwrap()["formulas"][0]))
+        .collect();
+    assert_eq!(answers.len(), cases.len(), "one response per row");
+    answers
+}
+
+fn rows(table: &str) -> impl Iterator<Item = Vec<&str>> {
+    table
+        .lines()
+        .filter(|row| !row.is_empty() && !row.starts_with('#'))
+        .map(|row| row.split('\t').collect())
+}
+
+#[test]
+fn generated_code_answers_the_shared_table() {
+    let rows: Vec<_> = rows(include_str!(
+        "../../../src/test/resources/variable-equality/cases.tsv"
+    ))
+    .collect();
+    let cases: Vec<_> = rows
+        .iter()
+        .map(|row| Case(row[0], row[1].replace("\\n", "\n"), "float", row[2]))
+        .collect();
     let mut failures = vec![];
-    for (row, response) in rows.iter().zip(responses) {
-        let response: Value = serde_json::from_str(response).unwrap();
+    for (row, actual) in rows.iter().zip(answers(&cases, "equality")) {
         let expected = format!("{:.1}", row[3].parse::<f32>().unwrap());
-        let actual = outcome(&response["formulas"][0]);
         if actual != ("float".to_owned(), expected) {
             failures.push(format!(
                 "{} {} ({}): expected {}, got {actual:?}",
                 row[0], row[1], row[2], row[3]
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The type decisions of issue #291 (`TypeDecisionsAllBackendsTest`, `tests/type_decisions.rs`).
+/// The rows without an answer and the external call are left to those tests.
+#[test]
+fn generated_code_answers_the_type_decisions() {
+    let rows: Vec<_> = rows(include_str!(
+        "../../../src/test/resources/type-decisions/cases.tsv"
+    ))
+    .filter(|row| row[4] != "failed" && !row[1].starts_with("external "))
+    .collect();
+    let cases: Vec<_> = rows
+        .iter()
+        .map(|row| Case(row[0], row[1].to_owned(), row[2], row[3]))
+        .collect();
+    let mut failures = vec![];
+    for (row, (kind, text)) in rows.iter().zip(answers(&cases, "decisions")) {
+        let text = match row[2] {
+            "float" => text.trim_end_matches(".0"),
+            _ => &text,
+        };
+        if text != row[4] {
+            failures.push(format!(
+                "{} {} ({}): expected {}, got {kind} {text}",
+                row[0], row[1], row[3], row[4]
             ));
         }
     }
