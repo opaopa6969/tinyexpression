@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,11 +34,14 @@ import org.unlaxer.tinyexpression.runtime.ExecutionBackend;
  *       DSL backends also read the formula with the {@code JAVA_CODE} grammar and answered only
  *       four.</li>
  *   <li>{@code JAVA_CODE} and {@code JAVA_CODE_LEGACY_ASTCREATOR} have a grammar of their own and
- *       do not depend on the engine.</li>
+ *       do not depend on the engine. #317 kept that grammar as it is: they reject the seven cases of
+ *       {@code src/test/resources/newly-readable/java-code-rejected.tsv} with a
+ *       {@code ParseException}, and read the rewrite written there.</li>
  * </ul>
  *
- * No backend answers wrong: each answers the fixture's value or fails. Which ones fail is pinned in
- * {@link #ANSWERED}, so that a change shows up here (docs/type-neutral-reading.md).
+ * No backend answers wrong: each answers the fixture's value or fails. Which ones fail, and why, is
+ * pinned in {@code java-code-rejected.tsv}, so that a change shows up here
+ * (docs/type-neutral-reading.md).
  */
 public class NewlyReadableAllBackendsTest {
 
@@ -49,17 +53,20 @@ public class NewlyReadableAllBackendsTest {
       ExecutionBackend.P4_DSL_JAVA_CODE,
   };
 
-  /** The cases each backend with a grammar of its own answers; it fails on the others. */
-  static final Map<ExecutionBackend, Set<String>> ANSWERED = Map.of(
+  /** The backends with a grammar of their own (#317). */
+  static final ExecutionBackend[] JAVA_CODE_BACKENDS = {
       ExecutionBackend.JAVA_CODE,
-      Set.of("concat-same", "concat-other", "range-in", "range-out", "range-not-vip", "check-in",
-          "check-out"),
       ExecutionBackend.JAVA_CODE_LEGACY_ASTCREATOR,
-      Set.of("concat-same", "concat-other", "range-in", "range-out", "range-not-vip", "check-in",
-          "check-out"));
+  };
+
+  /** The reasons {@code java-code-rejected.tsv} may give (docs/type-neutral-reading.md). */
+  static final Set<String> REASONS = Set.of("number-first", "typed-branch", "method-suffix");
 
   record Case(String id, String formula, ExpressionTypes resultType, String variables,
       String expected) {}
+
+  /** A case of {@link #cases()} that {@link #JAVA_CODE_BACKENDS} reject, and its rewrite they read. */
+  record Rejected(String id, String reason, String rewrite) {}
 
   static List<Case> cases() throws IOException {
     List<Case> cases = new ArrayList<>();
@@ -71,10 +78,39 @@ public class NewlyReadableAllBackendsTest {
           continue;
         }
         String[] f = line.split("\t", -1);
-        cases.add(new Case(f[0], f[1], ExpressionTypes.valueOf("_" + f[2]), f[3], f[4]));
+        cases.add(new Case(f[0], f[1], type(f[2]), f[3], f[4]));
       }
     }
     return cases;
+  }
+
+  /**
+   * The result type the fixture names. A string is {@code ExpressionTypes.string}, as a FormulaInfo
+   * and {@code TypeDecisionsAllBackendsTest} give it: under the other name {@code _string},
+   * {@code isString()} is false and the {@code JAVA_CODE} generator writes no expression at all
+   * (#317; the P4 generator maps it to {@code string} since #300).
+   */
+  static ExpressionTypes type(String name) {
+    return name.equals("string") ? ExpressionTypes.string : ExpressionTypes.valueOf("_" + name);
+  }
+
+  static Map<String, Rejected> rejected() throws IOException {
+    Map<String, Rejected> rejected = new LinkedHashMap<>();
+    try (InputStream in = NewlyReadableAllBackendsTest.class
+        .getResourceAsStream("/newly-readable/java-code-rejected.tsv")) {
+      String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      for (String line : text.split("\n")) {
+        if (line.isEmpty() || line.startsWith("#")) {
+          continue;
+        }
+        String[] f = line.split("\t", -1);
+        if (f.length != 3 || !REASONS.contains(f[1]) || rejected.containsKey(f[0])) {
+          throw new IllegalStateException("bad line in java-code-rejected.tsv: " + line);
+        }
+        rejected.put(f[0], new Rejected(f[0], f[1], f[2]));
+      }
+    }
+    return rejected;
   }
 
   static void apply(CalculationContext context, String variables) {
@@ -148,23 +184,48 @@ public class NewlyReadableAllBackendsTest {
   }
 
   @Test
-  public void theOtherBackendsAnswerRightOrFailNeverWrong() throws IOException {
+  public void theJavaCodeBackendsAnswerRightOrRejectWhatTheTableSays() throws IOException {
+    Map<String, Rejected> rejected = rejected();
     List<String> differences = new ArrayList<>();
     for (Case c : cases()) {
-      for (var entry : ANSWERED.entrySet()) {
-        ExecutionBackend backend = entry.getKey();
+      for (ExecutionBackend backend : JAVA_CODE_BACKENDS) {
         for (P4ParserEngine engine : new P4ParserEngine[] {null, P4ParserEngine.UBNFC}) {
           String actual = answer(backend, engine, c);
           // The JAVA_CODE grammar does not depend on the engine.
-          boolean answered = entry.getValue().contains(c.id());
-          boolean ok = answered ? actual.equals(c.expected()) : actual.startsWith("failed: ");
-          if (!ok) {
+          String expected = rejected.containsKey(c.id()) ? "failed: ParseException" : c.expected();
+          if (!actual.equals(expected)) {
             differences.add(c.id() + " [" + backend + ", " + (engine == null ? "default" : engine.id())
-                + "] " + c.formula() + " -> " + actual);
+                + "] " + c.formula() + " -> " + actual + " (expected " + expected + ")");
           }
         }
       }
     }
     assertEquals(String.join("\n", differences), 0, differences.size());
+  }
+
+  @Test
+  public void everyBackendAnswersTheRewritesRight() throws IOException {
+    Map<String, Rejected> rejected = rejected();
+    List<String> wrong = new ArrayList<>();
+    List<String> ids = new ArrayList<>();
+    for (Case c : cases()) {
+      Rejected r = rejected.get(c.id());
+      if (r == null) {
+        continue;
+      }
+      ids.add(c.id());
+      Case rewritten = new Case(c.id(), r.rewrite(), c.resultType(), c.variables(), c.expected());
+      List<ExecutionBackend> backends = new ArrayList<>(List.of(P4_BACKENDS));
+      backends.addAll(List.of(JAVA_CODE_BACKENDS));
+      for (ExecutionBackend backend : backends) {
+        String actual = answer(backend, null, rewritten);
+        if (!actual.equals(c.expected())) {
+          wrong.add(c.id() + " [" + backend + "] " + r.rewrite() + " -> " + actual);
+        }
+      }
+    }
+    assertEquals("ids of java-code-rejected.tsv not in cases.tsv",
+        new ArrayList<>(rejected.keySet()), ids);
+    assertEquals(String.join("\n", wrong), 0, wrong.size());
   }
 }

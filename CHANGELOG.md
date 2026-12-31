@@ -101,6 +101,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
     それ以外の診断の文は変わらない。
   - 比べた結果は [docs/type-neutral-reading.md](docs/type-neutral-reading.md) の「エラー」。
   - Rust の `P4Engine::default()` は `TypeNeutral` になった。`parse_formula_root` は、これまでどおり型つきの文法の根を返す。
+- **`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` は、#284 の表の 7 個をこれからも断る（#317）**: 自分の文法は直さず、P4 の木から
+  作る形にも寄せないと決めた。答えは変わらない（どれも `ParseException`）。断る理由（数を先に読む選択・`if` の枝の型の決まり・
+  `.trim()` の形がない）と、この 2 方式でも読める書き換え（`$name as string + '様'`・`trim($b)` など）を
+  `src/test/resources/newly-readable/java-code-rejected.tsv` と [docs/type-neutral-reading.md](docs/type-neutral-reading.md) の
+  「`JAVA_CODE` 系が断る式（#317）」に書き、`NewlyReadableAllBackendsTest` で固定した。P4 で読んで Java を作るなら `DSL_JAVA_CODE` 系を選ぶ。
 
 ### Fixed
 - **`DSL_JAVA_CODE`・`P4_DSL_JAVA_CODE` が、既定の入口で読める式を断らない（#300）**: P4 の木を 1 回だけ読み、コードブロックも
