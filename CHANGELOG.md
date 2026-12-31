@@ -98,6 +98,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   条件（いつも true）を返していた。`match{$n > 0 -> false, default -> true}` は、`n` が 5 のとき false になる。
   数・文字列を返す `match` と、ほかの 4 方式は、前から正しく答えていて変わらない。
 
+- **計算の答えが変わる修正（#306）**: 数を返す式の条件の中で、`if` の枝に書いた `if` の値を、数に直さずそのまま使う。
+  `AST_EVALUATOR`・`P4_AST_EVALUATOR` と Rust（`eval-context`・trace・AOT）に効く。
+  - 例外だった式が答えを返す。既定の入口では、内側の枝が型を書いていない変数の式
+    （`if('x' == if($c){if(true){$s}else{'d'}}else{''}){1}else{0}`）。前の入口 `ubnfc` では、
+    `if(if($c){if(false){true}else{false}}else{true}){1}else{0}` なども（既定の入口では #291 で直っていた）。
+  - 内側の枝の変数が渡されていないか、数として読める文字列のとき、`==`・`!=` の答えが変わることがある。これまでは 0 や数に
+    直してから比べていた。いまは入れ子でない `if` と同じ答えになる
+    （`$m` を渡さない `if('' == if($c){if(true){$m}else{'d'}}else{''}){1}else{0}` は 0 から 1）。
+  - 計算・大小の比較・関数の引数は、これまでどおり数に直す。Java の差分 golden の 953 式の答えは変わらない。
 - **計算の答えが変わる修正（#303）**: `JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR` で、文字列の `if` の枝（then・else の
   どちらでも）にもう 1 つ `if` を書くと、内側の条件に関係なく、その中の最初の文字列を返していた。内側の条件に従う。
   - 答えが変わる例: `if($c){if(false){'s'}else{'d'}}else{''}` は、`c` が true のとき `s` から `d` になる。
