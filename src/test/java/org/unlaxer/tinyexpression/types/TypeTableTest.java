@@ -1,0 +1,82 @@
+package org.unlaxer.tinyexpression.types;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.Test;
+import org.unlaxer.tinyexpression.p4.neutral.TypeNeutralReader;
+
+/** #292: reading a type table, and what it says about a formula before the evaluation. */
+public class TypeTableTest {
+
+  @Test
+  public void aWrongTableIsToldByItsEntry() throws Exception {
+    for (String[] row : TypeTableHost.rows("wrong-tables.tsv")) {
+      IllegalArgumentException error =
+          assertThrows(row[0], IllegalArgumentException.class, () -> TypeTable.parse(row[0]));
+      assertEquals(row[0], row[1], error.getMessage());
+    }
+  }
+
+  @Test
+  public void whatTheTableDoesNotHaveIsToldWithItsPlace() throws Exception {
+    TypeTable table = TypeTableHost.table();
+    for (String[] row : TypeTableHost.rows("errors.tsv")) {
+      TypeTable.Problem problem = table.check(row[0]).orElseThrow(() -> new AssertionError(row[0]));
+      assertEquals(row[0], row[1] + " " + row[2],
+          problem.start() + "-" + problem.end() + " " + problem.message());
+    }
+    assertTrue(table.check("$order.rank == gold").isEmpty());
+    assertThrows(IllegalArgumentException.class, () -> table.check("$order.rank =="));
+  }
+
+  /** Without a table the language does not have the new syntax. */
+  @Test
+  public void withoutATableTheSyntaxIsRejectedAsBefore() {
+    for (String formula : List.of("$x.foo", "$x as Rank", "match{$a == 1 -> 1}",
+        "external returning as Rank a.B#f()", "call f() Rank f(){1}",
+        "call f(1) number f($a as Rank){1}", "external returning as String a.B#f()")) {
+      assertTrue(formula, TypeNeutralReader.read(formula).isEmpty());
+    }
+  }
+
+  @Test
+  public void theTableChangesNoTreeOfTheFormulasWithoutItsTypes() throws Exception {
+    TypeTable table = TypeTableHost.table();
+    Path tests = Path.of("rust/tinyexpression-rs/tests");
+    ObjectMapper json = new ObjectMapper();
+    int read = 0;
+    for (String line : Stream.of("java-diff/golden/formulas.jsonl", "type-neutral/corpus.jsonl")
+        .flatMap(name -> lines(tests.resolve(name))).toList()) {
+      String formula = json.readTree(line).get("text").asText();
+      String plain = tree(formula);
+      assertEquals(formula, plain, TypeTable.with(table, () -> tree(formula)));
+      if (!plain.equals("rejected")) read++;
+    }
+    assertTrue("" + read, read > 953);
+  }
+
+  private static Stream<String> lines(Path path) {
+    try {
+      return Files.readAllLines(path).stream().filter(line -> !line.isEmpty());
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  private static String tree(String formula) {
+    try {
+      return TypeNeutralReader.read(formula)
+          .map(reading -> reading.tree() + " " + reading.spans().get(reading.tree()))
+          .orElse("rejected");
+    } catch (TypeNeutralReader.TypeDecisionException wrong) {
+      return "rejected";
+    }
+  }
+}

@@ -7,6 +7,7 @@ import org.unlaxer.tinyexpression.Source;
 import org.unlaxer.tinyexpression.evaluator.javacode.ClassNameAndByteCode;
 import org.unlaxer.tinyexpression.evaluator.javacode.DslJavaCodeCalculator;
 import org.unlaxer.tinyexpression.evaluator.javacode.SpecifiedExpressionTypes;
+import org.unlaxer.tinyexpression.types.TypeTable;
 /**
  * P4 DSL Java Code backend.
  * <p>
@@ -25,6 +26,8 @@ import org.unlaxer.tinyexpression.evaluator.javacode.SpecifiedExpressionTypes;
 public class P4DslJavaCodeCalculator extends DslJavaCodeCalculator {
 
   private final SpecifiedExpressionTypes specifiedExpressionTypes;
+  /** The table the formula was read with; the probe reads it again (#292). */
+  private final TypeTable typeTable = TypeTable.current();
   private boolean p4ParserUsed = false;
   private boolean p4ParserExact = false;
   private String p4ParserProbeMode = "not-evaluated";
@@ -66,7 +69,8 @@ public class P4DslJavaCodeCalculator extends DslJavaCodeCalculator {
     if (!"not-evaluated".equals(p4AstNodeType)) {
       return; // already probed
     }
-    P4ParseProbe.Result probe = P4ParseProbe.probe(source().source(), specifiedExpressionTypes);
+    P4ParseProbe.Result probe = TypeTable.with(typeTable,
+        () -> P4ParseProbe.probe(source().source(), specifiedExpressionTypes));
     p4ParserUsed = probe.parserUsed;
     p4ParserExact = probe.exactParse;
     p4ParserProbeMode = probe.probeMode;

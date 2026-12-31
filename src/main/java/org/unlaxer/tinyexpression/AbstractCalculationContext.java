@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
+import org.unlaxer.tinyexpression.types.RecordFields;
+
 public abstract class AbstractCalculationContext implements CalculationContext{
 	
 	public final int scale;
@@ -46,7 +48,8 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 	 */
 	@Override
 	public Optional<String> getString(String name){
-		return Optional.ofNullable(stringByName.get(name));
+		String value = stringByName.get(name);
+		return Optional.ofNullable(value == null ? field(name, String.class) : value);
 	}
 
 	/* (non-Javadoc)
@@ -63,7 +66,7 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 	 */
 	@Override
 	public Optional<Float> getValue(String name) {
-		Number value = valueByName.get(name);
+		Number value = number(name);
 		if (value == null) {
 			return Optional.empty();
 		}
@@ -86,7 +89,8 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 	 */
 	@Override
 	public Optional<Boolean> getBoolean(String name){
-		return Optional.ofNullable(booleanByName.get(name));
+		Boolean value = booleanByName.get(name);
+		return Optional.ofNullable(value == null ? field(name, Boolean.class) : value);
 	}
 	
 	
@@ -94,7 +98,8 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 	@SuppressWarnings("unchecked")
 	@Override
 	public <T> Optional<T> getObject(String name, Class<T> clazz) {
-		return (Optional<T>) Optional.ofNullable(objectByName.get(name));
+		Object value = objectByName.get(name);
+		return (Optional<T>) Optional.ofNullable(value == null ? field(name, Object.class) : value);
 	}
 
 	@Override
@@ -110,7 +115,19 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 		return valueByName.get(name) != null ||
 				booleanByName.get(name) != null ||
 				stringByName.get(name) != null ||
-				objectByName.get(name) != null;
+				objectByName.get(name) != null ||
+				field(name, Object.class) != null;
+	}
+
+	private Number number(String name) {
+		Number value = valueByName.get(name);
+		return value == null ? field(name, Number.class) : value;
+	}
+
+	/** The field a dotted name reads from a record variable (issue #292), or null. */
+	private <T> T field(String name, Class<T> type) {
+		Object value = RecordFields.read(name, objectByName::get);
+		return type.isInstance(value) ? type.cast(value) : null;
 	}
 	
 	/* (non-Javadoc)
@@ -156,7 +173,7 @@ public abstract class AbstractCalculationContext implements CalculationContext{
 
   @Override
   public Optional<? extends Number> getNumber(String name) {
-    return Optional.ofNullable(valueByName.get(name));
+    return Optional.ofNullable(number(name));
   }
 	
   @Override

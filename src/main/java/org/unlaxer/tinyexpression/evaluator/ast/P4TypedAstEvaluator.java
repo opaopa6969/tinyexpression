@@ -17,6 +17,8 @@ import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4AST.*;
 import org.unlaxer.tinyexpression.generated.p4.TinyExpressionP4Evaluator;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.types.NoMatchingCase;
+import org.unlaxer.tinyexpression.types.RecordFields;
 import org.unlaxer.tinyexpression.p4.P4EqualityOperands;
 import org.unlaxer.tinyexpression.p4.P4SourceText;
 import org.unlaxer.tinyexpression.runtime.VariableEquality;
@@ -973,6 +975,9 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     }
     final String resolvedClassName = className;
     final String resolvedMethodName = methodName;
+    if (NoMatchingCase.CLASS_NAME.equals(resolvedClassName)) {
+      return NoMatchingCase.fail();
+    }
 
     // issue #221: a handler in the context (EvalContextService's request stubs) replaces
     // reflection for the classes it handles.
@@ -1733,33 +1738,45 @@ public class P4TypedAstEvaluator extends TinyExpressionP4Evaluator<Object> {
     @Override public void setObject(String name, Object value) { localValues.put(name, value); }
 
     @Override public Optional<String> getString(String name) {
-      Object local = localValues.get(name);
-      return local instanceof String value ? Optional.of(value) : delegate.getString(name);
+      return local(name) instanceof String value
+          ? Optional.of(value) : outer(name).flatMap(context -> context.getString(name));
     }
 
     @Override public Optional<Float> getValue(String name) {
-      Object local = localValues.get(name);
-      return local instanceof Number value ? Optional.of(value.floatValue()) : delegate.getValue(name);
+      return local(name) instanceof Number value ? Optional.of(value.floatValue())
+          : outer(name).flatMap(context -> context.getValue(name));
     }
 
     @Override public Optional<? extends Number> getNumber(String name) {
-      Object local = localValues.get(name);
-      return local instanceof Number value ? Optional.of(value) : delegate.getNumber(name);
+      return local(name) instanceof Number value
+          ? Optional.of(value) : outer(name).flatMap(context -> context.getNumber(name));
     }
 
     @Override public Optional<Boolean> getBoolean(String name) {
-      Object local = localValues.get(name);
-      return local instanceof Boolean value ? Optional.of(value) : delegate.getBoolean(name);
+      return local(name) instanceof Boolean value
+          ? Optional.of(value) : outer(name).flatMap(context -> context.getBoolean(name));
     }
 
     @Override public <T> Optional<T> getObject(String name, Class<T> type) {
-      Object local = localValues.get(name);
-      return local != null && type.isInstance(local)
-          ? Optional.of(type.cast(local)) : delegate.getObject(name, type);
+      Object local = local(name);
+      return local != null && type.isInstance(local) ? Optional.of(type.cast(local))
+          : outer(name).flatMap(context -> context.getObject(name, type));
     }
 
     @Override public boolean isExists(String name) {
-      return localValues.containsKey(name) && localValues.get(name) != null || delegate.isExists(name);
+      return local(name) != null || outer(name).map(context -> context.isExists(name)).orElse(false);
+    }
+
+    /** A local value, or the field a dotted name reads from a local record (#292). */
+    private Object local(String name) {
+      Object value = localValues.get(name);
+      return value == null ? RecordFields.read(name, localValues::get) : value;
+    }
+
+    /** The outer scope, unless a local record hides the variable a dotted name starts with. */
+    private Optional<CalculationContext> outer(String name) {
+      String base = RecordFields.base(name);
+      return base != null && localValues.get(base) != null ? Optional.empty() : Optional.of(delegate);
     }
 
     @Override public double radianAngle(double angleValue) { return delegate.radianAngle(angleValue); }

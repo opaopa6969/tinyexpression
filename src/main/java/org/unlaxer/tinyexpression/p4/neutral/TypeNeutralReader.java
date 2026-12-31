@@ -18,6 +18,7 @@ import org.unlaxer.tinyexpression.p4.neutral.generated.api.ParseResult;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.TinyExpressionP4AST;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.TinyExpressionP4AST.*;
 import org.unlaxer.tinyexpression.p4.ubnfc.generated.api.Span;
+import org.unlaxer.tinyexpression.types.TypeTable;
 
 /**
  * The type-neutral reading (issue #289): the second way into the P4 language, selected with
@@ -48,7 +49,7 @@ public final class TypeNeutralReader {
 
   /** The typed tree and the code-point span of every node in it, as the default parser returns them. */
   public record Reading(TinyExpressionP4AST.FormulaExpr tree, Map<Object, Span> spans,
-      List<TypeNote> notes) {}
+      List<TypeNote> notes, TypeTable.Inputs inputs) {}
 
   /**
    * A place where the type was assumed rather than known, and the answer depends on it (#291):
@@ -132,7 +133,25 @@ public final class TypeNeutralReader {
    * @throws TypeDecisionException when it has, but an expression has the wrong type
    */
   public static Optional<Reading> read(String text) {
-    return retype(recognize(text), Set.of());
+    return retype(text, recognize(text), Set.of());
+  }
+
+  /**
+   * What the formula reads from outside with a type of the table in effect, for the calculators to
+   * check before each evaluation; {@link TypeTable.Inputs#NONE} without a table.
+   *
+   * @throws org.unlaxer.parser.ParseException when the formula does not fit the table
+   */
+  public static TypeTable.Inputs inputs(String text) {
+    TypeTable table = TypeTable.current();
+    if (table == null || text == null || text.isBlank()) return TypeTable.Inputs.NONE;
+    try {
+      return read(text).map(Reading::inputs).orElse(TypeTable.Inputs.NONE);
+    } catch (TypeDecisionException wrong) {
+      throw new org.unlaxer.parser.ParseException("Parse failed at offset "
+          + text.offsetByCodePoints(0, wrong.span().start()) + " (" + wrong.getMessage() + "): " + text,
+          wrong);
+    }
   }
 
   /** Only the parser, for {@link #retype} and for its diagnostics. */
@@ -146,15 +165,28 @@ public final class TypeNeutralReader {
    * tree is the one {@code ubnfc} returns.
    */
   static Optional<Reading> retype(
-      ParseResult<TinyExpressionNeutralAST> result, Set<HiddenRule> old) {
+      String text, ParseResult<TinyExpressionNeutralAST> result, Set<HiddenRule> old) {
     if (!result.ok() || result.ast().isEmpty()) {
       return Optional.empty();
     }
-    TypeNeutralReader reader = new TypeNeutralReader(old, result.nodeSpans());
-    FormulaExpr formula = reader.formula((Formula) result.ast().get());
+    Formula tree = (Formula) result.ast().get();
+    Map<Object, org.unlaxer.tinyexpression.p4.neutral.generated.api.Span> positions = result.nodeSpans();
+    TypeTable table = TypeTable.current();
+    TypeTable.Inputs inputs = TypeTable.Inputs.NONE;
+    if (table != null) {
+      positions = new IdentityHashMap<>(positions);
+      TypeTableApplier.Applied applied = TypeTableApplier.apply(table, text, tree, positions);
+      tree = applied.tree();
+      inputs = new TypeTable.Inputs(table, applied.inputs());
+    } else if (TypeTableApplier.usesTableSyntax(tree)) {
+      // Only a type table gives it a meaning; the language itself does not have this syntax.
+      return Optional.empty();
+    }
+    TypeNeutralReader reader = new TypeNeutralReader(old, positions);
+    FormulaExpr formula = reader.formula(tree);
     return Optional.of(new Reading(formula, reader.spans, reader.notes.stream()
         .sorted(Comparator.<TypeNote>comparingInt(note -> note.span().start())
-            .thenComparingInt(note -> note.span().end())).toList()));
+            .thenComparingInt(note -> note.span().end())).toList(), inputs));
   }
 
   private Span at(TinyExpressionNeutralAST node) {
@@ -243,7 +275,7 @@ public final class TypeNeutralReader {
           : Set.of(Type.NUMBER, branches);
     }
     if (base instanceof Match node) {
-      Set<Type> types = typesOf(node.defaultCase().value());
+      Set<Type> types = typesOf(defaultOf(node).value());
       for (Case entry : node.cases()) {
         types = both(types, typesOf(entry.value()));
       }
@@ -319,7 +351,7 @@ public final class TypeNeutralReader {
     if (operand instanceof Match node) {
       List<Type> values = new ArrayList<>();
       node.cases().forEach(entry -> values.add(hint(entry.value())));
-      values.add(hint(node.defaultCase().value()));
+      values.add(hint(defaultOf(node).value()));
       return join(values);
     }
     return single(operandTypes(operand));
@@ -750,7 +782,7 @@ public final class TypeNeutralReader {
   private TinyExpressionP4AST match(Match node, Type wanted) {
     Case first = node.cases().get(0);
     List<Case> more = node.cases().subList(1, node.cases().size());
-    Default last = node.defaultCase();
+    Default last = defaultOf(node);
     return put(at(node), switch (wanted) {
       case STRING -> new StringMatchExpr(stringCase(first), more.stream().map(this::stringCase).toList(),
           put(at(last), new StringDefaultCaseExpr(stringValue(last.value()))));
@@ -1099,7 +1131,7 @@ public final class TypeNeutralReader {
   private static boolean typedMatch(Object expression) {
     Object bare = bare(expression);
     if (bare instanceof Match node) {
-      return typedVariable(node.defaultCase().value())
+      return typedVariable(defaultOf(node).value())
           || node.cases().stream().anyMatch(entry -> typedVariable(entry.value()));
     }
     return bare instanceof Paren paren && paren.thenExpr().isEmpty() && typedMatch(paren.value());
@@ -1131,7 +1163,49 @@ public final class TypeNeutralReader {
     return put(at(name), new QualifiedNameExpr(name.head(), name.tail()));
   }
 
+  // --------------------------------------------------- what TypeTable and its applier ask
+
+  /** Whether the language itself has a function of this name. */
+  public static boolean isLanguageFunction(String name) {
+    return functionType(name) != null;
+  }
+
+  static boolean isDay(String name) {
+    return DAYS.contains(name);
+  }
+
+  /** The type a function or a {@code .method()} of the language gives; null for an unknown name. */
+  static TypeTable.Type typeOfFunction(String name) {
+    return tableType(functionType(name));
+  }
+
+  static TypeTable.Type typeOfMember(String name) {
+    return tableType(memberType(name));
+  }
+
+  private static TypeTable.Type tableType(Type type) {
+    return type == null ? null : new TypeTable.Type(type.word());
+  }
+
+  /** What a function of the language takes; null for a name or anything. */
+  static TypeTable.Type argumentType(String name, int index) {
+    return switch (name) {
+      case "isPresent" -> null;
+      case "inDayTimeRange" -> index % 2 == 0 ? null : TypeTable.Type.NUMBER;
+      case "not" -> TypeTable.Type.BOOLEAN;
+      case "toNum" -> index == 0 ? TypeTable.Type.STRING : TypeTable.Type.NUMBER;
+      case "toUpperCase", "toLowerCase", "trim", "len", "length", "startsWith", "endsWith",
+          "contains" -> TypeTable.Type.STRING;
+      default -> isLanguageFunction(name) ? TypeTable.Type.NUMBER : null;
+    };
+  }
+
   // ----------------------------------------------------------------- views of the neutral tree
+
+  /** Only a type table lets a default be omitted, and then {@link TypeTableApplier} has written it. */
+  private static Default defaultOf(Match node) {
+    return node.defaultCase().orElseThrow();
+  }
 
   // An expression is one operand, or an Infix whose items are the operands, the operators between
   // them (strings) and .in(...) (Membership) in source order. A part of it is a non-empty sublist
