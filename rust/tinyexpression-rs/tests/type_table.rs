@@ -275,6 +275,119 @@ fn values_of_the_new_shapes_are_checked_against_the_table() {
     );
 }
 
+// ------------------------------------------------------------------ made from a grammar (#293)
+
+/// Made from the `@mapping`s of the P4 grammar by the Java `GrammarTypeTable`.
+const GRAMMAR: &str =
+    include_str!("../../../src/test/resources/type-table/grammar/tinyexpression-p4.json");
+
+/// The JSON form of a tree (`Ast::canonical_json`), as the value of a record variable. The JSON of a
+/// tree is `{"type":…,"span":…,"fields":{…}}` without blanks.
+fn tree_value(json: &mut std::str::Chars) -> Value {
+    match json.as_str().as_bytes()[0] {
+        b'"' => Value::String(jsonl::string(json)),
+        b'n' => {
+            json.nth(3);
+            Value::Null
+        }
+        b'[' => {
+            let mut all = Vec::new();
+            while !matches!(json.next(), Some(']')) {
+                if json.as_str().starts_with(']') {
+                    continue;
+                }
+                all.push(tree_value(json));
+            }
+            list(all)
+        }
+        b'{' => {
+            assert_eq!(json.by_ref().take(8).collect::<String>(), "{\"type\":");
+            let kind = text(&format!("Te{}", jsonl::string(json)));
+            let mut all = Record::from([(KIND.to_owned(), kind)]);
+            let start = json.as_str().find("\"fields\":").expect("fields");
+            *json = json.as_str()[start + 9..].chars();
+            while !matches!(json.next(), Some('}')) {
+                if json.as_str().starts_with('}') {
+                    continue;
+                }
+                let name = jsonl::string(json);
+                assert_eq!(json.next(), Some(':'));
+                all.insert(name, tree_value(json));
+            }
+            assert_eq!(json.next(), Some('}'));
+            record(all)
+        }
+        other => panic!("{}", other as char),
+    }
+}
+
+fn with_tree(source: &str, tree: Value) -> Result<Value, EvalError> {
+    let mut context = Context::new();
+    context.set_object("tree", tree);
+    run(
+        source,
+        "float",
+        &TypeTable::from_json(GRAMMAR).unwrap(),
+        &context,
+    )
+}
+
+/// With the table made from the grammar the tree of no formula changes, and every tree fits the table
+/// but the ones in `not-in-the-grammar.tsv`.
+#[test]
+fn the_table_made_from_the_grammar_changes_no_tree_and_the_trees_fit_it() {
+    let check = || {
+        let table = TypeTable::from_json(GRAMMAR).unwrap();
+        let read =
+            Program::with_types("if(isPresent($tree)){1}else{0}", Options::default(), &table)
+                .unwrap();
+        let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+        let sources = jsonl::texts(&tests.join("java-diff/golden/formulas.jsonl"));
+        assert_eq!(sources.len(), 953);
+        let mut wrong = Vec::new();
+        for (source, _) in sources {
+            let plain = parse(&source).unwrap();
+            assert_eq!(plain, parse_with_types(&source, &table).unwrap());
+            let mut context = Context::new();
+            context.set_object("tree", tree_value(&mut plain.canonical_json().chars()));
+            let mut host = Host {
+                external: &mut TypeTableHost,
+                clock: &ContextClock,
+                random: &mut XorShiftRandom::new(1),
+            };
+            if let Err(error) = read.eval_tree(&mut context, &mut host) {
+                let (place, message) = error.message.split_once(' ').unwrap();
+                let node = message.rsplit(' ').next().unwrap();
+                wrong.push([source, place.to_owned(), node.to_owned()].join("\t"));
+            }
+        }
+        let known = shared("grammar/not-in-the-grammar.tsv");
+        let known: Vec<_> = known.iter().map(|row| row.join("\t")).collect();
+        assert_eq!(wrong, known);
+    };
+    // The JSON of the deepest formula is read by recursion.
+    let thread = std::thread::Builder::new().stack_size(64 << 20);
+    thread.spawn(check).unwrap().join().unwrap();
+}
+
+#[test]
+fn a_formula_reads_a_tree() {
+    let tree = |source: &str| {
+        let tree = parse(source).unwrap().canonical_json();
+        tree_value(&mut tree.chars())
+    };
+    let source =
+        "if($tree.expression.value == TeBinaryExpr){$tree.expression.value.op.size()}else{0}";
+    assert_eq!(with_tree(source, tree("1+2-$x")), Ok(Value::Number(2.0)));
+    let value = fields([(KIND, text("TeSinExpr"))]);
+    let wrong = fields([("expression", fields([("value", value)]))]);
+    let error = with_tree(source, wrong).unwrap_err().message;
+    assert!(
+        error.starts_with("$tree.expression.value is not one of TeExpressionExpr_value ("),
+        "{error}"
+    );
+}
+
 /// The answer of the tree walker and of the compiled form, which must agree.
 fn run(source: &str, kind: &str, types: &TypeTable, context: &Context) -> Result<Value, EvalError> {
     let options = Options::new(ResultType::parse(kind).unwrap());
