@@ -286,12 +286,49 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
   private void buildVariable(SimpleJavaCodeBuilder builder, Token token,
       TinyExpressionTokens tinyExpressionTokens, ExpressionType numberType, PrePost wrapNumber) {
 
-    Optional<ExpressionType> fromVariableParserToken =
-        VariableTypeResolver.resolveFromVariableParserToken(token, tinyExpressionTokens);
-    TypedToken<VariableParser> typed = token.typed(VariableParser.class);
+    // `$a as number` inside an expression is the number, or 0, as in the AST backends (#305).
+    buildVariable(builder, token, tinyExpressionTokens, VariableBuilder.isTypeWritten(token)
+        && false == VariableEqualityCode.isSetBy(NumberSetterParser.class, variableName(token), tinyExpressionTokens)
+            ? (name, absent) -> "calculateContext.getValue(" + name + ").orElse(" + absent + ").floatValue()"
+            : (name, absent) -> VariableValueCode.number(name, numberType, absent) + ".floatValue()");
+  }
 
-    VariableBuilder.build(this, builder, typed, tinyExpressionTokens, NumberSetterParser.class,
-        numberType.zeroNumber(), "getValue", "setAndGet", fromVariableParserToken.orElse(ExpressionTypes.number));
+  private void buildVariable(SimpleJavaCodeBuilder builder, Token token,
+      TinyExpressionTokens tinyExpressionTokens, VariableBuilder.Access access) {
+    VariableBuilder.build(this, builder, token.typed(VariableParser.class), tinyExpressionTokens,
+        NumberSetterParser.class, tinyExpressionTokens.numberType().zeroNumber(), access, "setAndGet");
+  }
+
+  private static String variableName(Token token) {
+    TypedToken<VariableParser> typed = token.typed(VariableParser.class);
+    return typed.getParser().getVariableName(typed);
+  }
+
+  /** The whole formula. A bare variable is the answer, also with a type written for it (#305). */
+  void buildAnswer(SimpleJavaCodeBuilder builder, Token token, TinyExpressionTokens tinyExpressionTokens) {
+    Token bare = unwrapNumberExpressionToken(token);
+    if (bare.parser instanceof VariableParser) {
+      ExpressionType numberType = tinyExpressionTokens.numberType();
+      buildVariable(builder, bare, tinyExpressionTokens,
+          (name, absent) -> VariableValueCode.number(name, numberType, absent) + ".floatValue()");
+      return;
+    }
+    build(builder, token, tinyExpressionTokens);
+  }
+
+  /**
+   * An argument of a numeric function. A bare variable has to hold a number there: the AST backends
+   * do not turn a string into one (#305).
+   */
+  private void buildArgument(SimpleJavaCodeBuilder builder, Token token,
+      TinyExpressionTokens tinyExpressionTokens) {
+    Token bare = unwrapNumberExpressionToken(token);
+    if (bare.parser instanceof VariableParser) {
+      buildVariable(builder, bare, tinyExpressionTokens,
+          (name, absent) -> VariableValueCode.numberOnly(name, absent) + ".floatValue()");
+      return;
+    }
+    build(builder, token, tinyExpressionTokens);
   }
 
   private void buildAngleFunction(SimpleJavaCodeBuilder builder, Token token,
@@ -300,7 +337,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.").append(mathFunction).append("(calculateContext.radianAngle(");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(wrapNumber.post());
     builder.append("))");
   }
@@ -311,7 +348,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.sqrt(");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -337,21 +374,21 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     java.util.List<Token> args = token.filteredChildren;
     if (args.size() == 1) {
       // Single argument — just emit the value
-      build(builder, args.get(0), tinyExpressionTokens);
+      buildArgument(builder, args.get(0), tinyExpressionTokens);
     } else if (args.size() == 2) {
       builder.append(" " + functionName + "(");
-      build(builder, args.get(0), tinyExpressionTokens);
+      buildArgument(builder, args.get(0), tinyExpressionTokens);
       builder.append(",");
-      build(builder, args.get(1), tinyExpressionTokens);
+      buildArgument(builder, args.get(1), tinyExpressionTokens);
       builder.append(")");
     } else {
       // Nest: Math.max(a, Math.max(b, Math.max(c, d)))
       for (int i = 0; i < args.size() - 1; i++) {
         builder.append(" " + functionName + "(");
-        build(builder, args.get(i), tinyExpressionTokens);
+        buildArgument(builder, args.get(i), tinyExpressionTokens);
         builder.append(",");
       }
-      build(builder, args.get(args.size() - 1), tinyExpressionTokens);
+      buildArgument(builder, args.get(args.size() - 1), tinyExpressionTokens);
       for (int i = 0; i < args.size() - 1; i++) {
         builder.append(")");
       }
@@ -372,7 +409,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.abs((double)");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -383,7 +420,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.round((double)");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -394,7 +431,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.ceil((double)");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -405,7 +442,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.floor((double)");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -415,9 +452,9 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
 
     builder.append(wrapNumber.pre());
     builder.append(" Math.pow((double)");
-    build(builder, token.filteredChildren.get(0), tinyExpressionTokens);
+    buildArgument(builder, token.filteredChildren.get(0), tinyExpressionTokens);
     builder.append(",(double)");
-    build(builder, token.filteredChildren.get(1), tinyExpressionTokens);
+    buildArgument(builder, token.filteredChildren.get(1), tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -428,7 +465,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.log((double)");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }
@@ -439,7 +476,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     Token value = token.filteredChildren.get(0);
     builder.append(wrapNumber.pre());
     builder.append(" Math.exp((double)");
-    build(builder, value, tinyExpressionTokens);
+    buildArgument(builder, value, tinyExpressionTokens);
     builder.append(")");
     builder.append(wrapNumber.post());
   }

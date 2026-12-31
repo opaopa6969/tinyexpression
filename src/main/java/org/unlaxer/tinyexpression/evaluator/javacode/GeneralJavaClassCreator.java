@@ -75,7 +75,7 @@ public interface GeneralJavaClassCreator{
     
     if(resultType.isNumber()) {
       
-      NumberExpressionBuilder.SINGLETON.build(builder, expressionToken, tinyExpressionToken);
+      NumberExpressionBuilder.SINGLETON.buildAnswer(builder, expressionToken, tinyExpressionToken);
 
     }else if(resultType.isString()) {
       
@@ -97,10 +97,10 @@ public interface GeneralJavaClassCreator{
         if (resolvedType.isObject()) {
           appendObjectVariableAccess(builder, tinyExpressionToken, variableName);
         } else {
-          NumberExpressionBuilder.SINGLETON.build(builder, expressionToken, tinyExpressionToken);
+          NumberExpressionBuilder.SINGLETON.buildAnswer(builder, expressionToken, tinyExpressionToken);
         }
       } else if (expressionType.isNumber()) {
-        NumberExpressionBuilder.SINGLETON.build(builder, expressionToken, tinyExpressionToken);
+        NumberExpressionBuilder.SINGLETON.buildAnswer(builder, expressionToken, tinyExpressionToken);
       } else if (expressionType.isBoolean()) {
         BooleanExpressionBuilder.SINGLETON.build(builder, expressionToken, tinyExpressionToken);
       } else {
@@ -141,11 +141,7 @@ public interface GeneralJavaClassCreator{
         String expressionCode = objectExpressionCode(expression, tinyExpressionToken);
         Optional<Token> ifNotExists = setterToken.getChildWithParserAsOptional(IfNotExistsParser.class);
         if (ifNotExists.isPresent()) {
-          builder.append("calculateContext.getObject(")
-              .w(variableName)
-              .append(",java.lang.Object.class).orElse(")
-              .append(expressionCode)
-              .append(")");
+          builder.append(VariableValueCode.object(JavaStringLiterals.quote(variableName), expressionCode));
         } else {
           builder.append("calculateContext.setAndGetObject(")
               .w(variableName)
@@ -157,12 +153,7 @@ public interface GeneralJavaClassCreator{
       }
     }
     // A number, string or boolean of that name is a value of an object variable too (#282).
-    builder.append("calculateContext.getObject(")
-        .w(variableName)
-        .append(",java.lang.Object.class).orElse(org.unlaxer.tinyexpression.runtime.VariableEquality")
-        .append(".valueOf(calculateContext,")
-        .w(variableName)
-        .append("))");
+    builder.append(VariableValueCode.object(JavaStringLiterals.quote(variableName), "null"));
   }
 
   default String objectExpressionCode(Token expression, TinyExpressionTokens tinyExpressionToken) {

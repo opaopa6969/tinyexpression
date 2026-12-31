@@ -186,7 +186,9 @@ public class BooleanBuilder implements TokenCodeBuilder {
       TinyExpressionTokens tinyExpressionTokens) {
     TypedToken<VariableParser> typed = token.typed(VariableParser.class);
     VariableBuilder.build(this, builder, typed, tinyExpressionTokens, BooleanSetterParser.class,
-        "false", "getBoolean", "setAndGet", ExpressionTypes._boolean);
+        "false", VariableBuilder.isTypeWritten(token)
+            ? (name, absent) -> "calculateContext.getBoolean(" + name + ").orElse(" + absent + ")"
+            : VariableValueCode::condition, "setAndGet");
   }
 
   private void buildNumberCondition(SimpleJavaCodeBuilder builder, Token token,

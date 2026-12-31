@@ -26,15 +26,15 @@ typed-branch	if($c){$a as string + $b}else{'n'}	string	c:boolean=true,a:string=x
 declared	var $x as string set 'p'; $x + $x	string	-	pp	failed	=	failed
 declared-by-value	var $x set 'p'; $x + $x	string	-	pp	failed	=	failed
 declared-by-if	var $x set if($c){'p'}else{'q'}; $x	string	c:boolean=true	p	failed	=	failed
-declared-alone	var $a as string set if not exists 'p'; $a	string	a:number=18	18.0	failed	p	=
+declared-alone	var $a as string set if not exists 'p'; $a	string	a:number=18	18.0	failed	=	=
 parameter	call j($a, $b) string j($p as string, $q as string){if($c){$p + $q}else{''}}	string	c:boolean=true,a:string=x,b:string=y	xy	failed	=	failed
 returned	call s() + call s() string s(){'v'}	string	-	vv	failed	=	failed
 match-declared	var $x as string set 'p'; match{$c -> $x, default -> $b}	string	c:boolean=true,a:string=x,b:string=y	p	failed	=	failed
 match-typed-number	match{1==1->$a as string,default->$b}	float	c:boolean=true,a:string=x,b:string=y	failed	=	=	=
 unknown-numbers	$a + $b	float	c:boolean=true,a:number=1,b:number=2	3	=	=	=
-unknown-strings	$a + $b	float	c:boolean=true,a:string=x,b:string=y	failed	0	0	=
+unknown-strings	$a + $b	float	c:boolean=true,a:string=x,b:string=y	failed	=	=	=
 unknown-missing	$a + $b	float	-	0	=	=	=
-unknown-digit-strings	$a + $b	float	a:string=1,b:string=2	3	0	0	=
+unknown-digit-strings	$a + $b	float	a:string=1,b:string=2	3	=	=	=
 declared-digits	var $x as string set '1'; $x + $x	string	-	11	failed	=	2.0
 typed-digits	$a as string + $b	string	a:string=1,b:string=2	12	=	=	3.0
 if-digits	if($c){'1'}else{'2'} + $a	string	c:boolean=true,a:string=2	12	=	=	3.0
@@ -42,3 +42,34 @@ returned-digits	call s() + call s() string s(){'1'}	string	-	11	failed	=	2.0
 if-digits-times	if($c){'5'}else{'2'} * 2	float	c:boolean=true	10	failed	failed	=
 ternary-digits-unknown	($c ? '1' : '2') + $a	string	c:boolean=true,a:string=2	12	failed	=	3.0
 ternary-text-equals-digits	if(($c ? '1' : '2') == $a){1}else{0}	float	c:boolean=true,a:string=1.0	0	failed	=	1
+# #305: 変数に、使う場所や宣言と違う種類の値を渡したとき。数として読める文字列は数に直し、読めない値は例外にする。
+unknown-number-text	$a + $b	float	a:number=1,b:string=y	failed	=	=	=
+unknown-number-digits	$a + $b	float	a:number=1,b:string=2	3	=	=	=
+unknown-number-missing	$a + $b	float	a:number=1	1	=	=	=
+unknown-empty-string	$a + $b	float	a:number=1,b:string=	failed	=	=	=
+unknown-boolean	$a + $b	float	a:number=1,b:boolean=true	failed	=	=	=
+unknown-text-result	$a + $b	string	a:number=1,b:string=2	3.0	failed	=	=
+unknown-text-result-text	$a + $b	string	a:string=x,b:string=y	failed	=	=	=
+branch-plus-text	if($c){$a + 1}else{0}	float	c:boolean=true,a:string=x	failed	=	=	=
+branch-plus-digits	if($c){$a + 1}else{0}	float	c:boolean=true,a:string=18	19	=	=	=
+greater-digits	if($a > 1){1}else{0}	float	a:string=18	1	=	=	=
+greater-text	if($a > 1){1}else{0}	float	a:string=x	failed	=	=	=
+number-equal-digits	if($a == 18){1}else{0}	float	a:string=18	1	=	=	=
+number-equal-text	if($a == 18){1}else{0}	float	a:string=x	failed	=	=	=
+function-digits	sqrt($a)	float	a:string=9	failed	=	=	=
+function-plus-digits	sqrt($a + 0)	float	a:string=9	3	=	=	=
+parameter-digits	call f($a) number f($p as number){$p + 1}	float	a:string=18	19	=	=	=
+parameter-text	call f($a) number f($p as number){$p + 1}	float	a:string=x	failed	=	=	=
+text-number	'x' + $a	string	a:number=18	x18.0	=	=	=
+text-boolean	'x' + $a	string	a:boolean=true	xtrue	=	=	=
+text-function-number	toUpperCase($a)	string	a:number=18	18.0	=	=	=
+text-equal-number	if($a == '18.0'){1}else{0}	float	a:number=18	1	=	=	=
+condition-true-text	if($a){1}else{0}	float	a:string=true	1	=	=	=
+condition-text	if($a){1}else{0}	float	a:string=x	0	=	=	=
+condition-number	if($a){1}else{0}	float	a:number=1	0	=	=	=
+declared-plus-number	var $a as string set if not exists 'p'; $a + 'x'	string	a:number=18	18.0x	failed	=	=
+declared-number-digits	var $a as number set if not exists 7; $a + 1	float	a:string=18	19	failed	=	=
+declared-number-text	var $a as number set if not exists 7; $a + 1	float	a:string=x	failed	=	=	=
+declared-number-missing	var $a as number set if not exists 7; $a + 1	float	-	8	failed	=	=
+declared-condition-number	var $a as boolean set if not exists true; if($a){1}else{0}	float	a:number=18	0	failed	=	=
+written-number-text	$a as number + 1	float	a:string=x	1	=	=	=

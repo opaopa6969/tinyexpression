@@ -229,7 +229,7 @@ public class StringClauseBuilder {
         ExpressionOrLiteral built = build(expression, tinyExpressionTokens);
         String expressionString = built.toString();
         if (ifNotExists.isPresent()) {
-          builder.append("calculateContext.getString(").w(variableName).append(").orElse(" + expressionString + ")");
+          builder.append(VariableValueCode.string(JavaStringLiterals.quote(variableName), expressionString));
         } else {
           builder.append("calculateContext.setAndGet(").w(variableName).append("," + expressionString + ")");
         }
@@ -239,7 +239,12 @@ public class StringClauseBuilder {
     }
 
     if (!isMatch) {
-      builder.append("calculateContext.getString(").w(variableName).append(").orElse(\"\")");
+      if (VariableBuilder.isTypeWritten(token)) {
+        // `$a as string` is the string, or an empty one, as in the AST backends (#305).
+        builder.append("calculateContext.getString(").w(variableName).append(").orElse(\"\")");
+      } else {
+        builder.append(VariableValueCode.string(JavaStringLiterals.quote(variableName), "\"\""));
+      }
     }
 
     return ExpressionOrLiteral.expressionOf(builder.toString());
