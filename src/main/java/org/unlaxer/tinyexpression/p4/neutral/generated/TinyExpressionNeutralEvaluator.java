@@ -22,6 +22,7 @@ public abstract class TinyExpressionNeutralEvaluator<T> {
         if (node instanceof TinyExpressionNeutralAST.Infix n) return evalInfix(n);
         if (node instanceof TinyExpressionNeutralAST.Membership n) return evalMembership(n);
         if (node instanceof TinyExpressionNeutralAST.Postfix n) return evalPostfix(n);
+        if (node instanceof TinyExpressionNeutralAST.Field n) return evalField(n);
         if (node instanceof TinyExpressionNeutralAST.Slice n) return evalSlice(n);
         if (node instanceof TinyExpressionNeutralAST.MemberCall n) return evalMemberCall(n);
         if (node instanceof TinyExpressionNeutralAST.Numeral n) return evalNumeral(n);
@@ -55,6 +56,7 @@ public abstract class TinyExpressionNeutralEvaluator<T> {
     protected abstract T evalInfix(TinyExpressionNeutralAST.Infix node);
     protected abstract T evalMembership(TinyExpressionNeutralAST.Membership node);
     protected abstract T evalPostfix(TinyExpressionNeutralAST.Postfix node);
+    protected abstract T evalField(TinyExpressionNeutralAST.Field node);
     protected abstract T evalSlice(TinyExpressionNeutralAST.Slice node);
     protected abstract T evalMemberCall(TinyExpressionNeutralAST.MemberCall node);
     protected abstract T evalNumeral(TinyExpressionNeutralAST.Numeral node);

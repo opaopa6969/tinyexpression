@@ -31,6 +31,7 @@ pub trait Evaluator {
             Ast::g_TinyExpressionNeutralAST_2e_Infix(node) => self.eval_g_TinyExpressionNeutralAST_2e_Infix(node)?,
             Ast::g_TinyExpressionNeutralAST_2e_Membership(node) => self.eval_g_TinyExpressionNeutralAST_2e_Membership(node)?,
             Ast::g_TinyExpressionNeutralAST_2e_Postfix(node) => self.eval_g_TinyExpressionNeutralAST_2e_Postfix(node)?,
+            Ast::g_TinyExpressionNeutralAST_2e_Field(node) => self.eval_g_TinyExpressionNeutralAST_2e_Field(node)?,
             Ast::g_TinyExpressionNeutralAST_2e_Slice(node) => self.eval_g_TinyExpressionNeutralAST_2e_Slice(node)?,
             Ast::g_TinyExpressionNeutralAST_2e_MemberCall(node) => self.eval_g_TinyExpressionNeutralAST_2e_MemberCall(node)?,
             Ast::g_TinyExpressionNeutralAST_2e_Numeral(node) => self.eval_g_TinyExpressionNeutralAST_2e_Numeral(node)?,
@@ -66,6 +67,7 @@ fn eval_g_TinyExpressionNeutralAST_2e_MethodParameter(&mut self,node:&g_TinyExpr
 fn eval_g_TinyExpressionNeutralAST_2e_Infix(&mut self,node:&g_TinyExpressionNeutralAST_2e_Infix)->EvalResult;
 fn eval_g_TinyExpressionNeutralAST_2e_Membership(&mut self,node:&g_TinyExpressionNeutralAST_2e_Membership)->EvalResult;
 fn eval_g_TinyExpressionNeutralAST_2e_Postfix(&mut self,node:&g_TinyExpressionNeutralAST_2e_Postfix)->EvalResult;
+fn eval_g_TinyExpressionNeutralAST_2e_Field(&mut self,node:&g_TinyExpressionNeutralAST_2e_Field)->EvalResult;
 fn eval_g_TinyExpressionNeutralAST_2e_Slice(&mut self,node:&g_TinyExpressionNeutralAST_2e_Slice)->EvalResult;
 fn eval_g_TinyExpressionNeutralAST_2e_MemberCall(&mut self,node:&g_TinyExpressionNeutralAST_2e_MemberCall)->EvalResult;
 fn eval_g_TinyExpressionNeutralAST_2e_Numeral(&mut self,node:&g_TinyExpressionNeutralAST_2e_Numeral)->EvalResult;
@@ -94,6 +96,7 @@ fn eval_g_TinyExpressionNeutralAST_2e_Cast(&mut self,node:&g_TinyExpressionNeutr
 fn eval_g_TinyExpressionNeutralAST_2e_CodeBlock(&mut self,node:&g_TinyExpressionNeutralAST_2e_CodeBlock)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_CodeBlock".into()))}
 fn eval_g_TinyExpressionNeutralAST_2e_Default(&mut self,node:&g_TinyExpressionNeutralAST_2e_Default)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_Default".into()))}
 fn eval_g_TinyExpressionNeutralAST_2e_External(&mut self,node:&g_TinyExpressionNeutralAST_2e_External)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_External".into()))}
+fn eval_g_TinyExpressionNeutralAST_2e_Field(&mut self,node:&g_TinyExpressionNeutralAST_2e_Field)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_Field".into()))}
 fn eval_g_TinyExpressionNeutralAST_2e_Formula(&mut self,node:&g_TinyExpressionNeutralAST_2e_Formula)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_Formula".into()))}
 fn eval_g_TinyExpressionNeutralAST_2e_Function(&mut self,node:&g_TinyExpressionNeutralAST_2e_Function)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_Function".into()))}
 fn eval_g_TinyExpressionNeutralAST_2e_If(&mut self,node:&g_TinyExpressionNeutralAST_2e_If)->EvalResult {let _=(node,);Err(EvalError("callback required: eval_g_TinyExpressionNeutralAST_2e_If".into()))}
