@@ -1,5 +1,7 @@
 package org.unlaxer.tinyexpression.evaluator.javacode;
 
+import java.util.Optional;
+
 import org.unlaxer.Token;
 import org.unlaxer.TypedToken;
 import org.unlaxer.parser.Parser;
@@ -9,6 +11,7 @@ import org.unlaxer.tinyexpression.parser.BooleanMatchExpressionParser;
 import org.unlaxer.tinyexpression.parser.BooleanSetterParser;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionTypes;
+import org.unlaxer.tinyexpression.parser.IfNotExistsParser;
 import org.unlaxer.tinyexpression.parser.MethodInvocationParser;
 import org.unlaxer.tinyexpression.parser.NakedVariableParser;
 import org.unlaxer.tinyexpression.parser.NumberIfExpressionParser;
@@ -163,6 +166,41 @@ final class VariableEqualityCode {
     VariableBuilder.build(expressionBuilder, builder, variable, tinyExpressionTokens, setter, empty,
         (name, absent) -> VariableValueCode.valueAs(name, type, absent), "setAndGet");
     builder.append(")");
+  }
+
+  /**
+   * The value of a variable whose declaration sets a value of another kind than {@code wanted}, as an
+   * {@code Object}; empty without such a declaration. The builder of one kind only knows its own
+   * setter, and used to read 0 or an empty text there (#305).
+   */
+  static Optional<String> valueSetByAnotherKind(Token variable, Class<? extends SetterParser> wanted,
+      TinyExpressionTokens tinyExpressionTokens) {
+    TypedToken<VariableParser> typed = variable.typed(VariableParser.class);
+    String name = typed.getParser().getVariableName(typed);
+    if (VariableTypeResolver.resolveFromMethodParameter(variable).isPresent()
+        || isSetBy(wanted, name, tinyExpressionTokens)
+        || false == (isSetBy(NumberSetterParser.class, name, tinyExpressionTokens)
+            || isSetBy(StringSetterParser.class, name, tinyExpressionTokens)
+            || isSetBy(BooleanSetterParser.class, name, tinyExpressionTokens)
+            || isSetBy(ObjectSetterParser.class, name, tinyExpressionTokens))) {
+      return Optional.empty();
+    }
+    SimpleJavaCodeBuilder builder = new SimpleJavaCodeBuilder();
+    builder.setKind(Kind.Main);
+    buildVariable(builder, variable, null, tinyExpressionTokens);
+    String value = builder.getBuilder(Kind.Main).toString();
+    if (setsAlways(name, tinyExpressionTokens)) {
+      return Optional.of(value);
+    }
+    String getter = wanted == NumberSetterParser.class ? "getNumber"
+        : wanted == StringSetterParser.class ? "getString" : "getBoolean";
+    return Optional.of(VariableValueCode.storedOr(getter, JavaStringLiterals.quote(name), value));
+  }
+
+  private static boolean setsAlways(String name, TinyExpressionTokens tinyExpressionTokens) {
+    return tinyExpressionTokens.matchedVariableDeclaration(name).stream()
+        .flatMap(declaration -> declaration.flatten().stream())
+        .noneMatch(token -> token.parser instanceof IfNotExistsParser);
   }
 
   static boolean isSetBy(Class<? extends Parser> setter, String name,

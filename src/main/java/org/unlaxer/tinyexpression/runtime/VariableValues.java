@@ -24,9 +24,11 @@ public final class VariableValues {
   /** 計算に使う数。数として読める文字列は数に直し、読めない値は例外にする。 */
   public static Number number(CalculationContext context, String name, ExpressionType type, Number absent) {
     Object value = numberOrOther(context, name);
-    if (value == null) {
-      return absent;
-    }
+    return value == null ? absent : number(value, name, type);
+  }
+
+  /** {@link #number(CalculationContext, String, ExpressionType, Number)} と同じ読み方で、取り出した値を数にする。 */
+  public static Number number(Object value, String name, ExpressionType type) {
     if (value instanceof Number number) {
       return number;
     }
@@ -62,9 +64,11 @@ public final class VariableValues {
   /** 条件や {@code &}・{@code |}・{@code not} の中の真偽。真偽でない値は、文字列の {@code true} だけを真とする。 */
   public static boolean condition(CalculationContext context, String name, boolean absent) {
     Object value = booleanOrOther(context, name);
-    if (value == null) {
-      return absent;
-    }
+    return value == null ? absent : condition(value);
+  }
+
+  /** {@link #condition(CalculationContext, String, boolean)} と同じ読み方で、取り出した値を真偽にする。 */
+  public static boolean condition(Object value) {
     return value instanceof Boolean bool ? bool : "true".equals(normalized(value));
   }
 

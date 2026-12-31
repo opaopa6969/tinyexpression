@@ -21,6 +21,21 @@ final class VariableValueCode {
     return VALUES + "number(calculateContext," + name + "," + constant(type) + ",(Number)(" + absent + "))";
   }
 
+  /** {@code value} は、別の種類の値を持つと宣言した変数の、値の式。 */
+  static String numberOf(String value, String name, ExpressionType type) {
+    return VALUES + "number(" + value + "," + name + "," + constant(type) + ")";
+  }
+
+  /** {@code getter}（{@code getNumber} など）の置き場に値があればそれ、なければ {@code otherwise}。 */
+  static String storedOr(String getter, String name, String otherwise) {
+    String stored = "calculateContext." + getter + "(" + name + ")";
+    return "(" + stored + ".isPresent()?(Object)" + stored + ".get():" + otherwise + ")";
+  }
+
+  static String conditionOf(String value) {
+    return VALUES + "condition(" + value + ")";
+  }
+
   static String numberOnly(String name, String absent) {
     return VALUES + "numberOnly(calculateContext," + name + ",(Number)(" + absent + "))";
   }

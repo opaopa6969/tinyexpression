@@ -6,6 +6,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Changed
+- **計算の答えが変わる変更（#305）**: コードを作る方式（`JAVA_CODE`・`JAVA_CODE_LEGACY_ASTCREATOR`・`DSL_JAVA_CODE`・
+  `P4_DSL_JAVA_CODE`）が、使う場所や宣言と違う種類で渡された変数の値を、黙って 0・空文字・偽・既定の値とみなすのをやめた。
+  `AST_EVALUATOR` 系と Rust の答えに合わせた（AST 系と Rust は変わらない）。
+
+  | 式 | 渡した値 | 前 | いま |
+  |---|---|---|---|
+  | `$a + $b` | 文字列の `'1'` と `'2'` | 0 | 3 |
+  | `$a + $b` | 文字列の `'x'` と `'y'` | 0 | 例外（`CalculationException`） |
+  | `if($a > 1){1}else{0}` | 文字列の `'18'` | 0 | 1 |
+  | `'x' + $a` | 数の 18 | `x` | `x18.0` |
+  | `if($a){1}else{0}` | 文字列の `'true'` | 0 | 1 |
+  | `sqrt($a)` | 文字列の `'9'` | 0 | 例外 |
+  | `$a`（結果の型は数） | 文字列の `'x'` | 0 | 例外 |
+  | `var $a as string set if not exists 'p'; $a` | 数の 18 | `p` | `18.0` |
+  | `$a + $b`（結果の型は文字列、`DSL_JAVA_CODE` 系） | 数の 1 と 2 | 空文字 | `3.0` |
+
+  - **例外になって困るとき**: 文字列で渡していた数は、数として読める形にするか、`set(name, 数)` で渡す。計算の中で
+    `$a as number` と書けば、数で渡した値だけを使い、文字列や真偽は（読めるものも）0 とみなす。渡し忘れは、これまでどおり
+    0・空文字・偽。
+  - 正しい種類の値だけを渡していれば、答えは変わらない。例外は、上の表の最後の行（結果の型が文字列の `+`）だけ。
+  - `JAVA_CODE` 系は、宣言の種類と結果の型が違うときに、宣言の値を無視して 0 と答えるのもやめた
+    （結果の型が数の `var $a as string set 'p'; $a` は例外）。
+  - `DSL_JAVA_CODE` 系は、結果の型を文字列にした数や真偽の式（`if($a > 1){1}else{0}` など）と、結果の型を object にした
+    `$a + $b`・`sqrt($a)` も計算できる（これまでは作れないか例外）。
+  - 決まりと残る違いは [docs/type-neutral-reading.md](docs/type-neutral-reading.md) の「違う種類の値を渡したとき」、953 式の変化の
+    一覧は [experiments/variable-values](experiments/variable-values/README.md)。
 - **計算の答えが変わる変更（#291、#284 の段 3）**: 型を書いていないところの型の決め方を直した。`AST_EVALUATOR` 系・
   `DSL_JAVA_CODE` 系と Rust に効く。読めなくなる式はない。
   - **枝と引数の中の `$a == $b` / `$a != $b` を、`if($a == $b){…}` と同じく値の種類で比べる**（#282 の決まり）。

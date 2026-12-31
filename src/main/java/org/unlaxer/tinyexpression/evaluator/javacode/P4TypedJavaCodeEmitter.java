@@ -157,6 +157,12 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
   @Override protected String evalStringTypedVariableRefExpr(StringTypedVariableRefExpr n) { return "calculateContext.getString(\"" + escapeJava(n.name()) + "\").orElse(\"\")"; }
   @Override
   protected String evalBranchExpressionExpr(BranchExpressionExpr node) {
+    if (unwrapped(node) instanceof VariableRefExpr variable) {
+      String name = resolveVariableRefName(variable);
+      if (!hasOwnValue(name) && variable.type().map(this::parseType).filter(ExpressionType::isNumber).isPresent()) {
+        return renderRawVariableAccess(name, numberType);
+      }
+    }
     VariableRefExpr bareVariable = singleVariableRef(node.value());
     if (bareVariable != null) {
       String name = resolveVariableRefName(bareVariable);
@@ -260,7 +266,8 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return readingNumbers(() -> {
       if (unwrapped(node) instanceof VariableRefExpr variable) {
         String name = resolveVariableRefName(variable);
-        if (!localBindings.containsKey(name) && !setsAlways(declarations.get(name))) {
+        if (!hasOwnValue(name) || !localBindings.containsKey(name) && !setsAlways(declarations.get(name))
+            && declarations.get(name) instanceof NumberVariableDeclarationExpr) {
           return asNumberType(
               VariableValueCode.numberOnly(quoted(name), absentNumber(name)), numberType);
         }
@@ -360,7 +367,14 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     }
     ExpressionType declaredType = declaredVariableTypes.get(varName);
     if (declaredType != null) {
-      return renderVariableAccess(varName, declaredType);
+      if (node == answerVariable && resultType.isString()) {
+        return renderVariableText(varName);
+      }
+      if (node == answerVariable && resultType.isObject() && hasOwnValue(varName)) {
+        return renderUntypedVariableValue(varName);
+      }
+      return numbers && !declaredType.isNumber()
+          ? renderNumberOfAnotherKind(varName) : renderVariableAccess(varName, declaredType);
     }
     ExpressionType type = variableType();
     return renderRawVariableAccess(varName, type.isNumber() ? numberType : type);
@@ -391,6 +405,10 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     }
     TinyExpressionP4AST declaration = declarations.get(varName);
     if (declaration != null) {
+      if (testing && type.isBoolean() && !declaredVariableTypes.get(varName).isBoolean() && hasOwnValue(varName)) {
+        // A condition on a variable declared as another kind: only the text `true` is true (#305).
+        return VariableValueCode.conditionOf("(Object)(" + renderUntypedVariableValue(varName) + ")");
+      }
       String declaredAccess = renderDeclaredVariableAccess(varName, declaration);
       if (declaredAccess != null) {
         return declaredAccess;
@@ -413,6 +431,18 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return VariableValueCode.object(quoted(varName), "null");
   }
 
+  /** The number a variable declared as another kind holds: {@code var $a as string set '5'; $a + 1} (#305). */
+  private String renderNumberOfAnotherKind(String varName) {
+    if (!hasOwnValue(varName)) {
+      return renderRawVariableAccess(varName, numberType);
+    }
+    String value = "(Object)(" + renderUntypedVariableValue(varName) + ")";
+    if (!setsAlways(declarations.get(varName))) {
+      value = VariableValueCode.storedOr("getNumber", quoted(varName), value);
+    }
+    return asNumberType(VariableValueCode.numberOf(value, quoted(varName), numberType), numberType);
+  }
+
   private String renderBooleanAccess(String varName, String absent) {
     return testing ? VariableValueCode.condition(quoted(varName), absent)
         : VariableValueCode.bool(quoted(varName), absent);
@@ -420,7 +450,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
 
   /**
    * A variable with {@code as}. Inside an expression it is the value of that type, or an empty one, as
-   * in the AST backends; as the whole formula it is read like any other variable.
+   * in the AST backends; as the whole formula, or a branch, it is read like any other variable.
    */
   private String renderWrittenVariableAccess(VariableRefExpr variable, String varName, ExpressionType type) {
     if (variable == answerVariable && !type.isString()) {
@@ -504,6 +534,16 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
     return sb.toString();
   }
 
+  /** The text of a variable, whatever kind it was declared as (#305). */
+  private String renderVariableText(String name) {
+    TinyExpressionP4AST declaration = declarations.get(name);
+    if (localBindings.containsKey(name) || declaration == null || !hasOwnValue(name)) {
+      return renderVariableAccess(name, ExpressionTypes.string);
+    }
+    return setsAlways(declaration) ? "String.valueOf(" + renderDeclaredVariableAccess(name, declaration) + ")"
+        : VariableValueCode.string(quoted(name), "String.valueOf(" + declaredValue(declaration) + ")");
+  }
+
   private String renderStringLeaf(Object value) {
     if (value instanceof VariableRefExpr variable) {
       String name = resolveVariableRefName(variable);
@@ -517,7 +557,7 @@ public class P4TypedJavaCodeEmitter extends TinyExpressionP4Evaluator<String> {
         String kind = written.isNumber() ? "Number" : written.isString() ? "String" : "Boolean";
         return "calculateContext.get" + kind + "(" + quoted(name) + ").map(String::valueOf).orElse(\"\")";
       }
-      return renderVariableAccess(name, ExpressionTypes.string);
+      return renderVariableText(name);
     }
     if (P4EqualityOperands.isComputed(P4EqualityOperands.withoutParentheses(value))) {
       // The text of whatever the branches hold, not of what the result type reads (#300).

@@ -208,6 +208,12 @@ public class StringClauseBuilder {
       return ExpressionOrLiteral.expressionOf(variableName);
     }
 
+    Optional<String> other = VariableEqualityCode.valueSetByAnotherKind(
+        token, StringSetterParser.class, tinyExpressionTokens);
+    if (other.isPresent()) {
+      return ExpressionOrLiteral.expressionOf("java.util.Objects.toString(" + other.get() + ",\"\")");
+    }
+
     SimpleBuilder builder = new SimpleBuilder();
     boolean isMatch = false;
 

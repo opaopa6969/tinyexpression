@@ -3,6 +3,7 @@ package org.unlaxer.tinyexpression.evaluator.javacode;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 
 import org.unlaxer.Token;
@@ -17,7 +18,6 @@ import org.unlaxer.tinyexpression.parser.BooleanMatchExpressionParser;
 import org.unlaxer.tinyexpression.parser.BooleanSetterParser;
 import org.unlaxer.tinyexpression.parser.BooleanSideEffectExpressionParser;
 import org.unlaxer.tinyexpression.parser.BooleanVariableParser;
-import org.unlaxer.tinyexpression.parser.ExpressionTypes;
 import org.unlaxer.tinyexpression.parser.FalseTokenParser;
 import org.unlaxer.tinyexpression.parser.IfExpressionParser;
 import org.unlaxer.tinyexpression.parser.InDayTimeRangeParser;
@@ -184,6 +184,12 @@ public class BooleanBuilder implements TokenCodeBuilder {
 
   private void buildVariable(SimpleJavaCodeBuilder builder, Token token,
       TinyExpressionTokens tinyExpressionTokens) {
+    Optional<String> other = VariableEqualityCode.valueSetByAnotherKind(
+        token, BooleanSetterParser.class, tinyExpressionTokens);
+    if (other.isPresent()) {
+      builder.append(VariableValueCode.conditionOf(other.get()));
+      return;
+    }
     TypedToken<VariableParser> typed = token.typed(VariableParser.class);
     VariableBuilder.build(this, builder, typed, tinyExpressionTokens, BooleanSetterParser.class,
         "false", VariableBuilder.isTypeWritten(token)

@@ -13,7 +13,6 @@ import org.unlaxer.parser.Parser;
 import org.unlaxer.tinyexpression.parser.DivisionParser;
 import org.unlaxer.tinyexpression.parser.ExpressionType;
 import org.unlaxer.tinyexpression.parser.ExpressionType.PrePost;
-import org.unlaxer.tinyexpression.parser.ExpressionTypes;
 import org.unlaxer.tinyexpression.parser.IfExpressionParser;
 import org.unlaxer.tinyexpression.parser.MethodInvocationParser;
 import org.unlaxer.tinyexpression.parser.MinusParser;
@@ -286,15 +285,27 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
   private void buildVariable(SimpleJavaCodeBuilder builder, Token token,
       TinyExpressionTokens tinyExpressionTokens, ExpressionType numberType, PrePost wrapNumber) {
 
-    // `$a as number` inside an expression is the number, or 0, as in the AST backends (#305).
-    buildVariable(builder, token, tinyExpressionTokens, VariableBuilder.isTypeWritten(token)
-        && false == VariableEqualityCode.isSetBy(NumberSetterParser.class, variableName(token), tinyExpressionTokens)
-            ? (name, absent) -> "calculateContext.getValue(" + name + ").orElse(" + absent + ").floatValue()"
-            : (name, absent) -> VariableValueCode.number(name, numberType, absent) + ".floatValue()");
+    if (VariableBuilder.isTypeWritten(token)
+        && VariableTypeResolver.resolveFromMethodParameter(token).isEmpty()
+        && false == VariableEqualityCode.isSetBy(NumberSetterParser.class, variableName(token), tinyExpressionTokens)) {
+      // `$a as number` inside an expression is the number, or 0, as in the AST backends (#305).
+      builder.append("calculateContext.getValue(" + JavaStringLiterals.quote(variableName(token)) + ").orElse("
+          + numberType.zeroNumber() + ").floatValue()");
+      return;
+    }
+    buildVariable(builder, token, tinyExpressionTokens,
+        (name, absent) -> VariableValueCode.number(name, numberType, absent) + ".floatValue()");
   }
 
   private void buildVariable(SimpleJavaCodeBuilder builder, Token token,
       TinyExpressionTokens tinyExpressionTokens, VariableBuilder.Access access) {
+    Optional<String> other = VariableEqualityCode.valueSetByAnotherKind(
+        token, NumberSetterParser.class, tinyExpressionTokens);
+    if (other.isPresent()) {
+      builder.append(VariableValueCode.numberOf(other.get(), JavaStringLiterals.quote(variableName(token)),
+          tinyExpressionTokens.numberType())).append(".floatValue()");
+      return;
+    }
     VariableBuilder.build(this, builder, token.typed(VariableParser.class), tinyExpressionTokens,
         NumberSetterParser.class, tinyExpressionTokens.numberType().zeroNumber(), access, "setAndGet");
   }
@@ -304,7 +315,7 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     return typed.getParser().getVariableName(typed);
   }
 
-  /** The whole formula. A bare variable is the answer, also with a type written for it (#305). */
+  /** The whole formula, or a branch. A bare variable is the answer, also with a type written for it (#305). */
   void buildAnswer(SimpleJavaCodeBuilder builder, Token token, TinyExpressionTokens tinyExpressionTokens) {
     Token bare = unwrapNumberExpressionToken(token);
     if (bare.parser instanceof VariableParser) {
@@ -501,9 +512,9 @@ public class NumberExpressionBuilder implements TokenCodeBuilder {
     builder.append("(");
     BooleanExpressionBuilder.SINGLETON.build(builder, booleanExpression, tinyExpressionTokens);
     builder.append(" ? ").n().incTab();
-    build(builder, factor1, tinyExpressionTokens);
+    buildAnswer(builder, factor1, tinyExpressionTokens);
     builder.append(":").n();
-    build(builder, factor2, tinyExpressionTokens);
+    buildAnswer(builder, factor2, tinyExpressionTokens);
     builder.decTab();
     builder.append(")");
   }

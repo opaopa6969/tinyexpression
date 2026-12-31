@@ -18,7 +18,7 @@ ternary-condition	if(($c ? true : false)){1}else{0}	float	c:boolean=true	1	faile
 ternary-number	($c ? 1 : 2) + 1	float	c:boolean=true	2	failed	=	=
 ternary-alone	($c ? 'yes' : 'no')	string	c:boolean=true	yes	failed	=	=
 if-suffix	if($c){'x'}else{'y'} + $a	string	c:boolean=true,a:string=x,b:string=y	xx	=	=	failed
-if-parenthesized	(if($c){true}else{false})	string	c:boolean=true	true	failed	failed	=
+if-parenthesized	(if($c){true}else{false})	string	c:boolean=true	true	failed	=	=
 if-number-in-text	'x' + if($c){1}else{2}	string	c:boolean=true	x1.0	failed	=	=
 typed-first	$a as string + $b	string	c:boolean=true,a:string=x,b:string=y	xy	=	=	failed
 typed-second	$a + $b as string	string	c:boolean=true,a:string=x,b:string=y	xy	failed	=	failed
@@ -72,4 +72,14 @@ declared-number-digits	var $a as number set if not exists 7; $a + 1	float	a:stri
 declared-number-text	var $a as number set if not exists 7; $a + 1	float	a:string=x	failed	=	=	=
 declared-number-missing	var $a as number set if not exists 7; $a + 1	float	-	8	failed	=	=
 declared-condition-number	var $a as boolean set if not exists true; if($a){1}else{0}	float	a:number=18	0	failed	=	=
+declared-text-digits	var $a as string set '5'; $a + 1	float	-	6	failed	=	=
+declared-number-in-text	var $a as number set 5; 'x' + $a	string	-	x5.0	failed	=	=
+described-text-digits	var $a as string set '5' description='a'; $a + 1	float	-	6	=	=	=
+described-number-in-text	var $a as number set if not exists 5 description='a'; 'x' + $a	string	-	x5.0	=	=	=
+described-number-in-text-passed	var $a as number set if not exists 5 description='a'; 'x' + $a	string	a:number=18	x18.0	=	=	=
+described-number-in-text-other	var $a as number set if not exists 5 description='a'; 'x' + $a	string	a:boolean=true	xtrue	=	=	=
+described-number-as-text	var $a as number set if not exists 5 description='a'; if($a == '5.0'){1}else{0}	float	-	1	=	=	=
+described-condition	var $a as string set if not exists 'true' description='a'; if($a){1}else{0}	float	-	1	=	=	=
+described-plus-text	var $a as number set if not exists 5 description='a'; $a + 1	float	a:string=x	failed	=	=	=
+branch-written-digits	if($c){$a as number}else{0}	float	c:boolean=true,a:string=18	18	=	=	=
 written-number-text	$a as number + 1	float	a:string=x	1	=	=	=
