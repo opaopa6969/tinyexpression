@@ -11,34 +11,34 @@ branch-eq-number-string	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:num
 branch-eq-texts	if($c){$a == $b}else{false}	boolean	c:boolean=true,a:string=1,b:string=1.0	false	=	=	true
 condition-eq-texts	if($a == $b){1}else{0}	float	a:string=1,b:string=1.0	0	=	=	=
 argument-eq	external org.unlaxer.tinyexpression.NewlyReadableExternals#check($a == $b)	float	c:boolean=true,a:string=x,b:string=y	0	=	=	failed
-ternary-suffix	($c ? 'a' : 'b') + 'c'	string	c:boolean=true	ac	failed	failed	failed
-ternary-argument	toUpperCase(($c ? 'a' : 'b'))	string	c:boolean=true	A	failed	failed	failed
-ternary-compared	if(($c ? 'a' : 'b') == 'a'){1}else{0}	float	c:boolean=true	1	failed	failed	failed
-ternary-condition	if(($c ? true : false)){1}else{0}	float	c:boolean=true	1	failed	failed	failed
-ternary-number	($c ? 1 : 2) + 1	float	c:boolean=true	2	failed	failed	=
-ternary-alone	($c ? 'yes' : 'no')	string	c:boolean=true	yes	failed	failed	=
+ternary-suffix	($c ? 'a' : 'b') + 'c'	string	c:boolean=true	ac	failed	=	failed
+ternary-argument	toUpperCase(($c ? 'a' : 'b'))	string	c:boolean=true	A	failed	=	failed
+ternary-compared	if(($c ? 'a' : 'b') == 'a'){1}else{0}	float	c:boolean=true	1	failed	=	failed
+ternary-condition	if(($c ? true : false)){1}else{0}	float	c:boolean=true	1	failed	=	failed
+ternary-number	($c ? 1 : 2) + 1	float	c:boolean=true	2	failed	=	=
+ternary-alone	($c ? 'yes' : 'no')	string	c:boolean=true	yes	failed	=	=
 if-suffix	if($c){'x'}else{'y'} + $a	string	c:boolean=true,a:string=x,b:string=y	xx	=	=	failed
 if-parenthesized	(if($c){true}else{false})	string	c:boolean=true	true	failed	failed	=
-if-number-in-text	'x' + if($c){1}else{2}	string	c:boolean=true	x1.0	failed	failed	=
+if-number-in-text	'x' + if($c){1}else{2}	string	c:boolean=true	x1.0	failed	=	=
 typed-first	$a as string + $b	string	c:boolean=true,a:string=x,b:string=y	xy	=	=	failed
-typed-second	$a + $b as string	string	c:boolean=true,a:string=x,b:string=y	xy	failed	failed	failed
+typed-second	$a + $b as string	string	c:boolean=true,a:string=x,b:string=y	xy	failed	=	failed
 typed-branch	if($c){$a as string + $b}else{'n'}	string	c:boolean=true,a:string=x,b:string=y	xy	=	=	failed
-declared	var $x as string set 'p'; $x + $x	string	-	pp	failed	failed	failed
-declared-by-value	var $x set 'p'; $x + $x	string	-	pp	failed	failed	failed
-declared-by-if	var $x set if($c){'p'}else{'q'}; $x	string	c:boolean=true	p	failed	failed	failed
-declared-alone	var $a as string set if not exists 'p'; $a	string	a:number=18	18.0	failed	failed	=
-parameter	call j($a, $b) string j($p as string, $q as string){if($c){$p + $q}else{''}}	string	c:boolean=true,a:string=x,b:string=y	xy	failed	failed	failed
+declared	var $x as string set 'p'; $x + $x	string	-	pp	failed	=	failed
+declared-by-value	var $x set 'p'; $x + $x	string	-	pp	failed	=	failed
+declared-by-if	var $x set if($c){'p'}else{'q'}; $x	string	c:boolean=true	p	failed	=	failed
+declared-alone	var $a as string set if not exists 'p'; $a	string	a:number=18	18.0	failed	p	=
+parameter	call j($a, $b) string j($p as string, $q as string){if($c){$p + $q}else{''}}	string	c:boolean=true,a:string=x,b:string=y	xy	failed	=	failed
 returned	call s() + call s() string s(){'v'}	string	-	vv	failed	=	failed
-match-declared	var $x as string set 'p'; match{$c -> $x, default -> $b}	string	c:boolean=true,a:string=x,b:string=y	p	failed	failed	failed
+match-declared	var $x as string set 'p'; match{$c -> $x, default -> $b}	string	c:boolean=true,a:string=x,b:string=y	p	failed	=	failed
 match-typed-number	match{1==1->$a as string,default->$b}	float	c:boolean=true,a:string=x,b:string=y	failed	=	=	=
 unknown-numbers	$a + $b	float	c:boolean=true,a:number=1,b:number=2	3	=	=	=
 unknown-strings	$a + $b	float	c:boolean=true,a:string=x,b:string=y	failed	0	0	=
 unknown-missing	$a + $b	float	-	0	=	=	=
 unknown-digit-strings	$a + $b	float	a:string=1,b:string=2	3	0	0	=
-declared-digits	var $x as string set '1'; $x + $x	string	-	11	failed	failed	2.0
+declared-digits	var $x as string set '1'; $x + $x	string	-	11	failed	=	2.0
 typed-digits	$a as string + $b	string	a:string=1,b:string=2	12	=	=	3.0
 if-digits	if($c){'1'}else{'2'} + $a	string	c:boolean=true,a:string=2	12	=	=	3.0
 returned-digits	call s() + call s() string s(){'1'}	string	-	11	failed	=	2.0
 if-digits-times	if($c){'5'}else{'2'} * 2	float	c:boolean=true	10	failed	failed	=
-ternary-digits-unknown	($c ? '1' : '2') + $a	string	c:boolean=true,a:string=2	12	failed	failed	3.0
-ternary-text-equals-digits	if(($c ? '1' : '2') == $a){1}else{0}	float	c:boolean=true,a:string=1.0	0	failed	failed	1
+ternary-digits-unknown	($c ? '1' : '2') + $a	string	c:boolean=true,a:string=2	12	failed	=	3.0
+ternary-text-equals-digits	if(($c ? '1' : '2') == $a){1}else{0}	float	c:boolean=true,a:string=1.0	0	failed	=	1
